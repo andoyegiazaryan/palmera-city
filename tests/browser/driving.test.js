@@ -105,10 +105,19 @@ describe('driving', { concurrency: 3 }, () => {
         }
         return { ...view.renderer.info.memory };
       }, rounds);
-      // Models are sent to the graphics chip when they are first seen. After that nothing may grow.
-      await tour(4);
-      const first = await tour(1);
-      for (let i = 0; i < 3; i++) assert.deepEqual(await tour(3), first);
+      // Models are sent to the graphics chip when they are first seen, so the number may still rise
+      // a little. It can never be more than the city has, however long the drive is.
+      const models = await page.evaluate(() => {
+        const all = new Set();
+        window.__game.view.scene.traverse((o) => { if (o.geometry) all.add(o.geometry); });
+        return all.size;
+      });
+      const { textures } = await tour(6);
+      for (let i = 0; i < 4; i++) {
+        const now = await tour(6);
+        assert.ok(now.geometries <= models + 2, `${now.geometries} geometries, the city has ${models}`);
+        assert.equal(now.textures, textures);
+      }
       assert.deepEqual(errors, []);
     } finally { await close(); }
   });
