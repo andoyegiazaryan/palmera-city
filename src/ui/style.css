@@ -125,6 +125,44 @@ h1 {
 #start .languages button[aria-pressed="true"] { text-shadow: none; }
 
 /* In game */
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+#controls { display: none; }
+[data-screen="playing"] #controls { display: block; }
+#steer-zone { position: fixed; inset: 64px 50% 0 max(24px, var(--left)); touch-action: none; }
+#steer {
+  position: fixed;
+  left: calc(var(--left) + 92px);
+  top: calc(100dvh - var(--bottom) - 76px);
+  display: grid;
+  place-items: center;
+  width: 152px;
+  height: 76px;
+  margin: -38px 0 0 -76px;
+  border-radius: 38px;
+  background: #1f24284d;
+  border: 2px solid #ffffff59;
+  pointer-events: none;
+  opacity: .75;
+}
+#steer.active { opacity: 1; }
+#steer div { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #fffc; }
+#steer svg { width: 36px; fill: var(--ink); }
+.pedal {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #1f242880;
+  border: 2px solid #ffffff73;
+  touch-action: none;
+}
+.pedal svg { width: 48%; fill: var(--paint); pointer-events: none; }
+.pedal.held { background: #ffffffd9; }
+.pedal.held svg { fill: var(--ink); }
+#gas { right: calc(var(--right) + 6px); bottom: calc(var(--bottom) + 26px); width: 96px; height: 96px; }
+#brake { right: calc(var(--right) + 118px); bottom: calc(var(--bottom) + 4px); width: 78px; height: 78px; }
+
 .round {
   position: fixed;
   display: none;
@@ -166,7 +204,23 @@ h1 {
 }
 #continue svg { width: 34px; fill: currentColor; }
 #paused .languages { margin-left: -16px; }
-#version { padding: 12px 16px 12px 0; font-size: 13px; opacity: .7; }
+.footer { display: flex; align-items: center; gap: 20px; font-size: 13px; opacity: .75; }
+#version { padding: 14px 20px 14px 0; }
+.footer button { min-height: 44px; text-decoration: underline; }
+#credits {
+  position: fixed;
+  inset: var(--top) var(--right) var(--bottom) auto;
+  z-index: 5;
+  width: 44vw;
+  padding: 18px 20px;
+  overflow: auto;
+  touch-action: pan-y;
+  border-radius: 12px;
+  background: #24282bf2;
+  font-size: 15px;
+  line-height: 1.45;
+}
+#credits p + p { margin-top: 10px; }
 
 #debug {
   position: fixed;

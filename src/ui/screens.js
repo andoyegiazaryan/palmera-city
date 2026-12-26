@@ -31,10 +31,12 @@ export function createScreens({ onPlay, onPause, onContinue, onLanguage }) {
   $('play').addEventListener('click', onPlay);
   $('pause').addEventListener('click', onPause);
   $('continue').addEventListener('click', onContinue);
+  $('credits-open').addEventListener('click', () => { $('credits').hidden = !$('credits').hidden; });
+  $('credits').addEventListener('click', () => { $('credits').hidden = true; });
 
   return {
     // name: start, playing or paused
-    show(name) { document.body.dataset.screen = name; },
+    show(name) { document.body.dataset.screen = name; $('credits').hidden = true; },
     progress(value) { $('play').style.setProperty('--progress', value.toFixed(3)); },
     waiting(on) { $('play').classList.toggle('waiting', on); },
     failed(on) { $('load-error').hidden = !on; },

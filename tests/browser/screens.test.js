@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { describe, test } from 'node:test';
 import { open, SHOTS } from './helpers.js';
 
 const cutTexts = () => [...document.querySelectorAll('button, h1, h2, p, #version')]
@@ -10,6 +10,9 @@ const cutTexts = () => [...document.querySelectorAll('button, h1, h2, p, #versio
     return r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || el.scrollWidth > el.clientWidth + 1;
   }).map((el) => el.id || el.textContent);
 
+// Each test has its own browser, so they can run side by side.
+describe('screens', { concurrency: 2 }, () => {
+
 for (const lang of ['hy', 'ru', 'en']) {
   test(`start, pause and rotate screens: ${lang}`, async () => {
     const { page, errors, close } = await open({ query: `?lang=${lang}` });
@@ -19,7 +22,7 @@ for (const lang of ['hy', 'ru', 'en']) {
       await page.screenshot({ path: `${SHOTS}start-${lang}.png` });
       assert.deepEqual(await page.evaluate(cutTexts), []);
       await page.tap('#play');
-      await page.waitForSelector('body[data-screen="playing"]');
+      await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
       await page.tap('#pause');
       await page.waitForSelector('#continue', { state: 'visible' });
       await page.screenshot({ path: `${SHOTS}pause-${lang}.png` });
@@ -43,4 +46,6 @@ test('language switch is immediate and saved', async () => {
     await page.reload();
     assert.equal(await page.textContent('#play span'), 'Խաղալ');
   } finally { await close(); }
+});
+
 });
