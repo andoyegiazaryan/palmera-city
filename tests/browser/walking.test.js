@@ -126,15 +126,20 @@ describe('walking', { concurrency: 3 }, () => {
       const memory = await page.evaluate(async () => {
         const { state, view, go } = window.__game;
         go('paused');
+        // First let the blocks finish loading, so that only the people change.
+        for (let i = 0; view.blocks.busy; i++) {
+          if (i > 2000) throw new Error('loading never ends');
+          view.draw(state, 1, 0.03);
+        }
         const list = [];
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 12; i++) {
           await view.setPerson(i % 2 ? 'boy' : 'man');
           for (let k = 0; k < 6; k++) view.draw(state, 1, 0.03);
           if (i % 2) list.push({ ...view.renderer.info.memory });
         }
         return list;
       });
-      assert.deepEqual(memory[3], memory[1]);
+      assert.deepEqual(memory[5], memory[1]);
       await page.reload();
       assert.equal(await page.getAttribute('#start [data-person="boy"]', 'aria-pressed'), 'true');
       assert.deepEqual(errors, []);

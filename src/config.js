@@ -104,8 +104,8 @@ export const config = {
     // load, remove: distance to the edge of a block. near: the same for its close-up models,
     // which are shown closer than detail. plants: how far palms and trees are drawn.
     // work: milliseconds per picture for building new blocks
-    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [130, 165], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6 },
-    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [195, 240], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1 },
+    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [160, 195], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6 },
+    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1 },
     anisotropy: 4,
     pixelRatio: 2,
     lowestPixelRatio: 1.5,
