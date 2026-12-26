@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { typeOf } from '../sim/types.js';
 
 const STEP = 0.12;             // small enough not to cut a corner
 
@@ -10,6 +11,8 @@ export function createFollowCamera(world) {
   let heading = null;
   let room = c.distance;
   let height = 0;
+  let drawn = null;
+  const more = { distance: 0, height: 0 };
 
   // How far the camera can go back before it reaches a building.
   function freeDistance(x, z, sin, cos, wanted, space) {
@@ -38,12 +41,15 @@ export function createFollowCamera(world) {
       if (heading === null) { heading = carHeading; height = position.y; }
       const turn = Math.atan2(Math.sin(carHeading - heading), Math.cos(carHeading - heading));
       heading += turn * (1 - Math.exp(-c.follow * dt));
-      const fast = Math.min(1, Math.abs(speed) / config.car.topSpeed);
+      const type = typeOf(car);
+      const fast = Math.min(1, Math.abs(speed) / type.topSpeed);
+      // Behind a van or a truck the camera stands farther back and higher.
+      if (drawn !== car) { drawn = car; more.distance = type.camera.distance; more.height = type.camera.height; }
       // Follows jumps softly, so the flight can be seen.
       height += (position.y - height) * (1 - Math.exp(-6 * dt));
       // Turned to the side it looks at the car, not past it.
       const ahead = c.lookAhead * Math.max(0, Math.cos(look));
-      place(position, heading + look, c.distance + fast * c.speedPull, c.space, dt, c.height, 0.18, ahead, c.lookHeight);
+      place(position, heading + look, c.distance + more.distance + fast * c.speedPull, c.space, dt, c.height + more.height, 0.18, ahead, c.lookHeight);
       const strength = Math.max(car.hit, car.landed * 0.8);
       const shake = strength * strength * 0.12;
       camera.position.x += (Math.random() - 0.5) * shake;

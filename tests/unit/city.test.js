@@ -4,11 +4,12 @@ import { config } from '../../src/config.js';
 import { city } from '../../src/data/city.js';
 import { place } from '../../src/data/place.js';
 import { findDeepest } from '../../src/sim/collision.js';
+import { carType } from '../../src/sim/types.js';
 import { createWorld, rampHeight, stepWorld } from '../../src/sim/world.js';
 import { createInput, createState } from '../../src/state.js';
 
 const world = createWorld(city);
-const free = (x, z, heading) => config.car.circles.every((at) => !findDeepest(world.grid, x + Math.sin(heading) * at, z + Math.cos(heading) * at, config.car.radius, {}));
+const free = (x, z, heading) => Object.keys(config.carTypes).map(carType).every((t) => t.circles.every((at) => !findDeepest(world.grid, x + Math.sin(heading) * at, z + Math.cos(heading) * at, t.radius, {})));
 
 test('the car starts on the road and touches nothing', () => {
   assert.ok(free(city.spawn.x, city.spawn.z, city.spawn.heading));

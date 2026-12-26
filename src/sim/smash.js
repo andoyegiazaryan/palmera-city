@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { bodyOf } from '../state.js';
+import { typeOf } from './types.js';
 
 // Small fixed variety, so the simulation stays repeatable.
 const vary = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
@@ -20,6 +21,15 @@ export function stepSmash(state, world, dt) {
       for (let i = from; i < to; i++) if (list[i].away < 0) touch(state, car, i, dt);
     }
     for (let k = 0; k < flying; k++) touch(state, car, loose[k], dt);
+  }
+
+  // Other cars push things away too, but only the player's hits are counted.
+  for (let i = 0; i < state.cars.length; i++) {
+    const car = state.cars[i];
+    if (!car.on || car.role !== 'traffic') continue;
+    const { smashed } = state;
+    for (let k = 0; k < loose.length; k++) hit(state, car, loose[k], dt);
+    state.smashed = smashed;
   }
 
   for (let k = loose.length - 1; k >= 0; k--) {
@@ -50,8 +60,9 @@ function hit(state, car, i, dt) {
   const along = dx * sin + dz * cos;
   const across = dx * cos - dz * sin;
   const kind = c.kinds[s.kind];
-  const outA = Math.max(0, Math.abs(along - 0.24) - 2.2);
-  const outB = Math.max(0, Math.abs(across) - 1.0);
+  const type = typeOf(car);
+  const outA = Math.max(0, Math.abs(along - type.middle) - type.length / 2);
+  const outB = Math.max(0, Math.abs(across) - type.half);
   if (outA * outA + outB * outB > kind.r * kind.r) return;
   if (speed < c.minSpeed) {
     // Slow: just push it aside.

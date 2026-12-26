@@ -6,9 +6,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // A changed file gets a new number, because phones keep old files.
 const MODELS = {
-  car: 1, palm: 2, tree: 2, facade: 2, bench: 1, lamp: 1, hydrant: 1, can: 1, utility: 1, aircon: 1, planter: 1, shrub: 1,
+  palm: 2, tree: 2, facade: 2, bench: 1, lamp: 1, hydrant: 1, can: 1, utility: 1, aircon: 1, planter: 1, shrub: 1,
   cone: 1, crate: 1, box: 1, fruit: 1, table: 1, cafe: 1, covered_car: 1, barrel: 1, barrier: 1,
 };
+const CARS = { sports: 1, sedan: 1, limo: 1, classic: 1, hatch: 1, wagon: 1, suv: 1, pickup: 1, van: 1, truck: 1 };
 const PEOPLE = { man: 1, boy: 1 };
 const MOVES = 'assets/models/moves-1.glb';
 const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood', 'bricks', 'pavers'];
@@ -26,6 +27,17 @@ export async function loadAssets(renderer, person, onProgress) {
     jobs.push(gltf.loadAsync(`assets/models/${name}-${number}.glb`).then(({ scene }) => {
       scene.updateMatrixWorld(true);
       assets.models[name] = scene;
+    }));
+  }
+  // Only the first car is needed to start. The others come while the player drives.
+  assets.loadCar = async (type) => (await gltf.loadAsync(`assets/models/car-${type}-${CARS[type]}.glb`)).scene;
+  jobs.push(assets.loadCar('sports').then((scene) => { assets.models.sports = scene; }));
+  assets.cars = {};
+  for (const kind of ['color', 'data']) {
+    jobs.push(ktx2.loadAsync(`assets/textures/cars-${kind}-1.ktx2`).then((t) => {
+      t.anisotropy = anisotropy;
+      if (kind === 'color') t.colorSpace = THREE.SRGBColorSpace;
+      assets.cars[kind] = t;
     }));
   }
   assets.loadPerson = async (name) => (await gltf.loadAsync(`assets/models/${name}-${PEOPLE[name]}.glb`)).scene;

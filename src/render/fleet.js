@@ -1,0 +1,188 @@
+// Draws all cars. Cars of one type are drawn together, and all types share one atlas and two materials.
+// Close cars have glass and turning wheels. Cars farther away are one simple mesh.
+import * as THREE from 'three';
+import { config } from '../config.js';
+import { PAINTS } from '../data/cars.js';
+import { typeOf } from '../sim/types.js';
+import { contactShadow } from './shadow.js';
+import { createPool } from './crowd.js';
+
+const ROOM = 14;                             // cars in the game at the same time, at most
+const VIEW = Math.cos(1.12);
+const lerp = THREE.MathUtils.lerp;
+const UP = new THREE.Vector3(0, 1, 0);
+
+// The color of a vertex says where the paint is (red), and how open it is to the sky (green).
+function carMaterial(textures, options) {
+  const material = new THREE.MeshStandardMaterial({ map: textures.color, roughnessMap: textures.data, metalnessMap: textures.data, metalness: 1, roughness: 1, ...options });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 color;\nvarying float vSky;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = mix( vec3( 1.0 ), vColor.rgb, color.r );\nvSky = color.g;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vSky;')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vSky;\nreflectedLight.indirectSpecular *= vSky;');
+  };
+  material.customProgramCacheKey = () => 'car';
+  return material;
+}
+
+export function createFleet(assets, state) {
+  const group = new THREE.Group();
+  const solid = carMaterial(assets.cars, { name: 'car', envMapIntensity: 1.25 });
+  const glass = carMaterial(assets.cars, { name: 'carGlass', envMapIntensity: 1.6, transparent: true, opacity: 0.78 });
+  const models = new Map();                  // type: its meshes, or null while it loads
+  const ready = {};                          // types that can be drawn, read by the simulation
+  const leans = [];                          // how much each car leans at the moment
+  const paints = PAINTS.map((c) => new THREE.Color(...c));
+  const spots = createPool(contactShadow(1, 1), (mesh) => { mesh.renderOrder = 3; });
+  spots.reserve(ROOM);
+  group.add(spots.group);
+
+  function build(type, scene) {
+    const model = { group: new THREE.Group(), near: 0, far: 0, wheels: 0, pools: [] };
+    const part = (name, material, cast, room) => {
+      const mesh = scene.getObjectByName(name);
+      let found = null;
+      mesh.traverse((o) => { if (o.isMesh && (o.material.name === 'glass') === (material === glass)) found = o; });
+      const pool = createPool({ geometry: found.geometry, material }, (m) => {
+        m.castShadow = cast;
+        m.receiveShadow = true;
+        if (material === glass) m.renderOrder = 5;
+        // The shader needs a color for every copy, also for parts without paint.
+        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
+      });
+      pool.reserve(room);
+      model.group.add(pool.group);
+      model.pools.push(pool);
+      return { pool, own: found.matrixWorld.clone() };
+    };
+    scene.updateMatrixWorld(true);
+    model.body = part('near', solid, true, ROOM);
+    model.glass = part('near', glass, false, ROOM);
+    model.wheel = part('wheel', solid, true, ROOM * 4);
+    model.simple = part('far', solid, true, ROOM);
+    group.add(model.group);
+    models.set(type, model);
+    ready[type] = true;
+  }
+
+  function load(type) {
+    models.set(type, null);
+    assets.loadCar(type).then((scene) => build(type, scene)).catch(() => { models.delete(type); });
+  }
+
+  function drop(type) {
+    const model = models.get(type);
+    group.remove(model.group);
+    for (const { mesh } of model.pools) { mesh.geometry.dispose(); mesh.dispose(); }
+    models.delete(type);
+    delete ready[type];
+  }
+
+  const wanted = new Set();
+  function chooseModels() {
+    wanted.clear();
+    for (const type of state.traffic.types) wanted.add(type);
+    for (const car of state.cars) if (car.on) wanted.add(car.type);
+    for (const type of wanted) if (!models.has(type)) load(type);
+    for (const [type, model] of models) if (model && !wanted.has(type)) drop(type);
+  }
+  build('sports', assets.models.sports);
+
+  const own = new THREE.Matrix4();
+  const body = new THREE.Matrix4();
+  const m = new THREE.Matrix4();
+  const w = new THREE.Matrix4();
+  const spin = new THREE.Matrix4();
+  const half = new THREE.Matrix4().makeRotationY(Math.PI);
+  const tilt = new THREE.Euler();
+  const flat = new THREE.Quaternion();
+  const spot = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  const set = ({ pool, own: place }, i, matrix, color) => {
+    pool.mesh.setMatrixAt(i, m.multiplyMatrices(matrix, place));
+    if (color) pool.mesh.setColorAt(i, color);
+  };
+
+  const screen = { position: new THREE.Vector3(), heading: 0 };
+  return {
+    group, ready, screen,
+    // The names of the loaded types, for the debug panel.
+    count: () => Object.keys(ready).length,
+    // eye and look: position and direction of the camera
+    update(alpha, dt, eye, look, level) {
+      chooseModels();
+      const mine = state.cars[state.players[0].car];
+      let dark = 0;
+      for (const model of models.values()) if (model) model.near = model.far = model.wheels = 0;
+      for (let i = 0; i < state.cars.length; i++) {
+        const car = state.cars[i];
+        const model = models.get(car.type);
+        if (!car.on || !model) continue;
+        const p = car.prev;
+        const x = lerp(p.x, car.x, alpha);
+        const y = lerp(p.y, car.y, alpha);
+        const z = lerp(p.z, car.z, alpha);
+        const heading = lerp(p.heading, car.heading, alpha);
+        const lean = leans[i] ??= { car: null, pitch: 0, roll: 0, speed: 0 };
+        const speed = car.vx * Math.sin(car.heading) + car.vz * Math.cos(car.heading);
+        if (lean.car !== car) Object.assign(lean, { car, pitch: 0, roll: 0, speed });
+        const steer = lerp(p.steer, car.steer, alpha);
+        // The body leans a little in turns, and dips when braking.
+        if (dt > 0) {
+          const push = THREE.MathUtils.clamp((speed - lean.speed) / dt / 26, -1, 1);
+          lean.pitch += (-push * 0.028 - lean.pitch) * Math.min(1, dt * 7);
+          lean.roll += (THREE.MathUtils.clamp(steer * speed * 0.028, -0.055, 0.055) - lean.roll) * Math.min(1, dt * 7);
+        }
+        lean.speed = speed;
+
+        const dx = x - eye.x;
+        const dz = z - eye.z;
+        const d = Math.hypot(dx, dz);
+        if (car !== mine && (d > level.load || (d > 30 && dx * look.x + dz * look.z < d * VIEW))) continue;
+        const type = typeOf(car);
+        own.makeRotationY(heading).setPosition(x, y, z);
+        flat.setFromAxisAngle(UP, heading);
+        spot.set(x + Math.sin(heading) * type.middle, y + 0.055, z + Math.cos(heading) * type.middle);
+        spots.mesh.setMatrixAt(dark++, m.compose(spot, flat, size.set(type.half * 3.2, 1, type.length * 1.29)));
+        if (car !== mine && d > level.carDetail) {
+          set(model.simple, model.far++, own, paints[car.paint]);
+          if (d < level.shadowRange + 12) model.shadow = true;
+          continue;
+        }
+        body.makeRotationFromEuler(tilt.set(lean.pitch, 0, -lean.roll)).premultiply(own);
+        set(model.body, model.near, body, paints[car.paint]);
+        set(model.glass, model.near++, body, null);
+        const turn = lerp(p.wheelSpin, car.wheelSpin, alpha);
+        for (let k = 0; k < 4; k++) {
+          const s = k % 2 ? -1 : 1;
+          w.makeRotationY(k < 2 ? -steer : 0).setPosition(s * type.track, type.wheel, type.axles[k < 2 ? 0 : 1]).multiply(spin.makeRotationX(turn));
+          if (s < 0) w.multiply(half);       // the outside of the wheel looks outwards
+          set(model.wheel, model.wheels++, w.premultiply(own), null);
+        }
+      }
+      show(spots, dark);
+      for (const model of models.values()) {
+        if (!model) continue;
+        show(model.body.pool, model.near);
+        show(model.glass.pool, model.near);
+        show(model.wheel.pool, model.wheels);
+        show(model.simple.pool, model.far);
+        model.simple.pool.mesh.castShadow = Boolean(model.shadow);
+        model.shadow = false;
+      }
+      const p = mine.prev;
+      screen.position.set(lerp(p.x, mine.x, alpha), lerp(p.y, mine.y, alpha), lerp(p.z, mine.z, alpha));
+      screen.heading = lerp(p.heading, mine.heading, alpha);
+    },
+  };
+
+  function show({ mesh }, count) {
+    mesh.count = count;
+    mesh.visible = count > 0;
+    if (!count) return;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+}

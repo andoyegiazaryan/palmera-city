@@ -75,7 +75,7 @@ describe('walking', { concurrency: 3 }, () => {
         const src = document.querySelector('script[src$="main.js"]').getAttribute('src').replace('main.js', '');
         const [{ createFollowCamera }, { createWorld }, { city }] = await Promise.all([from(`${src}render/camera.js`), from(`${src}sim/world.js`), from(`${src}data/city.js`)]);
         const world = createWorld(city);
-        const car = { hit: 0, landed: 0 };
+        const car = { type: 'sports', hit: 0, landed: 0 };
         const bad = [];
         let count = 0;
         for (const b of city.buildings) {

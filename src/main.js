@@ -33,6 +33,8 @@ const state = createState(city);
 const world = createWorld(city);
 const controls = createControls(input);
 const sound = createSound();
+// For tests: ?traffic=0
+const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
 const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
 const savedPerson = load('person');
@@ -126,11 +128,20 @@ function frame(now) {
   if (passed < 1 / quality.fps - 0.004) return;
   lastTime = now;
   fps += (1 / passed - fps) * 0.08;
+  useLevel();
   left = advance(state, input, world, left + passed);
   controls.setMode(state.players[0]);
   view.draw(state, left / config.step, Math.min(passed, 0.1));
   sound.update(state, input);
   if (quality.frame(passed)) view.applyQuality();
+}
+
+// How much traffic there is depends on the quality level. Only cars that are loaded can come.
+function useLevel() {
+  const level = config.quality[quality.level];
+  input.cars = traffic ?? level.traffic;
+  input.types = level.types;
+  input.models = view.fleet.ready;
 }
 
 function pauseIfPlaying() {

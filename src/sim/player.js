@@ -48,7 +48,7 @@ function nearestCar(state, player) {
   let nearest = config.walker.enterReach;
   for (let i = 0; i < state.cars.length; i++) {
     const car = state.cars[i];
-    if (Math.abs(car.y - player.y) > 2) continue;
+    if (!car.on || Math.abs(car.y - player.y) > 2) continue;
     const d = distanceToCar(car, player.x, player.z);
     if (d < nearest) { nearest = d; best = i; }
   }
@@ -60,6 +60,7 @@ function getIn(state, player) {
   const car = state.cars[player.car];
   player.driving = true;
   player.action = null;
+  car.role = 'player';
   // The camera swings from where it looks now to behind the car.
   const away = player.view - car.heading;
   player.look = player.prev.look = Math.atan2(Math.sin(away), Math.cos(away));
@@ -74,6 +75,8 @@ function getOut(state, player, world) {
   const spot = exitSpot(state, car, world);
   if (!spot) return;
   car.vx = car.vz = car.steer = 0;
+  car.role = 'parked';
+  car.since = state.time;
   Object.assign(player, {
     driving: false, action: 'enter', x: spot.x, y: world.groundHeight(spot.x, spot.z), z: spot.z, heading: car.heading, view: car.heading + player.look,
     vx: 0, vy: 0, vz: 0, air: false, landed: 0, look: 0, rest: 0,

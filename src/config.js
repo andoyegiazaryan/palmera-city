@@ -16,8 +16,6 @@ export const config = {
     steerRate: 7,           // how fast the wheels follow the thumb
     grip: 9,                // how fast sideways sliding stops
     gripFast: 3.6,          // the same in a fast turn: light drift
-    circles: [-0.9, 0.25, 1.4],
-    radius: 1.02,
     wallFriction: 0.6,
     wallTurn: 2.2,
     heightRate: 14,
@@ -29,6 +27,49 @@ export const config = {
     waterDrag: 2.6,
     stuckTime: 3,
     stuckSpeed: 0.5,
+    bounce: 0.25,           // how much two cars bounce off each other
+    spin: 0.16,             // how much a hit at the end of a car turns it
+    camera: { distance: 0, height: 0 },     // added to the numbers of the camera below
+    pitch: 1,               // sound of the engine
+  },
+
+  // What is different for each type. Everything else comes from config.car.
+  // half: half of the width. middle: center of the car, measured from its origin. axles: front and rear.
+  // track: from the middle to a wheel. wheel: its radius. mass: in tons.
+  carTypes: {
+    sports: { length: 4.34, half: 1.02, middle: 0.25, height: 1.15, axles: [1.49, -1.315], track: 0.985, wheel: 0.385, mass: 1.3 },
+    sedan: { topSpeed: 27, acceleration: 10, grip: 9.5, gripFast: 5, length: 4.36, half: 0.85, height: 1.48, axles: [1.42, -1.28], track: 0.7, wheel: 0.298, mass: 1.3, pitch: 0.94 },
+    limo: { topSpeed: 28, acceleration: 9.5, grip: 8.5, gripFast: 4, steerSlow: 0.54, length: 5.02, half: 0.96, height: 1.42, axles: [1.39, -1.41], track: 0.78, wheel: 0.334, mass: 1.8, pitch: 0.8, camera: { distance: 0.3, height: 0.1 } },
+    classic: { topSpeed: 26, acceleration: 9, grip: 7.5, gripFast: 3, length: 4.31, half: 0.84, height: 1.32, axles: [1.32, -1.14], track: 0.71, wheel: 0.286, mass: 1.1, pitch: 1.05 },
+    hatch: { topSpeed: 25, acceleration: 11, grip: 10.5, gripFast: 5.5, steerSlow: 0.66, steerFast: 0.085, length: 3.85, half: 0.86, height: 1.44, axles: [1.15, -1.28], track: 0.71, wheel: 0.277, mass: 1, pitch: 1.12, camera: { distance: -0.3, height: 0 } },
+    wagon: { topSpeed: 25, acceleration: 8.5, grip: 7.5, gripFast: 3.2, steerSlow: 0.54, length: 5.03, half: 0.9, height: 1.4, axles: [1.44, -1.21], track: 0.73, wheel: 0.303, mass: 1.7, pitch: 0.82, camera: { distance: 0.4, height: 0.15 } },
+    suv: { topSpeed: 26, acceleration: 9.5, grip: 9, gripFast: 4.6, length: 4.29, half: 0.9, height: 1.52, axles: [1.36, -1.31], track: 0.72, wheel: 0.326, mass: 1.7, pitch: 0.88, camera: { distance: 0.2, height: 0.15 } },
+    pickup: { topSpeed: 26, acceleration: 9.5, grip: 7, gripFast: 2.8, length: 5.22, half: 0.94, height: 1.85, axles: [1.74, -1.27], track: 0.71, wheel: 0.351, mass: 1.9, pitch: 0.78, camera: { distance: 0.8, height: 0.35 } },
+    van: { topSpeed: 23, acceleration: 7.5, brake: 22, grip: 8, gripFast: 4, steerSlow: 0.54, length: 4.9, half: 1.02, height: 1.93, axles: [1.78, -1.36], track: 0.84, wheel: 0.351, mass: 2.2, pitch: 0.74, camera: { distance: 1.1, height: 0.6 } },
+    truck: { topSpeed: 20, acceleration: 6, brake: 18, grip: 9, gripFast: 6, steerSlow: 0.52, steerRate: 5, length: 5.86, half: 1.1, height: 2.84, axles: [1.87, -1.47], track: 0.9, wheel: 0.356, mass: 4.5, pitch: 0.58, camera: { distance: 3.2, height: 1.9 } },
+  },
+
+  traffic: {
+    speed: 10,              // each car drives a little faster or slower
+    vary: 0.15,
+    turnSpeed: 5,
+    slowdown: 4.5,          // braking before turns and stop lines
+    gap: 2.2,               // free room to the car in front
+    standoff: 6.5,          // more in front of the player, so there is room to drive around him
+    sight: 34,
+    look: [4, 0.55],        // looks this far ahead: meters, and seconds
+    shock: 1.1,             // seconds without steering after a hit
+    patience: 1.6,          // then it passes on the other lane
+    passing: 5,
+    stuck: 2.2,             // then it drives back a little
+    back: 1.3,
+    giveUp: 14,             // then it disappears, as soon as nobody looks
+    appear: [45, 150],      // distance from the player
+    far: 165,               // here it can appear and disappear in plain view
+    leave: 105,              // farther than this it may disappear when nobody looks
+    every: 0.25,
+    parked: 2,              // cars that the player left stay, at most this many
+    newType: 18,            // seconds until another type of car can come
   },
 
   walker: {
@@ -107,8 +148,9 @@ export const config = {
     // load, remove: distance to the edge of a block. near: the same for its close-up models,
     // which are shown closer than detail. plants: how far palms and trees are drawn.
     // work: milliseconds per picture for building new blocks
-    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [160, 195], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6 },
-    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1 },
+    // traffic: number of cars. types: how many types are loaded. carDetail: here cars get the simple model
+    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [160, 195], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22 },
+    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45 },
     anisotropy: 4,
     pixelRatio: 2,
     lowestPixelRatio: 1.5,

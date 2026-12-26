@@ -3,7 +3,10 @@ import { beachHeight } from '../data/place.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
 import { stepPlayer } from './player.js';
 import { stepCar } from './car.js';
+import { stepCrashes } from './crash.js';
+import { createRoads } from './roads.js';
 import { stepSmash } from './smash.js';
+import { driveTraffic, stepTraffic } from './traffic.js';
 
 // Distance to a block's outline: negative inside. The corners are rounded.
 export function blockDistance(block, x, z) {
@@ -53,6 +56,7 @@ export function createWorld(city) {
 
   return {
     grid,
+    roads: createRoads(city.roads),
     groundHeight: (x, z) => flat(x, z) + Math.max(0, ramp(x, z)),
     onRamp: (x, z) => ramp(x, z) >= 0,
     onBeach,
@@ -102,8 +106,9 @@ export function createWorld(city) {
 const EMPTY = { steer: 0, gas: false, brake: false };
 const STOPPING = { steer: 0, gas: false, brake: false, stop: true };
 
-// Only the car with the player in it can be driven. It brakes by itself when the player wants to get out.
-function pedalsOf(state, car, input) {
+// The player drives his own car. It brakes by itself when he wants to get out.
+function pedalsOf(state, car, input, world, dt) {
+  if (state.cars[car].role === 'traffic') return driveTraffic(state, car, world, dt);
   for (let i = 0; i < state.players.length; i++) {
     const player = state.players[i];
     if (player.driving && player.car === car) return player.leaving ? STOPPING : input;
@@ -114,7 +119,9 @@ function pedalsOf(state, car, input) {
 export function stepWorld(state, input, world, dt) {
   state.time += dt;
   for (let i = 0; i < state.players.length; i++) stepPlayer(state, state.players[i], input, world, dt);
-  for (let i = 0; i < state.cars.length; i++) stepCar(state.cars[i], pedalsOf(state, i, input), world, dt);
+  stepTraffic(state, input, world, dt);
+  for (let i = 0; i < state.cars.length; i++) if (state.cars[i].on) stepCar(state.cars[i], pedalsOf(state, i, input, world, dt), world, dt);
+  stepCrashes(state);
   stepSmash(state, world, dt);
 }
 

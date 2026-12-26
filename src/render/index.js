@@ -4,8 +4,8 @@ import { bodyOf } from '../state.js';
 import { loadAssets } from './assets.js';
 import { createBlocks } from './blocks.js';
 import { createFollowCamera } from './camera.js';
-import { createCarView } from './carView.js';
 import { createEffects } from './effects.js';
+import { createFleet } from './fleet.js';
 import { createPersonView } from './personView.js';
 import { createMaterials, photo } from './materials.js';
 import { HAZE, createLight, createSky, createSurroundings } from './surroundings.js';
@@ -33,11 +33,11 @@ export async function createView({ canvas, city, world, state, quality, person: 
   const surroundings = createSurroundings(city, assets, materials);
   const blocks = createBlocks(city, state, assets, materials, light);
   const effects = createEffects(world);
-  const car = createCarView(assets.models.car);
+  const fleet = createFleet(assets, state);
   scene.add(sky, surroundings.group, blocks.group, effects.group);
   scene.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = o === scene || o.isLight || o === sky; });
   const person = createPersonView(assets.person, assets.moves);
-  scene.add(car.object, person.object);
+  scene.add(fleet.group, person.object);
   let wantedPerson = personName;
   // Where the player is, and where he goes. Blocks load around this place.
   const place = { x: Infinity, z: Infinity, dx: 0, dz: 0 };
@@ -59,6 +59,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   let driving = true;
   let all = true;
   const lastEye = new THREE.Vector3();
+  camera.getWorldDirection(look);
 
   function resize() {
     const ratio = Math.min(window.devicePixelRatio, quality.pixelRatio);
@@ -94,19 +95,19 @@ export async function createView({ canvas, city, world, state, quality, person: 
   applyQuality();
 
   return {
-    renderer, scene, free, blocks, applyQuality,
+    renderer, scene, free, blocks, applyQuality, fleet,
     draw(current, alpha, dt) {
       const player = current.players[0];
       const vehicle = current.cars[player.car];
       const body = bodyOf(current, player);
       const { prev } = player;
-      car.update(vehicle, alpha, dt);
+      fleet.update(alpha, dt, camera.position, look, level);
       person.update(player, alpha, dt);
       if (vehicle.rescues !== rescues) { rescues = vehicle.rescues; follow.jump(); all = true; }
       if (player.driving !== driving) { driving = player.driving; all = true; }
       if (driving) {
         const speed = vehicle.vx * Math.sin(vehicle.heading) + vehicle.vz * Math.cos(vehicle.heading);
-        follow.drive(car.object.position, car.object.rotation.y, prev.look + (player.look - prev.look) * alpha, vehicle, speed, dt);
+        follow.drive(fleet.screen.position, fleet.screen.heading, prev.look + (player.look - prev.look) * alpha, vehicle, speed, dt);
       } else follow.walk(person.object.position, prev.view + (player.view - prev.view) * alpha, dt);
       person.object.visible = !driving && (free.on || follow.room > 0.7);
       if (free.on) {
@@ -143,6 +144,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       textures: renderer.info.memory.textures, pixelRatio: renderer.getPixelRatio(), quality: quality.level,
       blocks: `${blocks.count()} (${blocks.closeCount()} close)`, modelMemory: `${blocks.megabytes().toFixed(0)} MB`,
+      cars: `${state.cars.filter((c) => c.on).length} (${fleet.count()} types)`,
     }),
   };
 }

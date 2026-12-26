@@ -261,6 +261,7 @@ h1 {
   line-height: 1.45;
 }
 #credits p + p { margin-top: 10px; }
+#credits a { color: var(--sky); }
 
 #debug {
   position: fixed;

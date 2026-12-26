@@ -1,12 +1,13 @@
-import { config } from '../config.js';
 import { findDeepest } from './collision.js';
+import { typeOf } from './types.js';
 
 const contact = { nx: 0, nz: 0, depth: 0 };
 const mix = (a, b, t) => a + (b - a) * t;
 
+// gas, brake and stop are true, false or a strength from 0 to 1.
 // Heading 0 looks along +z. A positive heading turns towards +x, which is the driver's left.
 export function stepCar(car, input, world, dt) {
-  const c = config.car;
+  const c = typeOf(car);
   const p = car.prev;
   p.x = car.x; p.y = car.y; p.z = car.z; p.heading = car.heading;
   p.steer = car.steer; p.wheelSpin = car.wheelSpin;
@@ -20,13 +21,13 @@ export function stepCar(car, input, world, dt) {
   if (car.air) {
     // In the air there is nothing to push against.
   } else if (input.stop) {
-    forward -= Math.sign(forward) * Math.min(Math.abs(forward), c.brake * dt);
+    forward -= Math.sign(forward) * Math.min(Math.abs(forward), c.brake * input.stop * dt);
   } else if (input.gas && !input.brake) {
-    const power = forward < 0 ? c.brake : c.acceleration * Math.min(1, (c.topSpeed - forward) / 4);
+    const power = forward < 0 ? c.brake : c.acceleration * input.gas * Math.min(1, (c.topSpeed - forward) / 4);
     forward = Math.min(c.topSpeed, forward + power * dt);
   } else if (input.brake) {
-    if (forward > 0.5) forward = Math.max(0, forward - c.brake * dt);
-    else forward = Math.max(-c.reverseSpeed, forward - c.reverseAcceleration * dt);
+    if (forward > 0.5) forward = Math.max(0, forward - c.brake * input.brake * dt);
+    else forward = Math.max(-c.reverseSpeed, forward - c.reverseAcceleration * input.brake * dt);
   } else {
     forward -= Math.sign(forward) * Math.min(Math.abs(forward), c.coast * dt);
   }
@@ -60,7 +61,7 @@ export function stepCar(car, input, world, dt) {
 
   car.x += car.vx * dt;
   car.z += car.vz * dt;
-  car.wheelSpin += (forward * dt) / 0.385;
+  car.wheelSpin += (forward * dt) / c.wheel;
   car.hit = Math.max(0, car.hit - dt * 3);
 
   car.landed = Math.max(0, car.landed - dt * 3);
@@ -72,7 +73,7 @@ export function stepCar(car, input, world, dt) {
 
 // The car follows the ground, and flies when the ground drops away under it.
 function moveUpDown(car, world, dt) {
-  const c = config.car;
+  const c = typeOf(car);
   const ground = world.groundHeight(car.x, car.z);
   if (!car.air && car.y - ground > c.leaveGround) {
     car.air = true;
@@ -99,7 +100,7 @@ function moveUpDown(car, world, dt) {
 
 // Pressing gas without moving for 3 seconds puts the car back on the nearest road.
 function rescue(car, input, world, dt) {
-  const c = config.car;
+  const c = typeOf(car);
   const still = input.gas && Math.hypot(car.vx, car.vz) < c.stuckSpeed && !car.air;
   car.stuck = still ? car.stuck + dt : 0;
   if (car.stuck < c.stuckTime) return;
@@ -110,7 +111,7 @@ function rescue(car, input, world, dt) {
 }
 
 function collide(car, world, dt) {
-  const c = config.car;
+  const c = typeOf(car);
   for (let pass = 0; pass < 4; pass++) {
     let touched = false;
     for (let i = 0; i < c.circles.length; i++) {

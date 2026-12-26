@@ -10,11 +10,17 @@ const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 let bytes = 0;
 page.on('response', (r) => { bytes += Number(r.headers()['content-length'] ?? 0); });
-await page.goto(`${url}?test=1`);
+await page.goto(`${url}?test=1&quality=standard&traffic=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
-const result = await page.evaluate(([part, parts]) => {
+const result = await page.evaluate(async ([part, parts]) => {
   const { state, view } = window.__game;
   const c = state.cars[0];
+  // Five other cars of the four largest types stand in view, near and far.
+  const others = ['limo', 'pickup', 'van', 'limo', 'pickup'].map((type, i) => Object.assign(structuredClone(c), { type, paint: i + 1, role: 'parked' }));
+  state.cars.push(...others);
+  view.draw(state, 1, 10);
+  while (Object.keys(view.fleet.ready).length < 4) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
+  const line = [[9, -3.6], [16, 3.6], [21, -3.6], [32, 3.6], [48, 0]];
   const worst = { calls: 0, visible: 0, withShadows: 0 };
   for (const [x, z] of [[40, -5], [0, 0], [-60, -5], [-120, 0], [5, 60], [5, -60], [120, 0], [115, 90], [60, -115], [-60, 125], [235, -235], [40, 60], [50, -50], [-80, -70], [-60, 50], [-235, -100], [120, 180], [-120, -180], [180, 120], [-180, 235]].filter((_, i) => i % parts === part)) {
     for (let a = 0; a < 16; a++) {
@@ -25,6 +31,11 @@ const result = await page.evaluate(([part, parts]) => {
       Object.assign(player.prev, { x: player.x, z: player.z, heading: player.heading, view: player.view });
       Object.assign(c, { x, z, heading: (a * Math.PI) / 4, vx: 0, vz: 0 });
       Object.assign(c.prev, { x, z, heading: c.heading });
+      others.forEach((o, i) => {
+        const h = c.heading;
+        Object.assign(o, { x: x + Math.sin(h) * line[i][0] + Math.cos(h) * line[i][1], z: z + Math.cos(h) * line[i][0] - Math.sin(h) * line[i][1], heading: h });
+        Object.assign(o.prev, { x: o.x, z: o.z, heading: h });
+      });
       view.renderer.shadowMap.autoUpdate = true;
       view.draw(state, 1, 10);
       const all = view.stats();

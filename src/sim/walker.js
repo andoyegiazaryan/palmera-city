@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { typeOf } from './types.js';
 
 const contact = { nx: 0, nz: 0 };
 
@@ -79,9 +80,9 @@ function upAndDown(player, world, dt) {
   player.air = false;
 }
 
-// Cars are three circles in a row, as in sim/car.js.
+// Cars are some circles in a row, as in sim/car.js.
 function circleOf(car, i) {
-  const at = config.car.circles[i];
+  const at = typeOf(car).circles[i];
   contact.x = car.x + Math.sin(car.heading) * at;
   contact.z = car.z + Math.cos(car.heading) * at;
   return contact;
@@ -90,14 +91,15 @@ function circleOf(car, i) {
 // Distance from a point to the outline of a car.
 export function distanceToCar(car, x, z) {
   let nearest = Infinity;
-  for (let i = 0; i < config.car.circles.length; i++) {
+  const { circles, radius } = typeOf(car);
+  for (let i = 0; i < circles.length; i++) {
     const p = circleOf(car, i);
-    nearest = Math.min(nearest, Math.hypot(x - p.x, z - p.z) - config.car.radius);
+    nearest = Math.min(nearest, Math.hypot(x - p.x, z - p.z) - radius);
   }
   return nearest;
 }
 
-const over = (car, feet) => feet > car.y + 1.3 || feet < car.y - 1.8;
+const over = (car, feet) => !car.on || feet > car.y + typeOf(car).height || feet < car.y - 1.8;
 
 function insideCar(state, x, z, feet, radius) {
   for (let i = 0; i < state.cars.length; i++) {
@@ -112,11 +114,13 @@ function pushOfCars(state, player) {
   for (let i = 0; i < state.cars.length; i++) {
     const car = state.cars[i];
     if (over(car, player.y)) continue;
-    for (let k = 0; k < config.car.circles.length; k++) {
+    if (Math.abs(car.x - player.x) > 6 || Math.abs(car.z - player.z) > 6) continue;
+    const { circles, radius } = typeOf(car);
+    for (let k = 0; k < circles.length; k++) {
       const p = circleOf(car, k);
       const [dx, dz] = [player.x - p.x, player.z - p.z];
       const d = Math.hypot(dx, dz) || 1e-6;
-      const depth = config.car.radius + config.walker.radius - d;
+      const depth = radius + config.walker.radius - d;
       if (depth > push.depth + 1e-4) Object.assign(push, { nx: dx / d, nz: dz / d, depth });
     }
   }
@@ -129,7 +133,7 @@ export function exitSpot(state, car, world) {
   const sin = Math.sin(car.heading);
   const cos = Math.cos(car.heading);
   const at = (side, along) => ({ x: car.x + cos * side + sin * along, z: car.z - sin * side + cos * along });
-  const side = config.car.radius + c.radius + 0.25;
+  const side = typeOf(car).radius + c.radius + 0.25;
   const free = (p) => {
     const ground = world.groundHeight(p.x, p.z);
     if (Math.abs(ground - car.y) > 2.2) return false;

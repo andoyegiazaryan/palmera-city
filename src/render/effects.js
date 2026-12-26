@@ -1,8 +1,16 @@
 // Tire marks and dust. Both use fixed pools, so nothing is created while driving.
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { typeOf } from '../sim/types.js';
 
+// Places of the rear wheels: across and along. They change with the car.
 const REAR = [[0.93, -1.315], [-0.93, -1.315]];
+function useWheels(car) {
+  const { track, axles } = typeOf(car);
+  REAR[0][0] = track * 0.95;
+  REAR[1][0] = -REAR[0][0];
+  REAR[0][1] = REAR[1][1] = axles[1];
+}
 
 function createMarks() {
   const c = config.effects;
@@ -130,6 +138,7 @@ export function createEffects(world) {
     setHeight(pixels) { dust.material.uniforms.height.value = pixels; },
     update(state, dt, amount) {
       const car = state.cars[state.players[0].car];
+      useWheels(car);
       const speed = Math.hypot(car.vx, car.vz);
       const depth = car.air ? 0 : world.waterDepth(car.x);
       const sand = !car.air && world.onBeach(car.x);

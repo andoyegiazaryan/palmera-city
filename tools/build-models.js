@@ -83,7 +83,7 @@ async function car() {
   addNode(doc, 'body', body);
   addNode(doc, 'wheel', wheel);
   await doc.transform(mergePrimitives);
-  await finish(doc, 'assets/models/car-1.glb');
+  await finish(doc, '.cache/khronos/sports.glb');               // tools/build-cars.js makes the game model of it
 }
 
 // Merges the primitives of each mesh that share a material.

@@ -1,5 +1,6 @@
 // Engine, tires and hits, made with Web Audio, so there are no sound files to download.
 import { config } from '../config.js';
+import { typeOf } from '../sim/types.js';
 
 export function createSound() {
   const Context = window.AudioContext ?? window.webkitAudioContext;
@@ -100,15 +101,16 @@ export function createSound() {
       const car = state.cars[player.car];
       const speed = Math.hypot(car.vx, car.vz);
       const t = ctx.currentTime;
+      const type = typeOf(car);
       // Five gears: the tone climbs, drops at each shift and climbs again.
-      const share = Math.min(0.999, speed / config.car.topSpeed);
+      const share = Math.min(0.999, speed / type.topSpeed);
       const wanted = Math.floor(share * 5) + 1;
       if (wanted > gear || share * 5 < gear - 1.25) gear = wanted;
       const inGear = Math.min(1.1, Math.max(0, share * 5 - (gear - 1)));
       const rev = gear === 1 ? inGear : 0.45 + inGear * 0.55;
       const gas = input.gas && player.driving ? 1 : 0;
       const pitch = config.sound.idle + (config.sound.top - config.sound.idle) * (rev * 0.75 + (car.air ? gas * 0.25 : 0) + share * 0.15);
-      for (const { tone, ratio } of nodes.tones) tone.frequency.setTargetAtTime(pitch * ratio, t, 0.05);
+      for (const { tone, ratio } of nodes.tones) tone.frequency.setTargetAtTime(pitch * ratio * type.pitch, t, 0.05);
       nodes.filter.frequency.setTargetAtTime(260 + rev * 900 + gas * 700, t, 0.08);
       nodes.engine.gain.setTargetAtTime(player.driving ? 0.16 + gas * 0.16 + share * 0.06 : 0, t, 0.08);
       nodes.road.gain.gain.setTargetAtTime(car.air ? 0 : share * 0.22, t, 0.1);

@@ -1,7 +1,7 @@
 // The player on foot. All people share one set of moves, because their skeletons have the same bones.
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { contactShadow } from './carView.js';
+import { contactShadow } from './shadow.js';
 
 // How far one round of a move goes, in meters. The leg swing was widened, see tools/build-people.js.
 const ROUND = { walk: 1.55, run: 3.1 };

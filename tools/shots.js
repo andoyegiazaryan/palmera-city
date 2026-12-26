@@ -2,6 +2,7 @@
 // node tools/shots.js blocks [design...]: every block design from above and from the street, on one sheet each.
 import { mkdirSync } from 'node:fs';
 import { webkit } from 'playwright';
+import { TYPES } from '../src/data/cars.js';
 import { serve } from './serve.js';
 
 const VIEWS = {
@@ -36,6 +37,10 @@ const VIEWS = {
   pier: { car: [-268, -228, Math.PI], from: [-266, 2.4, -214], to: [-280, 0, -246], fov: 62 },
   above: { car: [20, -5.4, -Math.PI / 2], from: [330, 210, 330], to: [0, 0, 0], fov: 50 },
   car: { car: [14, -5.4, -Math.PI / 2], from: [9.2, 1.15, -1.4], to: [14, 0.62, -5.4], fov: 40 },
+  ...Object.fromEntries(TYPES.flatMap((type) => [
+    [`type-${type}`, { type, car: [14, -5.4, -Math.PI / 2], from: [8.6, 1.7, -0.4], to: [14, 0.8, -5.4], fov: 46 }],
+    [`back-${type}`, { type, car: [14, -5.4, -Math.PI / 2] }],
+  ])),
   rear: { car: [14, -5.4, -Math.PI / 2], from: [18.6, 1.5, -8.1], to: [13.8, 0.6, -5.2], fov: 40 },
 };
 const out = new URL('../screenshots/', import.meta.url).pathname;
@@ -45,7 +50,7 @@ const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 600)); });
 page.on('pageerror', (e) => console.log('pageerror', e.stack?.slice(0, 600)));
-await page.goto(`${url}?test=1&lang=en`);
+await page.goto(`${url}?test=1&lang=en&traffic=0`);
 await page.waitForFunction(() => window.__game?.view || !document.getElementById('load-error').hidden, null, { timeout: 45000 });
 console.log(await page.evaluate(() => window.__game.view ? 'loaded' : 'LOAD FAILED'));
 let names = process.argv.slice(2);
@@ -66,9 +71,14 @@ if (names[0] === 'blocks') {
 }
 for (const [name, v] of Object.entries(VIEWS)) {
   if (names.length && !names.includes(name)) continue;
-  const stats = await page.evaluate((shot) => {
+  const stats = await page.evaluate(async (shot) => {
     const { state, view, go } = window.__game;
     const c = state.cars[0];
+    c.type = shot.type ?? 'sports';
+    c.paint = shot.type ? ['sports', 'sedan', 'limo', 'classic', 'hatch', 'wagon', 'suv', 'pickup', 'van', 'truck'].indexOf(shot.type) % 8 : 0;
+    if (shot.type === 'truck') c.paint = 1;
+    view.draw(state, 1, 10);
+    while (!view.fleet.ready[c.type]) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
     Object.assign(c, { x: shot.car[0], z: shot.car[1], heading: shot.car[2], vx: 0, vz: 0, y: 0 });
     Object.assign(c.prev, { x: c.x, z: c.z, heading: c.heading, y: 0 });
     if (document.body.dataset.screen === 'playing') go('paused');

@@ -3,7 +3,17 @@
 | File | Source | Author | License |
 |---|---|---|---|
 | `ui/asphalt-1.webp`, `ui/worn-paint-1.webp`, `icons/*` | [Asphalt 02](https://polyhaven.com/a/asphalt_02), edited | Poly Haven | CC0 |
-| `models/car-1.glb` | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), changed: logos and hidden parts removed, simplified, new colors | Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH; started from a CC0 model by Unity Fan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-sports-1.glb` | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), changed: logos and hidden parts removed, simplified, new colors, second simple model | Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH; started from a CC0 model by Unity Fan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-sedan-1.glb` | [Kiri '10 - Low poly model](https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-limo-1.glb` | [Carter '98 - Low Poly Model](https://sketchfab.com/3d-models/carter-98-low-poly-model-3af773617c7f481da2ba5d307412ce35), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-classic-1.glb` | [Kiri '86 - Low poly model](https://sketchfab.com/3d-models/kiri-86-low-poly-model-5c17c582ef9549798f694b660feea42a), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-hatch-1.glb` | [Milano '95 - Low poly model](https://sketchfab.com/3d-models/milano-95-low-poly-model-122a22d210234596ad23623588d0d166), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-wagon-1.glb` | [Fairheaven SW '84 - Low poly model](https://sketchfab.com/3d-models/fairheaven-sw-84-low-poly-model-aa0becb6e854422596cac6b21bf79787), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-suv-1.glb` | [Urban '10 - Low poly model](https://sketchfab.com/3d-models/urban-10-low-poly-model-2866efdfa943484391ef8313768e074d), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-pickup-1.glb` | [Conquer '89 Pickup - Low poly model](https://sketchfab.com/3d-models/conquer-89-pickup-low-poly-model-6c48c94be8974dc7a5932f697c0ba68f), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-van-1.glb` | [Shvan '92 - Low poly model](https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/car-truck-1.glb` | [LCT 3000 '07- Low poly model](https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052), changed, see below | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `textures/cars-*` | Textures of the nine car models above, changed and combined into one picture | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `models/man-1.glb`, `models/boy-1.glb`, `models/moves-1.glb`, `ui/man-1.webp`, `ui/boy-1.webp` | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox): Male_Adult_01, Male_Child_01, m_idle_neutral_01, m_walk_neutral_01, m_run_neutral_01. Changed: fewer bones, smaller textures, wider steps. Jump and landing made for this game | Copyright (c) 2020 Microsoft | MIT, text below |
 | `models/palm-2.glb` | [Palm tree v2](https://opengameart.org/content/palm-tree-v2) and its [low-poly edition](https://opengameart.org/content/palm-tree-v2-low-poly-edition), scaled | Nobiax (Yughues) | CC0 |
 | `models/tree-2.glb` | [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), simplified, leaves rebuilt as cards | Poly Haven | CC0 |
@@ -36,6 +46,10 @@
 | `textures/grass-*` | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Poly Haven | CC0 |
 | `textures/wood-*` | [Wood Planks Grey](https://polyhaven.com/a/wood_planks_grey) | Poly Haven | CC0 |
 | `sky/*` | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Poly Haven | CC0 |
+
+Changes to the nine cars by Daniel Zhabotinsky: badges removed, license plates replaced with blank ones, writing on the tires
+painted over, engine and other hidden parts removed, simplified, a second simple model added, new paint colors, textures combined.
+The author does not endorse this game.
 
 `vendor/` holds Three.js (MIT, see `vendor/LICENSE`) with its Basis Universal transcoder (Apache 2.0).
 Sounds are made by the game's own code (`src/render/sound.js`).

@@ -1,9 +1,15 @@
 // Game state: plain data only.
-export function createCar(spawn) {
+import { config } from './config.js';
+
+// type: see config.carTypes. paint: number of the color in data/cars.js. on: false when the place in the list is free.
+// role: player, parked or traffic. The last lines are only used by sim/traffic.js.
+export function createCar(spawn, type = 'sports', paint = 0) {
   return {
+    type, paint, on: true, role: 'player', since: 0, shock: 0,
     x: spawn.x, y: 0, z: spawn.z, heading: spawn.heading,
     vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, wheelSpin: 0, hit: 0, landed: 0,
     air: false, slip: 0, braking: false, stuck: 0, rescues: 0,
+    edge: 0, next: -1, lane: 0, pace: 0, cross: -1, came: 0, passing: 0, waiting: 0, caught: 0, reverse: 0, lost: 0,
     prev: { x: spawn.x, y: 0, z: spawn.z, heading: spawn.heading, steer: 0, wheelSpin: 0 },
   };
 }
@@ -56,8 +62,12 @@ export function createState(city) {
     smashGroups,
     loose: [],               // numbers of the things that do not stand at home
     smashed: 0,
+    seed: 7,
+    // types: the types of cars that can come now. crossings: which car may use a crossing, or -1.
+    traffic: { wait: 0, change: config.traffic.newType, types: [], last: null, crossings: [] },
   };
 }
 
 // jumps, actions and turned only ever grow. So a very short tap is never lost, and nothing gets stuck.
-export const createInput = () => ({ steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0 });
+// cars and types: how much traffic the quality level allows. models: car types that are loaded, or null for all.
+export const createInput = () => ({ cars: 0, types: 0, models: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0 });
