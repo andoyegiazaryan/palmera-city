@@ -12,4 +12,7 @@ export default {
   standard: 'Standard',
   high: 'High',
   loadError: 'No internet. Tap to retry',
+  person: 'Player',
+  personMan: 'Man',
+  personBoy: 'Boy',
 };

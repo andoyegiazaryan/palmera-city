@@ -12,4 +12,7 @@ export default {
   standard: 'Обычное',
   high: 'Высокое',
   loadError: 'Нет сети. Нажми ещё раз',
+  person: 'Игрок',
+  personMan: 'Парень',
+  personBoy: 'Мальчик',
 };

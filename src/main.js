@@ -1,5 +1,6 @@
 import { config } from './config.js';
 import { city } from './data/city.js';
+import { PEOPLE } from './data/people.js';
 import { reportError, watchErrors } from './errors.js';
 import { chooseLanguage, setLanguage, setMissingHandler } from './i18n/index.js';
 import { createQuality } from './quality.js';
@@ -34,6 +35,8 @@ const controls = createControls(input);
 const sound = createSound();
 const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
+const savedPerson = load('person');
+let person = PEOPLE.some((p) => p.id === savedPerson) ? savedPerson : PEOPLE[0].id;
 let screen = 'start';
 let view = null;
 let loading = null;
@@ -49,8 +52,10 @@ const screens = createScreens({
   onLanguage: (code) => save('language', code),
   onQuality: (setting) => { save('quality', setting); setQuality(setting); },
   onSound: (on) => { save('sound', on); sound.setOn(on); },
+  onPerson: choosePerson,
   onUpdate: () => location.reload(),
 });
+screens.person(person);
 sound.setOn(load('sound', true));
 screens.sound(load('sound', true));
 setQuality(SETTINGS.includes(savedQuality) ? savedQuality : 'auto');
@@ -60,6 +65,15 @@ function setQuality(setting) {
   screens.quality(setting);
   view?.applyQuality();
   if (view && screen === 'paused') view.draw(state, 1, 0);
+}
+
+function choosePerson(id) {
+  if (id === person) return;
+  person = id;
+  save('person', id);
+  screens.person(id);
+  // Before the city is loaded, the choice is used when it is ready.
+  view?.setPerson(id).then(() => { if (screen !== 'playing') view.draw(state, 1, 0); }).catch((error) => reportError(error?.message ?? error));
 }
 
 function go(next) {
@@ -81,11 +95,13 @@ function play() {
 }
 
 function loadView() {
+  const first = person;
   screens.failed(false);
   loading = import('./render/index.js')
-    .then(({ createView }) => createView({ canvas, city, world, state, quality, onProgress: screens.progress }))
+    .then(({ createView }) => createView({ canvas, city, world, state, quality, person: first, onProgress: screens.progress }))
     .then((created) => {
       view = created;
+      if (person !== first) view.setPerson(person).catch((error) => reportError(error?.message ?? error));
       // The first picture prepares all shaders, before the player starts.
       view.draw(state, 1, 0);
       screens.waiting(false);
@@ -111,6 +127,7 @@ function frame(now) {
   lastTime = now;
   fps += (1 / passed - fps) * 0.08;
   left = advance(state, input, world, left + passed);
+  controls.setMode(state.players[0]);
   view.draw(state, left / config.step, Math.min(passed, 0.1));
   sound.update(state, input);
   if (quality.frame(passed)) view.applyQuality();

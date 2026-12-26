@@ -9,9 +9,12 @@ const MODELS = {
   car: 1, palm: 2, tree: 2, facade: 2, bench: 1, lamp: 1, hydrant: 1, can: 1, utility: 1, aircon: 1, planter: 1, shrub: 1,
   cone: 1, crate: 1, box: 1, fruit: 1, table: 1, cafe: 1, covered_car: 1,
 };
+const PEOPLE = { man: 1, boy: 1 };
+const MOVES = 'assets/models/moves-1.glb';
 const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood'];
 
-export async function loadAssets(renderer, onProgress) {
+// person: only the chosen one is loaded. loadPerson gets another one later.
+export async function loadAssets(renderer, person, onProgress) {
   const ktx2 = new KTX2Loader().setTranscoderPath('vendor/addons/libs/basis/').detectSupport(renderer);
   const gltf = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
   const images = new THREE.TextureLoader();
@@ -25,6 +28,9 @@ export async function loadAssets(renderer, onProgress) {
       assets.models[name] = scene;
     }));
   }
+  assets.loadPerson = async (name) => (await gltf.loadAsync(`assets/models/${name}-${PEOPLE[name]}.glb`)).scene;
+  jobs.push(assets.loadPerson(person).then((scene) => { assets.person = scene; }));
+  jobs.push(gltf.loadAsync(MOVES).then(({ animations }) => { assets.moves = animations; }));
   for (const name of TEXTURES) {
     assets.textures[name] = {};
     for (const kind of ['color', 'normal', 'data']) {
@@ -54,6 +60,5 @@ export async function loadAssets(renderer, onProgress) {
   let done = 0;
   onProgress(0);
   await Promise.all(jobs.map((job) => job.then(() => onProgress(++done / jobs.length))));
-  ktx2.dispose();
   return assets;
 }

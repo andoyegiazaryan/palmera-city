@@ -11,6 +11,9 @@ export function createSound() {
   let smashed = 0;
   let hit = 0;
   let landed = 0;
+  let steps = 0;
+  let touched = 0;
+  let inside = true;
 
   function build() {
     ctx = new Context();
@@ -93,7 +96,8 @@ export function createSound() {
     setOn(value) { on = value; },
     update(state, input) {
       if (!ctx || ctx.state !== 'running') return;
-      const car = state.cars[state.players[0].car];
+      const player = state.players[0];
+      const car = state.cars[player.car];
       const speed = Math.hypot(car.vx, car.vz);
       const t = ctx.currentTime;
       // Five gears: the tone climbs, drops at each shift and climbs again.
@@ -102,17 +106,26 @@ export function createSound() {
       if (wanted > gear || share * 5 < gear - 1.25) gear = wanted;
       const inGear = Math.min(1.1, Math.max(0, share * 5 - (gear - 1)));
       const rev = gear === 1 ? inGear : 0.45 + inGear * 0.55;
-      const gas = input.gas ? 1 : 0;
+      const gas = input.gas && player.driving ? 1 : 0;
       const pitch = config.sound.idle + (config.sound.top - config.sound.idle) * (rev * 0.75 + (car.air ? gas * 0.25 : 0) + share * 0.15);
       for (const { tone, ratio } of nodes.tones) tone.frequency.setTargetAtTime(pitch * ratio, t, 0.05);
       nodes.filter.frequency.setTargetAtTime(260 + rev * 900 + gas * 700, t, 0.08);
-      nodes.engine.gain.setTargetAtTime(0.16 + gas * 0.16 + share * 0.06, t, 0.08);
+      nodes.engine.gain.setTargetAtTime(player.driving ? 0.16 + gas * 0.16 + share * 0.06 : 0, t, 0.08);
       nodes.road.gain.gain.setTargetAtTime(car.air ? 0 : share * 0.22, t, 0.1);
       const skid = car.air ? 0 : Math.max(car.braking && speed > 7 ? 0.16 : 0, Math.min(0.24, Math.max(0, car.slip - 2) * 0.06));
       nodes.skid.gain.gain.setTargetAtTime(skid, t, 0.05);
       if (state.smashed > smashed) thump(130, 0.5, 0.22, 1700);
       if (car.hit > hit + 0.25) thump(58, 0.4 + car.hit * 0.5, 0.35, 600);
       if (car.landed > landed + 0.2) thump(48, 0.5, 0.3, 320);
+      // Steps on the ground, a little louder when running.
+      const run = Math.hypot(player.vx, player.vz) / config.walker.run;
+      const step = Math.floor(player.steps / (0.62 + run * 1.05));
+      if (!player.driving && step !== steps && run > 0.1) thump(95, 0.05 + run * 0.09, 0.09, 850);
+      if (!player.driving && player.landed > touched + 0.2) thump(75, 0.2, 0.14, 700);
+      steps = step;
+      touched = player.landed;
+      if (player.driving !== inside) thump(110, 0.35, 0.16, 520);      // car door
+      inside = player.driving;
       smashed = state.smashed;
       hit = car.hit;
       landed = car.landed;

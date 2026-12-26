@@ -29,6 +29,28 @@ export const config = {
     stuckSpeed: 0.5,
   },
 
+  walker: {
+    walk: 2,
+    run: 6,
+    runFrom: 0.72,          // how far the joystick must be pushed to run
+    response: 11,           // how fast the speed follows the thumb
+    airResponse: 2.5,
+    turnRate: 12,
+    radius: 0.3,
+    jump: 6,                // speed upwards: 1.2 m high with this gravity
+    gravity: 15,
+    step: 0.42,             // higher edges stop the player
+    enterReach: 2.4,        // from the outline of a car
+    exitSpeed: 1.5,         // the car brakes to this before the player gets out
+  },
+
+  look: {
+    perPixel: 0.0065,
+    returnTime: 2,          // seconds until the camera moves back
+    returnRate: 3.2,
+    followRate: 1.5,        // how fast it follows a walking player
+  },
+
   world: { curb: 0.14, gridCell: 10, lookupCell: 40 },
 
   blocks: { workTime: 3 },    // milliseconds per picture for building new blocks
@@ -39,16 +61,17 @@ export const config = {
     hiddenDistance: 55,     // far enough away to count as out of view
     gravity: 14,
     // r: size for hits. mass: speed the car loses. lift: how high it flies.
+    // For somebody on foot: tall: height to jump over. solid: size of things that stand in the way.
     kinds: {
-      cone: { r: 0.3, half: 0.16, mass: 0.004, lift: 4.2 },
-      box: { r: 0.36, half: 0.2, mass: 0.006, lift: 3.6 },
-      crate: { r: 0.45, half: 0.2, mass: 0.018, lift: 3 },
-      fruit: { r: 0.42, half: 0.15, mass: 0.012, lift: 4 },
-      can: { r: 0.4, half: 0.28, mass: 0.02, lift: 3.2 },
-      fence: { r: 0.85, half: 0.08, mass: 0.022, lift: 2.6 },
-      table: { r: 0.9, half: 0.2, mass: 0.03, lift: 2.4 },
-      cafe: { r: 0.8, half: 0.3, mass: 0.03, lift: 2.8 },
-      canopy: { r: 1.2, half: 0.3, mass: 0.02, lift: 3.4 },
+      cone: { r: 0.3, half: 0.16, mass: 0.004, lift: 4.2, tall: 0.7 },
+      box: { r: 0.36, half: 0.2, mass: 0.006, lift: 3.6, tall: 0.5 },
+      crate: { r: 0.45, half: 0.2, mass: 0.018, lift: 3, tall: 0.5 },
+      fruit: { r: 0.42, half: 0.15, mass: 0.012, lift: 4, tall: 0.3 },
+      can: { r: 0.4, half: 0.28, mass: 0.02, lift: 3.2, tall: 0.9 },
+      fence: { r: 0.85, half: 0.08, mass: 0.022, lift: 2.6, tall: 1.08, solid: [2.02, 0.1] },
+      table: { r: 0.9, half: 0.2, mass: 0.03, lift: 2.4, tall: 0.95, solid: [2, 0.9] },
+      cafe: { r: 0.8, half: 0.3, mass: 0.03, lift: 2.8, tall: 0.9, solid: [0.8, 0.8] },
+      canopy: { r: 1.2, half: 0.3, mass: 0.02, lift: 3.4, tall: 2, passable: true },
     },
   },
 
@@ -59,17 +82,18 @@ export const config = {
 
   sound: { volume: 0.5, idle: 46, top: 210 },
 
-  controls: { steerPixels: 64, deadZone: 0.06 },
+  controls: { steerPixels: 64, walkPixels: 50, deadZone: 0.06 },
 
   camera: {
     distance: 6.5,
-    nearest: 2.6,           // when a building is behind the car
+    space: 0.55,            // free room around the camera
     height: 2.4,
     lookAhead: 5,
     lookHeight: 0.95,
     fov: 60,                // seen across a 16:9 picture height, see render/camera.js
     follow: 5.5,
     speedPull: 0.9,
+    walk: { distance: 3.3, space: 0.28, height: 1.95, lookHeight: 1.3, lookAhead: 1.6 },
   },
 
   quality: {

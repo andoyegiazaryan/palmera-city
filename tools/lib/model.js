@@ -76,4 +76,4 @@ export async function finish(doc, file) {
   console.log(`${file} ${(size / 1024).toFixed(0)} KB\n${lines.join('\n')}`);
 }
 
-export { getBounds, sharp };
+export { getBounds, sharp, weldPrimitive };

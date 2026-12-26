@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { bodyOf } from '../state.js';
 
 // Small fixed variety, so the simulation stays repeatable.
 const vary = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
@@ -9,14 +10,16 @@ export function stepSmash(state, world, dt) {
   const c = config.smash;
   const { smash: list, smashGroups: groups, loose } = state;
   for (let p = 0; p < state.players.length; p++) {
-    const car = state.cars[state.players[p].car];
+    const player = state.players[p];
+    const car = bodyOf(state, player);
+    const touch = player.driving ? hit : nudge;
     const flying = loose.length;
     for (let g = 0; g < groups.length; g++) {
       const { from, to, x0, x1, z0, z1 } = groups[g];
       if (car.x < x0 - REACH || car.x > x1 + REACH || car.z < z0 - REACH || car.z > z1 + REACH) continue;
-      for (let i = from; i < to; i++) if (list[i].away < 0) hit(state, car, i, dt);
+      for (let i = from; i < to; i++) if (list[i].away < 0) touch(state, car, i, dt);
     }
-    for (let k = 0; k < flying; k++) hit(state, car, loose[k], dt);
+    for (let k = 0; k < flying; k++) touch(state, car, loose[k], dt);
   }
 
   for (let k = loose.length - 1; k >= 0; k--) {
@@ -53,7 +56,7 @@ function hit(state, car, i, dt) {
   if (speed < c.minSpeed) {
     // Slow: just push it aside.
     const d = Math.hypot(dx, dz) || 1;
-    if (speed > 0.2) { s.x += (dx / d) * speed * dt; s.z += (dz / d) * speed * dt; loosen(state, i); }
+    if (speed > 0.2) { s.x += (dx / d) * speed * dt; s.z += (dz / d) * speed * dt; pushAside(state, i); }
     return;
   }
   if (s.away >= 0 && Math.hypot(s.vx, s.vz) > speed * 0.7) return;     // already flying ahead
@@ -71,6 +74,45 @@ function hit(state, car, i, dt) {
   car.vx *= 1 - kind.mass;
   car.vz *= 1 - kind.mass;
   car.hit = Math.max(car.hit, Math.min(0.5, kind.mass * 14));
+}
+
+// Somebody on foot: small things roll away from the feet, big ones stand in the way.
+function nudge(state, player, i, dt) {
+  const s = state.smash[i];
+  const kind = config.smash.kinds[s.kind];
+  if (kind.passable || s.y > player.y + 1.2 || player.y > s.y + kind.tall) return;
+  const dx = s.x - player.x;
+  const dz = s.z - player.z;
+  const reach = config.walker.radius;
+  if (dx * dx + dz * dz > 4) return;
+  if (kind.solid && s.tilt === 0) {
+    // A box around the thing, turned with it.
+    const sin = Math.sin(s.angle);
+    const cos = Math.cos(s.angle);
+    const across = -dx * cos + dz * sin;
+    const along = -dx * sin - dz * cos;
+    const outX = kind.solid[0] / 2 + reach - Math.abs(across);
+    const outZ = kind.solid[1] / 2 + reach - Math.abs(along);
+    if (outX <= 0 || outZ <= 0) return;
+    const moveX = outX < outZ ? Math.sign(across) * outX : 0;
+    const moveZ = outX < outZ ? 0 : (Math.sign(along) || 1) * outZ;
+    player.x += moveX * cos + moveZ * sin;
+    player.z += -moveX * sin + moveZ * cos;
+    return;
+  }
+  const d = Math.hypot(dx, dz) || 1;
+  const depth = kind.r * 0.8 + reach - d;
+  if (depth <= 0) return;
+  s.x += (dx / d) * Math.min(depth, 4 * dt);
+  s.z += (dz / d) * Math.min(depth, 4 * dt);
+  pushAside(state, i);
+}
+
+function pushAside(state, i) {
+  const s = state.smash[i];
+  if (s.away >= 0) return;
+  loosen(state, i);
+  topple(state, s);
 }
 
 function loosen(state, i) {
@@ -133,7 +175,7 @@ function fly(s, world, dt) {
 function outOfView(state, s) {
   const far = config.smash.hiddenDistance;
   for (const player of state.players) {
-    const car = state.cars[player.car];
+    const car = bodyOf(state, player);
     const away = (x, z) => Math.hypot(x - car.x, z - car.z);
     if (away(s.x, s.z) < far || away(s.home.x, s.home.z) < far) return false;
   }

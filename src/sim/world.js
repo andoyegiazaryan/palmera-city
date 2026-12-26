@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
+import { stepPlayer } from './player.js';
 import { stepCar } from './car.js';
 import { stepSmash } from './smash.js';
 
@@ -31,6 +32,7 @@ export function createWorld(city) {
   const rampsAt = createLookup(city.ramps ?? [], config.world.gridCell);
   const areasAt = createLookup(city.areas ?? [], config.world.lookupCell);
   const spot = { nx: 0, nz: 0, depth: 0 };
+  const push = { nx: 0, nz: 0, depth: 0 };
 
   const flat = (x, z) => {
     const blocks = blocksAt(x, z);
@@ -61,6 +63,8 @@ export function createWorld(city) {
       return grass;
     },
     blocked: (x, z) => findDeepest(grid, x, z, 0.15, spot, 0),
+    // Writes the push that frees somebody on foot, or returns null. feet: height of the feet
+    pushWalker: (x, z, radius, feet) => (findDeepest(grid, x, z, radius, push, feet, feet) ? push : null),
     // True when a building is at this point. Used by the camera.
     inBuilding: (x, z, radius) => findDeepest(tall, x, z, radius, spot, 0),
 
@@ -86,9 +90,22 @@ export function createWorld(city) {
   };
 }
 
+const EMPTY = { steer: 0, gas: false, brake: false };
+const STOPPING = { steer: 0, gas: false, brake: false, stop: true };
+
+// Only the car with the player in it can be driven. It brakes by itself when the player wants to get out.
+function pedalsOf(state, car, input) {
+  for (let i = 0; i < state.players.length; i++) {
+    const player = state.players[i];
+    if (player.driving && player.car === car) return player.leaving ? STOPPING : input;
+  }
+  return EMPTY;
+}
+
 export function stepWorld(state, input, world, dt) {
   state.time += dt;
-  for (const player of state.players) stepCar(state.cars[player.car], input, world, dt);
+  for (let i = 0; i < state.players.length; i++) stepPlayer(state, state.players[i], input, world, dt);
+  for (let i = 0; i < state.cars.length; i++) stepCar(state.cars[i], pedalsOf(state, i, input), world, dt);
   stepSmash(state, world, dt);
 }
 

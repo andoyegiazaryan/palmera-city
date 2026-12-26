@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { bodyOf } from '../state.js';
 import { loadAssets } from './assets.js';
 import { createBlocks } from './blocks.js';
 import { createFollowCamera } from './camera.js';
 import { createCarView } from './carView.js';
 import { createEffects } from './effects.js';
+import { createPersonView } from './personView.js';
 import { createMaterials, photo } from './materials.js';
 import { HAZE, createLight, createSky, createSurroundings } from './surroundings.js';
 
-export async function createView({ canvas, city, world, state, quality, onProgress }) {
+export async function createView({ canvas, city, world, state, quality, person: personName, onProgress }) {
   let level = config.quality[quality.level];
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.userSettings = { anisotropy: Math.min(config.quality.anisotropy, renderer.capabilities.getMaxAnisotropy()) };
@@ -18,7 +20,7 @@ export async function createView({ canvas, city, world, state, quality, onProgre
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false;
 
-  const assets = await loadAssets(renderer, onProgress);
+  const assets = await loadAssets(renderer, personName, onProgress);
   const materials = createMaterials(assets);
   materials.sand = photo(assets.textures.patch, { variation: 0.4, average: 0.135, roughness: 1 });
   materials.sand.roughnessMap = null;
@@ -31,8 +33,11 @@ export async function createView({ canvas, city, world, state, quality, onProgre
   const blocks = createBlocks(city, state, assets, materials, light);
   const effects = createEffects(world);
   const car = createCarView(assets.models.car);
-  scene.add(sky, surroundings.group, blocks.group, effects.group, car.object);
-  scene.traverse((o) => { if (o !== car.object && !car.object.getObjectById(o.id)) { o.updateMatrix(); o.matrixAutoUpdate = o === scene || o.isLight || o === sky; } });
+  scene.add(sky, surroundings.group, blocks.group, effects.group);
+  scene.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = o === scene || o.isLight || o === sky; });
+  const person = createPersonView(assets.person, assets.moves);
+  scene.add(car.object, person.object);
+  let wantedPerson = personName;
   // The city is still small enough to stay loaded as a whole.
   for (const piece of city.pieces) blocks.load(piece.id);
   blocks.work(Infinity);
@@ -43,6 +48,7 @@ export async function createView({ canvas, city, world, state, quality, onProgre
   const free = { on: false, position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 45 };
   let bloom = null;
   let rescues = 0;
+  let driving = true;
   let all = true;
   const lastEye = new THREE.Vector3();
 
@@ -82,11 +88,19 @@ export async function createView({ canvas, city, world, state, quality, onProgre
   return {
     renderer, scene, free, blocks, applyQuality,
     draw(current, alpha, dt) {
-      const player = current.cars[current.players[0].car];
-      car.update(player, alpha, dt);
-      const speed = player.vx * Math.sin(player.heading) + player.vz * Math.cos(player.heading);
-      if (player.rescues !== rescues) { rescues = player.rescues; follow.jump(); all = true; }
-      follow.update(car.object.position, car.object.rotation.y, player, speed, dt);
+      const player = current.players[0];
+      const vehicle = current.cars[player.car];
+      const body = bodyOf(current, player);
+      const { prev } = player;
+      car.update(vehicle, alpha, dt);
+      person.update(player, alpha, dt);
+      if (vehicle.rescues !== rescues) { rescues = vehicle.rescues; follow.jump(); all = true; }
+      if (player.driving !== driving) { driving = player.driving; all = true; }
+      if (driving) {
+        const speed = vehicle.vx * Math.sin(vehicle.heading) + vehicle.vz * Math.cos(vehicle.heading);
+        follow.drive(car.object.position, car.object.rotation.y, prev.look + (player.look - prev.look) * alpha, vehicle, speed, dt);
+      } else follow.walk(person.object.position, prev.view + (player.view - prev.view) * alpha, dt);
+      person.object.visible = !driving && (free.on || follow.room > 0.7);
       if (free.on) {
         camera.position.copy(free.position);
         camera.lookAt(free.target);
@@ -98,7 +112,9 @@ export async function createView({ canvas, city, world, state, quality, onProgre
       lastEye.copy(camera.position);
       sky.position.copy(camera.position);
       sky.updateMatrix();
-      light.follow(car.object.position.x + Math.sin(player.heading) * 14, car.object.position.z + Math.cos(player.heading) * 14);
+      const ahead = driving ? 14 : 8;
+      const facing = driving ? vehicle.heading : player.view;
+      light.follow(body.x + Math.sin(facing) * ahead, body.z + Math.cos(facing) * ahead);
       surroundings.update(current.time);
       if (blocks.work(config.blocks.workTime)) all = true;
       blocks.update(current.time, camera.position, look, level.detail, all || free.on);
@@ -107,6 +123,13 @@ export async function createView({ canvas, city, world, state, quality, onProgre
       renderer.info.reset();
       if (bloom) bloom.render();
       else renderer.render(scene, camera);
+    },
+    // Changes the person on foot. Resolves when the new one can be seen.
+    async setPerson(name) {
+      wantedPerson = name;
+      const model = await assets.loadPerson(name);
+      if (wantedPerson === name) person.setModel(model);
+      else person.dispose(model);
     },
     stats: () => ({
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,

@@ -1,3 +1,4 @@
+import { PEOPLE } from '../data/people.js';
 import { LANGUAGES, getLanguage, onLanguageChange, setLanguage, t } from '../i18n/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +14,7 @@ function applyTexts() {
   }
 }
 
-export function createScreens({ onPlay, onPause, onContinue, onLanguage, onQuality, onSound, onUpdate }) {
+export function createScreens({ onPlay, onPause, onContinue, onLanguage, onQuality, onSound, onPerson, onUpdate }) {
   for (const box of document.querySelectorAll('.languages')) {
     for (const { code, name } of LANGUAGES) {
       const button = document.createElement('button');
@@ -22,6 +23,17 @@ export function createScreens({ onPlay, onPause, onContinue, onLanguage, onQuali
       button.dataset.lang = code;
       button.textContent = name;
       button.addEventListener('click', () => { setLanguage(code); onLanguage(code); });
+      box.append(button);
+    }
+  }
+  for (const box of document.querySelectorAll('.people')) {
+    for (const { id, label, picture } of PEOPLE) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.person = id;
+      button.dataset.label = label;
+      button.style.backgroundImage = `url(${picture})`;
+      button.addEventListener('click', () => onPerson(id));
       box.append(button);
     }
   }
@@ -48,6 +60,7 @@ export function createScreens({ onPlay, onPause, onContinue, onLanguage, onQuali
   return {
     sound: showSound,
     quality(setting) { choices.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === setting))); },
+    person(id) { for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(b.dataset.person === id)); },
     update(on) { updates.forEach((button) => { button.hidden = !on; }); },
     // name: start, playing or paused
     show(name) { document.body.dataset.screen = name; $('credits').hidden = true; },

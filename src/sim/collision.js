@@ -86,7 +86,8 @@ const push = { nx: 0, nz: 0, depth: 0 };
 
 // Finds the deepest push for a circle among all solids. Returns true when there was one.
 // height: solids with a top (ramps) do not stop a car that is higher than half of them.
-export function findDeepest(grid, x, z, radius, out, height = 0) {
+// feet: a jumping player passes over solids that end below the feet.
+export function findDeepest(grid, x, z, radius, out, height = 0, feet = -1) {
   let found = false;
   out.depth = 0;
   const c = grid.cell;
@@ -96,6 +97,7 @@ export function findDeepest(grid, x, z, radius, out, height = 0) {
       if (!list) continue;
       for (let k = 0; k < list.length; k++) {
         if (list[k].top !== undefined && height > list[k].top * 0.5) continue;
+        if (feet >= list[k].rise) continue;
         if (pushOut(list[k], x, z, radius, push) && push.depth > out.depth) {
           out.nx = push.nx;
           out.nz = push.nz;

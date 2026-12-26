@@ -16,9 +16,11 @@ export function stepCar(car, input, world, dt) {
   let forward = car.vx * sin + car.vz * cos;
   let side = car.vx * cos - car.vz * sin;
 
-  car.braking = input.brake && forward > 1 && !car.air;
+  car.braking = (input.brake || input.stop) && forward > 1 && !car.air;
   if (car.air) {
     // In the air there is nothing to push against.
+  } else if (input.stop) {
+    forward -= Math.sign(forward) * Math.min(Math.abs(forward), c.brake * dt);
   } else if (input.gas && !input.brake) {
     const power = forward < 0 ? c.brake : c.acceleration * Math.min(1, (c.topSpeed - forward) / 4);
     forward = Math.min(c.topSpeed, forward + power * dt);

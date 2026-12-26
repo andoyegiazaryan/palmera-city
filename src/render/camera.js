@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 
+const STEP = 0.12;             // small enough not to cut a corner
+
 export function createFollowCamera(world) {
   const c = config.camera;
   const camera = new THREE.PerspectiveCamera(c.fov, 2, 0.3, 4000);
@@ -10,39 +12,64 @@ export function createFollowCamera(world) {
   let height = 0;
 
   // How far the camera can go back before it reaches a building.
-  function freeDistance(x, z, sin, cos, wanted) {
-    for (let d = 1.5; d < wanted; d += 0.5) {
-      if (world.inBuilding(x - sin * d, z - cos * d, 0.55)) return Math.max(c.nearest, d - 0.5);
+  function freeDistance(x, z, sin, cos, wanted, space) {
+    for (let d = 0; ; d = Math.min(wanted, d + STEP)) {
+      if (world.inBuilding(x - sin * d, z - cos * d, space)) return Math.max(0, d - STEP);
+      if (d === wanted) return wanted;
     }
-    return wanted;
+  }
+
+  // Places the camera behind a point, and closer when there is no room.
+  function place(position, from, wanted, space, dt, up, side, ahead, lookHeight) {
+    const sin = Math.sin(from);
+    const cos = Math.cos(from);
+    const free = freeDistance(position.x, position.z, sin, cos, wanted, space);
+    room = free < room ? free : room + (free - room) * Math.min(1, dt * 3);
+    camera.position.set(position.x - sin * room, height + up + (wanted - room) * side, position.z - cos * room);
+    target.set(position.x + sin * ahead, height + lookHeight, position.z + cos * ahead);
   }
 
   return {
     camera,
     jump() { heading = null; },
-    // position and heading of the car on screen
-    update(position, carHeading, car, speed, dt) {
+
+    // position and heading of the car on screen. look: how far the player has turned the camera
+    drive(position, carHeading, look, car, speed, dt) {
       if (heading === null) { heading = carHeading; height = position.y; }
       const turn = Math.atan2(Math.sin(carHeading - heading), Math.cos(carHeading - heading));
       heading += turn * (1 - Math.exp(-c.follow * dt));
       const fast = Math.min(1, Math.abs(speed) / config.car.topSpeed);
-      const sin = Math.sin(heading);
-      const cos = Math.cos(heading);
-      const free = freeDistance(position.x, position.z, sin, cos, c.distance + fast * c.speedPull);
-      room = free < room ? free : room + (free - room) * Math.min(1, dt * 3);
       // Follows jumps softly, so the flight can be seen.
       height += (position.y - height) * (1 - Math.exp(-6 * dt));
+      // Turned to the side it looks at the car, not past it.
+      const ahead = c.lookAhead * Math.max(0, Math.cos(look));
+      place(position, heading + look, c.distance + fast * c.speedPull, c.space, dt, c.height, 0.18, ahead, c.lookHeight);
       const strength = Math.max(car.hit, car.landed * 0.8);
       const shake = strength * strength * 0.12;
-      camera.position.set(
-        position.x - sin * room + (Math.random() - 0.5) * shake,
-        height + c.height + (c.distance - Math.min(room, c.distance)) * 0.18 + (Math.random() - 0.5) * shake,
-        position.z - cos * room,
-      );
-      target.set(position.x + sin * c.lookAhead, height + c.lookHeight, position.z + cos * c.lookAhead);
+      camera.position.x += (Math.random() - 0.5) * shake;
+      camera.position.y += (Math.random() - 0.5) * shake;
       camera.lookAt(target);
-      camera.fov = c.fov + fast * 5;
-      camera.updateProjectionMatrix();
+      setView(c.fov + fast * 5, 0.3);
     },
+
+    walk(position, view, dt) {
+      const w = c.walk;
+      if (heading === null) height = position.y;
+      heading = view;
+      height += (position.y - height) * (1 - Math.exp(-9 * dt));
+      place(position, view, w.distance, w.space, dt, w.height, 0.16, w.lookAhead, w.lookHeight);
+      camera.lookAt(target);
+      // Close to a wall also the picture has to begin closer.
+      setView(c.fov, room < 1.6 ? 0.12 : 0.3);
+    },
+    // Distance to the player. Very close, the person is not drawn.
+    get room() { return room; },
   };
+
+  function setView(fov, near) {
+    if (Math.abs(camera.fov - fov) < 0.01 && camera.near === near) return;
+    camera.fov = fov;
+    camera.near = near;
+    camera.updateProjectionMatrix();
+  }
 }

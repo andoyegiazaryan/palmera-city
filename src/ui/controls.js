@@ -1,40 +1,69 @@
 import { config } from '../config.js';
 
+const PEDALS = ['gas', 'brake'];             // held down
+const TAPS = { exit: 'actions', action: 'actions', jump: 'jumps' };      // counted, so a short tap is never lost
+
 // Writes to the input object. Every finger is followed by its pointerId, so no button gets stuck.
 export function createControls(input) {
-  const zone = document.getElementById('steer-zone');
-  const base = document.getElementById('steer');
+  const $ = (id) => document.getElementById(id);
+  const box = $('controls');
+  const zone = $('steer-zone');
+  const base = $('steer');
   const knob = base.firstElementChild;
-  const { steerPixels, deadZone } = config.controls;
-  const buttons = { gas: document.getElementById('gas'), brake: document.getElementById('brake') };
-  const held = { gas: new Set(), brake: new Set() };
+  const { steerPixels, walkPixels, deadZone } = config.controls;
+  const buttons = Object.fromEntries([...PEDALS, ...Object.keys(TAPS)].map((name) => [name, $(name)]));
+  const held = Object.fromEntries(Object.keys(buttons).map((name) => [name, new Set()]));
   const keys = new Set();
+  let mode = 'drive';
   let finger = null;
-  let startX = 0;
-  let touchSteer = 0;
+  let start = null;
+  let point = null;
+  let looking = null;
+  let lookX = 0;
+  box.dataset.mode = mode;
+
+  const limit = (v) => Math.max(-1, Math.min(1, v));
+  const key = (...codes) => codes.some((code) => keys.has(code));
 
   const update = () => {
-    const left = keys.has('ArrowLeft') || keys.has('KeyA');
-    const right = keys.has('ArrowRight') || keys.has('KeyD');
-    input.steer = finger !== null ? touchSteer : (right ? 1 : 0) - (left ? 1 : 0);
-    input.gas = held.gas.size > 0 || keys.has('ArrowUp') || keys.has('KeyW');
-    input.brake = held.brake.size > 0 || keys.has('ArrowDown') || keys.has('KeyS') || keys.has('Space');
-    for (const name of ['gas', 'brake']) buttons[name].classList.toggle('held', input[name]);
+    const right = (key('ArrowRight', 'KeyD') ? 1 : 0) - (key('ArrowLeft', 'KeyA') ? 1 : 0);
+    const up = (key('ArrowUp', 'KeyW') ? 1 : 0) - (key('ArrowDown', 'KeyS') ? 1 : 0);
+    input.steer = input.moveX = input.moveY = 0;
+    let knobX = 0;
+    let knobY = 0;
+    if (mode === 'drive') {
+      if (finger !== null) {
+        const pull = limit((point.x - start.x) / steerPixels);
+        input.steer = Math.abs(pull) < deadZone ? 0 : pull;
+        knobX = pull * 38;
+      } else input.steer = right;
+    } else {
+      let x = finger !== null ? (point.x - start.x) / walkPixels : right;
+      let y = finger !== null ? (start.y - point.y) / walkPixels : up;
+      const long = Math.max(1, Math.hypot(x, y)) / (finger === null && key('ShiftLeft', 'ShiftRight') ? 0.5 : 1);
+      x /= long;
+      y /= long;
+      input.moveX = x;
+      input.moveY = y;
+      if (finger !== null) { knobX = x * 32; knobY = -y * 32; }
+    }
+    knob.style.transform = finger === null ? '' : `translate(${knobX}px, ${knobY}px)`;
+    input.gas = mode === 'drive' && (held.gas.size > 0 || up > 0);
+    input.brake = mode === 'drive' && (held.brake.size > 0 || up < 0 || key('Space'));
+    for (const [name, button] of Object.entries(buttons)) button.classList.toggle('held', held[name].size > 0 || (PEDALS.includes(name) && input[name]));
   };
 
   const endSteer = (e) => {
     if (e && e.pointerId !== finger) return;
     finger = null;
-    touchSteer = 0;
     base.classList.remove('active');
     base.style.left = base.style.top = '';
-    knob.style.transform = '';
     update();
   };
   zone.addEventListener('pointerdown', (e) => {
     if (finger !== null) return;
     finger = e.pointerId;
-    startX = e.clientX;
+    start = point = { x: e.clientX, y: e.clientY };
     zone.setPointerCapture(finger);
     base.classList.add('active');
     base.style.left = `${e.clientX}px`;
@@ -43,28 +72,65 @@ export function createControls(input) {
   });
   zone.addEventListener('pointermove', (e) => {
     if (e.pointerId !== finger) return;
-    const pull = Math.max(-1, Math.min(1, (e.clientX - startX) / steerPixels));
-    touchSteer = Math.abs(pull) < deadZone ? 0 : pull;
-    knob.style.transform = `translateX(${pull * 38}px)`;
+    point = { x: e.clientX, y: e.clientY };
     update();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, endSteer);
 
+  // Dragging on the empty right half turns the camera.
+  const view = $('look-zone');
+  view.addEventListener('pointerdown', (e) => {
+    if (looking !== null) return;
+    looking = e.pointerId;
+    lookX = e.clientX;
+    view.setPointerCapture(looking);
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== looking) return;
+    input.turned += e.clientX - lookX;
+    lookX = e.clientX;
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    view.addEventListener(type, (e) => { if (e.pointerId === looking) looking = null; });
+  }
+
   for (const [name, el] of Object.entries(buttons)) {
-    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); held[name].add(e.pointerId); update(); });
+    el.addEventListener('pointerdown', (e) => {
+      held[name].add(e.pointerId);
+      if (TAPS[name]) input[TAPS[name]]++;
+      update();
+      el.setPointerCapture(e.pointerId);
+    });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       el.addEventListener(type, (e) => { held[name].delete(e.pointerId); update(); });
     }
   }
-  window.addEventListener('keydown', (e) => { keys.add(e.code); update(); });
+  window.addEventListener('keydown', (e) => {
+    if (!e.repeat && e.code === 'KeyE') input.actions++;
+    if (!e.repeat && e.code === 'Space' && mode === 'walk') input.jumps++;
+    keys.add(e.code);
+    update();
+  });
   window.addEventListener('keyup', (e) => { keys.delete(e.code); update(); });
 
+  const letGo = () => { for (const fingers of Object.values(held)) fingers.clear(); };
   return {
+    // Shows the buttons for driving or walking. The left thumb can stay where it is.
+    setMode(player) {
+      const next = player.driving ? 'drive' : 'walk';
+      buttons.action.classList.toggle('ready', player.action !== null);
+      if (next === mode) return;
+      mode = next;
+      box.dataset.mode = mode;
+      letGo();
+      if (finger !== null) start = point;
+      update();
+    },
     // Lets go of everything: on pause, phone calls and app switches.
     release() {
-      held.gas.clear();
-      held.brake.clear();
+      letGo();
       keys.clear();
+      looking = null;
       endSteer();
     },
   };

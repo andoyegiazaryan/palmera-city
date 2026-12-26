@@ -63,8 +63,9 @@ function solidsOf(piece) {
   const s = piece.seaWall;
   return [
     ...piece.buildings.map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, angle: 0, tall: true })),
-    ...piece.walls.map((w) => line(w.from, w.to, 0.25)),
-    ...piece.hedges.map((h) => line(h.from, h.to, 0.8)),
+    // rise: height of the top edge. The player can jump over low ones.
+    ...piece.walls.map((w) => ({ ...line(w.from, w.to, 0.25), rise: config.world.curb + w.height })),
+    ...piece.hedges.map((h) => ({ ...line(h.from, h.to, 0.8), rise: config.world.curb + h.height })),
     ...piece.pools.map((p) => ({ x: p.x, z: p.z, w: p.w + 0.8, d: p.d + 0.8, angle: 0 })),
     ...piece.ramps.flatMap(rampSides),
     ...(s ? [line([s.x, s.from], [s.x, s.to], 0.4)] : []),

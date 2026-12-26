@@ -4,6 +4,7 @@
 |---|---|---|---|
 | `ui/asphalt-1.webp`, `ui/worn-paint-1.webp`, `icons/*` | [Asphalt 02](https://polyhaven.com/a/asphalt_02), edited | Poly Haven | CC0 |
 | `models/car-1.glb` | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), changed: logos and hidden parts removed, simplified, new colors | Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH; started from a CC0 model by Unity Fan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `models/man-1.glb`, `models/boy-1.glb`, `models/moves-1.glb`, `ui/man-1.webp`, `ui/boy-1.webp` | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox): Male_Adult_01, Male_Child_01, m_idle_neutral_01, m_walk_neutral_01, m_run_neutral_01. Changed: fewer bones, smaller textures, wider steps. Jump and landing made for this game | Copyright (c) 2020 Microsoft | MIT, text below |
 | `models/palm-2.glb` | [Palm tree v2](https://opengameart.org/content/palm-tree-v2) and its [low-poly edition](https://opengameart.org/content/palm-tree-v2-low-poly-edition), scaled | Nobiax (Yughues) | CC0 |
 | `models/tree-2.glb` | [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), simplified, leaves rebuilt as cards | Poly Haven | CC0 |
 | `models/facade-2.glb` | [Modular Urban Apartments Facade](https://polyhaven.com/a/modular_urban_apartments_facade), simplified | Poly Haven | CC0 |
@@ -35,3 +36,13 @@
 `vendor/` holds Three.js (MIT, see `vendor/LICENSE`) with its Basis Universal transcoder (Apache 2.0).
 Sounds are made by the game's own code (`src/render/sound.js`).
 All textures were resized, color corrected and compressed.
+
+## MIT License (Microsoft Rocketbox)
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

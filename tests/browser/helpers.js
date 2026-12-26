@@ -21,3 +21,14 @@ export async function open({ query = '', viewport = LANDSCAPE, base = process.en
     async close() { await browser.close(); local?.server.close(); },
   };
 }
+
+// Runs in the page: one made-up finger. [type, id, selector, dx, dy]
+export const finger = ([type, id, selector, dx, dy]) => {
+  const el = document.querySelector(selector);
+  const r = el.getBoundingClientRect();
+  el.setPointerCapture = () => {};                 // made-up fingers cannot be captured
+  el.dispatchEvent(new PointerEvent(type, {
+    pointerId: id, pointerType: 'touch', bubbles: true, cancelable: true,
+    clientX: r.left + r.width / 2 + (dx ?? 0), clientY: r.top + r.height / 2 + (dy ?? 0),
+  }));
+};

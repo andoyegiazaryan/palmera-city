@@ -124,12 +124,20 @@ h1 {
 #start .languages button, .choices button, #sound { text-shadow: 0 1px 3px #0009; }
 #start .languages button[aria-pressed="true"] { text-shadow: none; }
 
+/* Choosing a person: pictures only */
+.people { display: flex; gap: 12px; }
+.people button { width: 60px; height: 60px; border-radius: 50%; border: 3px solid #ffffff59; background: #8fb7cf center / cover; opacity: .75; }
+.people button[aria-pressed="true"] { border-color: var(--yellow); opacity: 1; box-shadow: 0 0 0 2px var(--yellow); }
+#start .people { position: absolute; z-index: 1; right: max(56px, var(--right)); bottom: calc(var(--bottom) - 8px); }
+.go { display: flex; align-items: center; gap: 22px; }
+
 /* In game */
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 #controls { display: none; }
 [data-screen="playing"] #controls { display: block; }
 #steer-zone { position: fixed; inset: 64px 50% 0 max(24px, var(--left)); touch-action: none; }
+#look-zone { position: fixed; inset: 64px max(24px, var(--right)) 0 50%; touch-action: none; }
 #steer {
   position: fixed;
   left: calc(var(--left) + 92px);
@@ -148,6 +156,9 @@ h1 {
 #steer.active { opacity: 1; }
 #steer div { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #fffc; }
 #steer svg { width: 36px; fill: var(--ink); }
+#steer .more { display: none; }
+[data-mode="walk"] #steer { width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; left: calc(var(--left) + 78px); top: calc(100dvh - var(--bottom) - 82px); }
+[data-mode="walk"] #steer .more { display: block; }
 .pedal {
   position: fixed;
   display: grid;
@@ -160,6 +171,13 @@ h1 {
 .pedal svg { width: 48%; fill: var(--paint); pointer-events: none; }
 .pedal.held { background: #ffffffd9; }
 .pedal.held svg { fill: var(--ink); }
+.figure path { fill: none; stroke: var(--paint); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pedal.held .figure path { stroke: var(--ink); }
+[data-mode="walk"] :is(#gas, #brake, #exit), [data-mode="drive"] :is(#jump, #action), #action:not(.ready) { display: none; }
+#exit { right: calc(var(--right) + 122px); bottom: calc(var(--bottom) + 96px); width: 66px; height: 66px; }
+#jump { right: calc(var(--right) + 6px); bottom: calc(var(--bottom) + 26px); width: 92px; height: 92px; }
+#action { right: calc(var(--right) + 114px); bottom: calc(var(--bottom) + 4px); width: 82px; height: 82px; background: #ffc52ee6; }
+#action svg { fill: var(--ink); }
 #gas { right: calc(var(--right) + 6px); bottom: calc(var(--bottom) + 26px); width: 96px; height: 96px; }
 #brake { right: calc(var(--right) + 118px); bottom: calc(var(--bottom) + 4px); width: 78px; height: 78px; }
 
@@ -184,7 +202,7 @@ h1 {
   align-content: center;
   justify-items: start;
   gap: 12px;
-  width: max(46vw, 430px);
+  width: max(46vw, 480px);
   padding: var(--top) 28px var(--bottom) max(48px, var(--left));
   background: #24282bd9;
 }

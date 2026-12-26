@@ -12,4 +12,7 @@ export default {
   standard: 'Սովորական',
   high: 'Բարձր',
   loadError: 'Կապ չկա։ Նորից սեղմիր',
+  person: 'Խաղացող',
+  personMan: 'Տղամարդ',
+  personBoy: 'Տղա',
 };

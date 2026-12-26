@@ -17,7 +17,12 @@ const result = await page.evaluate(([part, parts]) => {
   const c = state.cars[0];
   const worst = { calls: 0, visible: 0, withShadows: 0 };
   for (const [x, z] of [[40, -3], [0, 0], [-60, -3], [-120, 0], [3, 60], [3, -60], [120, 0], [117, 90], [60, -117], [-60, 117], [117, -117], [40, 60], [50, -60], [-80, -70], [-60, 50], [-117, -117]].filter((_, i) => i % parts === part)) {
-    for (let a = 0; a < 8; a++) {
+    for (let a = 0; a < 16; a++) {
+      // The second round is on foot, next to the car.
+      const player = state.players[0];
+      player.driving = a < 8;
+      Object.assign(player, { x: x + 1.8, z: z + 1.8, heading: (a * Math.PI) / 4, view: (a * Math.PI) / 4 });
+      Object.assign(player.prev, { x: player.x, z: player.z, heading: player.heading, view: player.view });
       Object.assign(c, { x, z, heading: (a * Math.PI) / 4, vx: 0, vz: 0 });
       Object.assign(c.prev, { x, z, heading: c.heading });
       view.renderer.shadowMap.autoUpdate = true;
@@ -25,10 +30,10 @@ const result = await page.evaluate(([part, parts]) => {
       const all = view.stats();
       view.renderer.shadowMap.autoUpdate = false;
       view.draw(state, 1, 10);
-      if (all.drawCalls > worst.calls) { worst.calls = all.drawCalls; worst.at = `${x}, ${z}, ${a * 45} degrees`; }
+      if (all.drawCalls > worst.calls) { worst.calls = all.drawCalls; worst.at = `${x}, ${z}, ${(a % 8) * 45} degrees${a < 8 ? '' : ' on foot'}`; }
       worst.withShadows = Math.max(worst.withShadows, all.triangles);
       const seen = view.stats().triangles;
-      if (seen > worst.visible) { worst.visible = seen; worst.spot = `${x}, ${z}, ${a * 45} degrees`; }
+      if (seen > worst.visible) { worst.visible = seen; worst.spot = `${x}, ${z}, ${(a % 8) * 45} degrees${a < 8 ? '' : ' on foot'}`; }
     }
   }
   const seen = new Set();

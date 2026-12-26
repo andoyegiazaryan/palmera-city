@@ -8,6 +8,21 @@ export function createCar(spawn) {
   };
 }
 
+// The player is in a car (driving is true) or walks. Position and speed here are for walking.
+export function createPlayer(car) {
+  return {
+    car, driving: true, leaving: false, action: null,
+    x: 0, y: 0, z: 0, heading: 0, vx: 0, vy: 0, vz: 0, air: false, landed: 0, steps: 0,
+    // look: how far the camera is turned away. view: where it looks while walking. rest: seconds since the last drag
+    look: 0, view: 0, rest: 99,
+    jumps: 0, actions: 0, turned: 0, // how much of the counted input was already used
+    prev: { x: 0, y: 0, z: 0, heading: 0, look: 0, view: 0 },
+  };
+}
+
+// What moves with the player: the car, or the player on foot.
+export const bodyOf = (state, player) => (player.driving ? state.cars[player.car] : player);
+
 // Smashable things of one block follow each other in the list. A group is one block's part of it,
 // with the area it covers, so blocks far away cost nothing.
 function groupSmash(list) {
@@ -29,7 +44,7 @@ export function createState(city) {
   const smashGroups = groupSmash(city.smash);
   return {
     time: 0,
-    players: [{ car: 0 }],
+    players: [createPlayer(0)],
     cars: [createCar(city.spawn)],
     // Things that can be smashed. home: where they stand. away: seconds since the hit, or -1.
     smash: city.smash.map((s, i) => ({
@@ -44,4 +59,5 @@ export function createState(city) {
   };
 }
 
-export const createInput = () => ({ steer: 0, gas: false, brake: false });
+// jumps, actions and turned only ever grow. So a very short tap is never lost, and nothing gets stuck.
+export const createInput = () => ({ steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0 });

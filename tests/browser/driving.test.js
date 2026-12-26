@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { open, SHOTS } from './helpers.js';
+import { finger, open, SHOTS } from './helpers.js';
 
 const car = () => { const c = window.__game.state.cars[0]; return { x: c.x, z: c.z, heading: c.heading, speed: Math.hypot(c.vx, c.vz) }; };
-const finger = ([type, id, selector, dx]) => {
-  const el = document.querySelector(selector);
-  const r = el.getBoundingClientRect();
-  el.setPointerCapture = () => {};                 // made-up fingers cannot be captured
-  el.dispatchEvent(new PointerEvent(type, {
-    pointerId: id, pointerType: 'touch', bubbles: true, cancelable: true,
-    clientX: r.left + r.width / 2 + (dx ?? 0), clientY: r.top + r.height / 2,
-  }));
-};
+const pedals = () => { const { steer, gas, brake } = window.__game.input; return { steer, gas, brake }; };
 
 async function start() {
   const game = await open({ query: '?test=1&lang=en' });
@@ -29,7 +21,7 @@ describe('driving', { concurrency: 3 }, () => {
       await page.waitForFunction(() => window.__game.state.cars[0].x < 36, null, { timeout: 15000 });
       await page.evaluate(finger, ['pointerdown', 2, '#steer-zone']);
       await page.evaluate(finger, ['pointermove', 2, '#steer-zone', 40]);
-      assert.deepEqual(await page.evaluate(() => ({ ...window.__game.input })), { steer: 0.625, gas: true, brake: false });
+      assert.deepEqual(await page.evaluate(pedals), { steer: 0.625, gas: true, brake: false });
       await page.waitForFunction((h) => Math.abs(window.__game.state.cars[0].heading - h) > 0.1, before.heading, { timeout: 15000 });
       await page.screenshot({ path: `${SHOTS}test-driving.png` });
       const after = await page.evaluate(car);
@@ -37,7 +29,7 @@ describe('driving', { concurrency: 3 }, () => {
       // A phone call cancels all fingers.
       await page.evaluate(finger, ['pointercancel', 1, '#gas']);
       await page.evaluate(finger, ['pointercancel', 2, '#steer-zone']);
-      assert.deepEqual(await page.evaluate(() => ({ ...window.__game.input })), { steer: 0, gas: false, brake: false });
+      assert.deepEqual(await page.evaluate(pedals), { steer: 0, gas: false, brake: false });
       assert.deepEqual(errors, []);
     } finally { await close(); }
   });

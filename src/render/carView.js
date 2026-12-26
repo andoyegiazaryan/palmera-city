@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 const AXLES = [[0.985, 1.49, true], [-0.985, 1.49, true], [0.985, -1.315, false], [-0.985, -1.315, false]];
 
-function contactShadow() {
+// Soft dark spot under a car (a rounded box) or under a person (round). width and depth in meters
+export function contactShadow(width, depth, round = false) {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -12,16 +13,15 @@ function contactShadow() {
     for (let x = 0; x < size; x++) {
       const dx = Math.max(0, Math.abs(x / size - 0.5) - 0.24) / 0.26;
       const dy = Math.max(0, Math.abs(y / size - 0.5) - 0.34) / 0.16;
-      const d = Math.min(1, Math.hypot(dx, dy));
-      image.data[(y * size + x) * 4 + 3] = 225 * (1 - d) ** 1.8;
+      const d = Math.min(1, round ? Math.hypot(x / size - 0.5, y / size - 0.5) * 2 : Math.hypot(dx, dy));
+      image.data[(y * size + x) * 4 + 3] = (round ? 170 : 225) * (1 - d) ** 1.8;
     }
   }
   g.putImageData(image, 0, 0);
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 5.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
     map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
   }));
   mesh.renderOrder = 3;
-  mesh.position.set(0, 0.055, 0.24);
   return mesh;
 }
 
@@ -62,7 +62,9 @@ export function createCarView(model) {
     });
     for (const { mesh } of wheelMeshes) mesh.instanceMatrix.needsUpdate = true;
   }
-  car.add(body, contactShadow());
+  const spot = contactShadow(3.3, 5.6);
+  spot.position.set(0, 0.055, 0.24);
+  car.add(body, spot);
 
   const lerp = THREE.MathUtils.lerp;
   let lastSpeed = 0;
