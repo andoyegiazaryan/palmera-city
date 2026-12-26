@@ -1,6 +1,8 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
+import { stepCombat } from './combat.js';
+import { stepDrones } from './drones.js';
 import { createPaths } from './paths.js';
 import { stepPeople } from './people.js';
 import { stepPlayer } from './player.js';
@@ -129,6 +131,8 @@ export function stepWorld(state, input, world, dt) {
   stepCrashes(state);
   stepPeople(state, input, world, dt);
   stepSmash(state, world, dt);
+  stepDrones(state, input, world, dt);
+  stepCombat(state, input, world, dt);
 }
 
 // Runs whole steps for the time that passed. Returns the time that is left over.

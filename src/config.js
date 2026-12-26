@@ -139,6 +139,45 @@ export const config = {
     },
   },
 
+  // Weapons and shots. Hits per kind of enemy are in drones and later in police.
+  combat: {
+    weapons: { paint: { every: 0.2, speed: 42, range: 25 } },
+    cone: Math.PI / 3,      // to each side of where the player looks
+    keep: 4,                // another target must be this much nearer
+    aimTime: 0.7,           // keeps aiming this long after the last shot
+    turnRate: 18,
+    ready: 0.3,             // shoots when he is turned to the target this well
+    muzzle: { up: 1.52, right: 0.2 },
+    scatter: 0.035,         // shots without a target do not all hit the same spot
+    gravity: 7,             // for shots without a target
+    follow: 16,             // how well a shot follows its target
+    life: 1.8,
+    highest: 9,             // paint stays on walls up to here
+    shots: 16,
+    splats: 100,
+    colors: 6,
+  },
+
+  drones: {
+    hits: 4,
+    radius: 0.62,
+    height: 4.4,
+    speed: 4.5,
+    response: 1.8,
+    sink: 9,                // fastest way up and down
+    from: 24,               // comes down from this high
+    near: 8,                // distance from the player
+    far: 15,
+    spread: 0.75,           // stays about this far to each side of the view
+    change: [1.6, 3.4],     // seconds until it flies somewhere else
+    room: 1,
+    lose: 60,
+    gravity: 11,
+    lying: 0.4,
+    stays: 5,               // seconds from the last hit until it is gone
+    back: 3,                // then the next one comes
+  },
+
   effects: {
     marks: 700, markLength: 0.3, markWidth: 0.23, slipForMarks: 2.4,
     dust: 72,

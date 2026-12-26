@@ -1,0 +1,250 @@
+// Aiming and shooting. Weapons only know enemies(): drones, and later police cars. People and thieves are never
+// in that list, so nobody can aim at them, and shots fly past them without touching anything.
+import { config } from '../config.js';
+import { pushOut } from './collision.js';
+import { hitDrone } from './drones.js';
+import { typeOf } from './types.js';
+
+const target = { x: 0, y: 0, z: 0 };
+const push = { nx: 0, nz: 0, depth: 0 };
+const wall = { solid: null, nx: 0, nz: 0, depth: 0 };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Plain data for the state. Both lists have a fixed size and are used in a circle.
+export function createCombat() {
+  const c = config.combat;
+  return {
+    shots: Array.from({ length: c.shots }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, target: -1, color: 0, prev: { x: 0, y: 0, z: 0 } })),
+    fired: 0,
+    // Paint that stays. on: wall, ground, car or drone. owner: the car or drone it sticks to.
+    splats: Array.from({ length: c.splats }, () => ({ on: null, owner: null, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, color: 0 })),
+    painted: 0,
+    // Places where a shot ended, for the drops that fly around.
+    hits: Array.from({ length: 16 }, () => ({ x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, color: 0 })),
+    ended: 0,
+  };
+}
+
+// Everything a weapon may aim at. This is the only place that decides it.
+export const enemies = (state) => state.drones;
+const alive = (enemy) => enemy.on && enemy.down === 0;
+
+// The solid thing at this point, with the way out of it, or null.
+export function solidAt(world, x, y, z) {
+  const { cell, cells } = world.grid;
+  const list = cells.get(Math.floor(x / cell) * 4096 + Math.floor(z / cell));
+  if (!list) return null;
+  for (let i = 0; i < list.length; i++) {
+    const solid = list[i];
+    if (y >= solid.rise || (solid.top !== undefined && y > solid.top)) continue;
+    if (!pushOut(solid, x, z, 0.04, push)) continue;
+    wall.solid = solid;
+    wall.nx = push.nx; wall.nz = push.nz; wall.depth = push.depth;
+    return wall;
+  }
+  return null;
+}
+
+// True when nothing solid is between two points.
+export function clear(world, x0, y0, z0, x1, y1, z1) {
+  const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.25);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (solidAt(world, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t)) return false;
+  }
+  return true;
+}
+
+// The nearest enemy in front of the player that is not behind a wall: its number, or -1.
+export function findTarget(state, player, world) {
+  const c = config.combat;
+  const { range } = c.weapons[player.weapon];
+  const list = enemies(state);
+  const eye = player.y + c.muzzle.up;
+  let best = -1;
+  let nearest = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (!alive(e)) continue;
+    const dx = e.x - player.x;
+    const dz = e.z - player.z;
+    const d = Math.hypot(dx, e.y - eye, dz);
+    if (d > range || Math.abs(wrap(Math.atan2(dx, dz) - player.view)) > c.cone) continue;
+    // The one that is already marked stays marked, unless another one is clearly nearer.
+    const cost = i === player.target ? d - c.keep : d;
+    if (cost >= nearest || !clear(world, player.x, eye, player.z, e.x, e.y, e.z)) continue;
+    nearest = cost;
+    best = i;
+  }
+  return best;
+}
+
+export function stepCombat(state, input, world, dt) {
+  for (let i = 0; i < state.players.length; i++) aimAndFire(state, state.players[i], input, world, dt);
+  const { shots } = state.combat;
+  for (let i = 0; i < shots.length; i++) if (shots[i].on) fly(state, shots[i], world, dt);
+}
+
+function aimAndFire(state, player, input, world, dt) {
+  const c = config.combat;
+  const weapon = c.weapons[player.weapon];
+  // A tap that is shorter than one step still fires once.
+  const tapped = input.fires > player.fires;
+  player.fires = input.fires;
+  player.wait = Math.max(0, player.wait - dt);
+  if (player.driving) { player.target = -1; player.aiming = 0; player.asked = false; return; }
+  player.target = findTarget(state, player, world);
+  if (tapped) player.asked = true;
+  const firing = input.fire || player.asked;
+  player.aiming = firing ? c.aimTime : Math.max(0, player.aiming - dt);
+  const enemy = enemies(state)[player.target];
+  const up = player.y + c.muzzle.up;
+  const wanted = enemy ? Math.atan2(enemy.y - up, Math.hypot(enemy.x - player.x, enemy.z - player.z)) : 0;
+  player.pitch += (wanted - player.pitch) * Math.min(1, c.turnRate * dt);
+  if (player.aiming === 0) return;
+
+  // While shooting he looks at the target, or straight ahead, whichever way he walks.
+  const to = enemy ? Math.atan2(enemy.x - player.x, enemy.z - player.z) : player.view;
+  const turn = wrap(to - player.prev.heading);
+  player.heading = player.prev.heading + turn * Math.min(1, c.turnRate * dt);
+  if (!firing || player.wait > 0 || Math.abs(wrap(to - player.heading)) > c.ready) return;
+  player.asked = false;
+  player.wait = weapon.every;
+  shoot(state, player, enemy, weapon);
+}
+
+function shoot(state, player, enemy, weapon) {
+  const { muzzle, shots: count } = config.combat;
+  const { combat } = state;
+  const s = combat.shots[combat.fired % count];
+  const sin = Math.sin(player.heading);
+  const cos = Math.cos(player.heading);
+  // Right of the player is (-cos, sin). Never starts behind a wall: the first step checks from the body on.
+  s.x = player.x - cos * muzzle.right;
+  s.y = player.y + muzzle.up;
+  s.z = player.z + sin * muzzle.right;
+  s.target = enemy ? player.target : -1;
+  if (enemy) { target.x = enemy.x - s.x; target.y = enemy.y - s.y; target.z = enemy.z - s.z; }
+  else {
+    // Straight ahead, but not every time to exactly the same spot.
+    const n = combat.fired;
+    const aside = Math.sin(n * 2.4) * config.combat.scatter;
+    target.x = sin - cos * aside;
+    target.y = 0.015 + Math.cos(n * 3.7) * config.combat.scatter * 0.6;
+    target.z = cos + sin * aside;
+  }
+  const length = Math.hypot(target.x, target.y, target.z) || 1;
+  s.vx = (target.x / length) * weapon.speed;
+  s.vy = (target.y / length) * weapon.speed;
+  s.vz = (target.z / length) * weapon.speed;
+  s.color = combat.fired % config.combat.colors;
+  s.life = config.combat.life;
+  s.on = true;
+  s.prev.x = s.x; s.prev.y = s.y; s.prev.z = s.z;
+  combat.fired++;
+  player.shots++;
+}
+
+const STEPS = 4;                             // parts of one step, so nothing thin is jumped over
+
+function fly(state, s, world, dt) {
+  const c = config.combat;
+  s.prev.x = s.x; s.prev.y = s.y; s.prev.z = s.z;
+  s.life -= dt;
+  if (s.life <= 0) { s.on = false; return; }
+  const enemy = enemies(state)[s.target];
+  if (enemy && alive(enemy)) {
+    // Follows its target.
+    const [dx, dy, dz] = [enemy.x - s.x, enemy.y - s.y, enemy.z - s.z];
+    const d = Math.hypot(dx, dy, dz) || 1;
+    const speed = Math.hypot(s.vx, s.vy, s.vz);
+    const k = Math.min(1, c.follow * dt);
+    s.vx += ((dx / d) * speed - s.vx) * k;
+    s.vy += ((dy / d) * speed - s.vy) * k;
+    s.vz += ((dz / d) * speed - s.vz) * k;
+  } else s.vy -= c.gravity * dt;
+
+  for (let n = 0; n < STEPS; n++) {
+    s.x += (s.vx * dt) / STEPS;
+    s.y += (s.vy * dt) / STEPS;
+    s.z += (s.vz * dt) / STEPS;
+    if (touch(state, s, world)) { s.on = false; return; }
+  }
+}
+
+// Returns true when the shot ends here.
+function touch(state, s, world) {
+  const c = config.combat;
+  const list = enemies(state);
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (!e.on) continue;
+    const [dx, dy, dz] = [s.x - e.x, s.y - e.y, s.z - e.z];
+    const d = Math.hypot(dx, dy, dz);
+    if (d > config.drones.radius) continue;
+    end(state, s, dx / (d || 1), dy / (d || 1), dz / (d || 1), 'drone', e);
+    hitDrone(e, 1);
+    return true;
+  }
+  for (let i = 0; i < state.cars.length; i++) if (onCar(state, s, state.cars[i])) return true;
+
+  const hit = solidAt(world, s.x, s.y, s.z);
+  if (hit) {
+    s.x += hit.nx * hit.depth;
+    s.z += hit.nz * hit.depth;
+    // On posts and trees, and high above low things, paint has no flat place to stay.
+    end(state, s, hit.nx, 0, hit.nz, hit.solid.r === undefined && s.y < c.highest ? 'wall' : null, null);
+    return true;
+  }
+  if (thingAt(state, s)) { end(state, s, 0, 1, 0, null, null); return true; }
+  const ground = world.groundHeight(s.x, s.z);
+  if (s.y > ground) return false;
+  s.y = ground;
+  end(state, s, 0, 1, 0, world.waterDepth(s.x) > 0 ? null : 'ground', null);
+  return true;
+}
+
+// A car is a box here. The picture finds the exact place on its body.
+function onCar(state, s, car) {
+  if (!car.on || Math.abs(s.x - car.x) > 6 || Math.abs(s.z - car.z) > 6) return false;
+  const type = typeOf(car);
+  if (s.y < car.y || s.y > car.y + type.height) return false;
+  const sin = Math.sin(car.heading);
+  const cos = Math.cos(car.heading);
+  const along = (s.x - car.x) * sin + (s.z - car.z) * cos - type.middle;
+  const across = (s.x - car.x) * cos - (s.z - car.z) * sin;
+  if (Math.abs(along) > type.length / 2 || Math.abs(across) > type.half) return false;
+  const speed = Math.hypot(s.vx, s.vy, s.vz) || 1;
+  end(state, s, -s.vx / speed, -s.vy / speed, -s.vz / speed, 'car', car);
+  return true;
+}
+
+// Boxes, cones and other small things stop paint, but do not move.
+function thingAt(state, s) {
+  const { smash, smashGroups } = state;
+  for (let g = 0; g < smashGroups.length; g++) {
+    const { from, to, x0, x1, z0, z1 } = smashGroups[g];
+    if (s.x < x0 - 1 || s.x > x1 + 1 || s.z < z0 - 1 || s.z > z1 + 1) continue;
+    for (let i = from; i < to; i++) {
+      const t = smash[i];
+      const kind = config.smash.kinds[t.kind];
+      if (kind.passable || s.y < t.y || s.y > t.y + kind.tall) continue;
+      if ((s.x - t.x) ** 2 + (s.z - t.z) ** 2 < (kind.r * 0.8) ** 2) return true;
+    }
+  }
+  return false;
+}
+
+function end(state, s, nx, ny, nz, on, owner) {
+  const { combat } = state;
+  const hit = combat.hits[combat.ended++ % combat.hits.length];
+  hit.x = s.x; hit.y = s.y; hit.z = s.z;
+  hit.nx = nx; hit.ny = ny; hit.nz = nz;
+  hit.color = s.color;
+  if (!on) return;
+  const p = combat.splats[combat.painted++ % combat.splats.length];
+  p.on = on; p.owner = owner;
+  p.x = s.x; p.y = s.y; p.z = s.z;
+  p.nx = nx; p.ny = ny; p.nz = nz;
+  p.color = s.color;
+}
