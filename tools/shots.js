@@ -4,21 +4,23 @@ import { webkit } from 'playwright';
 import { serve } from './serve.js';
 
 const VIEWS = {
-  drive: { car: [34, -2.9, -Math.PI / 2] },
-  north: { car: [2.9, 30, Math.PI] },
-  coast: { car: [-24, -2.9, -Math.PI / 2] },
-  park: { car: [-2.9, 16, Math.PI], from: [-8.5, 1.9, 9], to: [-26, 3, 26], fov: 55 },
-  high: { car: [20, -2.9, -Math.PI / 2], from: [44, 34, 48], to: [-6, 2, -8], fov: 48 },
-  city: { car: [20, -2.9, -Math.PI / 2], from: [150, 130, 150], to: [-10, 0, -10], fov: 50 },
-  market: { car: [-46, -13.5, -Math.PI / 2] },
+  drive: { car: [34, -5.4, -Math.PI / 2] },
+  north: { car: [5.4, 30, Math.PI] },
+  coast: { car: [-24, -5.4, -Math.PI / 2] },
+  park: { car: [-5.4, 20, Math.PI], from: [-12, 1.9, 12], to: [-26, 3, 26], fov: 55 },
+  high: { car: [20, -5.4, -Math.PI / 2], from: [44, 34, 48], to: [-6, 2, -8], fov: 48 },
+  city: { car: [20, -5.4, -Math.PI / 2], from: [150, 130, 150], to: [-10, 0, -10], fov: 50 },
+  market: { car: [-46, -20.5, -Math.PI / 2] },
   parking: { car: [-64, -44, Math.PI] },
-  homes: { car: [46, 100, Math.PI], from: [52, 3, 77], to: [36, 1, 50], fov: 62 },
+  homes: { car: [47, 100, Math.PI], from: [51, 3, 77], to: [36, 1, 50], fov: 62 },
   yard: { car: [36, -40, -2.6] },
-  downtown: { car: [2.9, -60, Math.PI] },
-  ring: { car: [117, 40, Math.PI] },
+  downtown: { car: [5.4, -60, Math.PI] },
+  ring: { car: [234.6, 40, Math.PI] },
   meadow: { car: [-20, 58, -Math.PI / 2] },
-  car: { car: [14, -2.9, -Math.PI / 2], from: [9.2, 1.15, 1.1], to: [14, 0.62, -2.9], fov: 40 },
-  rear: { car: [14, -2.9, -Math.PI / 2], from: [18.6, 1.5, -5.6], to: [13.8, 0.6, -2.7], fov: 40 },
+  street: { car: [5.4, 200, Math.PI] },
+  above: { car: [20, -5.4, -Math.PI / 2], from: [330, 210, 330], to: [0, 0, 0], fov: 50 },
+  car: { car: [14, -5.4, -Math.PI / 2], from: [9.2, 1.15, -1.4], to: [14, 0.62, -5.4], fov: 40 },
+  rear: { car: [14, -5.4, -Math.PI / 2], from: [18.6, 1.5, -8.1], to: [13.8, 0.6, -5.2], fov: 40 },
 };
 const out = new URL('../screenshots/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });

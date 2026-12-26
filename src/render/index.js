@@ -38,9 +38,16 @@ export async function createView({ canvas, city, world, state, quality, person: 
   const person = createPersonView(assets.person, assets.moves);
   scene.add(car.object, person.object);
   let wantedPerson = personName;
-  // The city is still small enough to stay loaded as a whole.
-  for (const piece of city.pieces) blocks.load(piece.id);
-  blocks.work(Infinity);
+  // Where the player is, and where he goes. Blocks load around this place.
+  const place = { x: Infinity, z: Infinity, dx: 0, dz: 0 };
+  function movePlace(body) {
+    const jumped = !(Math.hypot(body.x - place.x, body.z - place.z) < 30);
+    const speed = Math.hypot(body.vx, body.vz);
+    Object.assign(place, { x: body.x, z: body.z, dx: speed > 2 ? body.vx / speed : 0, dz: speed > 2 ? body.vz / speed : 0 });
+    if (jumped) blocks.settle(place, level);
+    return jumped;
+  }
+  movePlace(bodyOf(state, state.players[0]));
 
   const follow = createFollowCamera(world);
   const { camera } = follow;
@@ -116,8 +123,8 @@ export async function createView({ canvas, city, world, state, quality, person: 
       const facing = driving ? vehicle.heading : player.view;
       light.follow(body.x + Math.sin(facing) * ahead, body.z + Math.cos(facing) * ahead);
       surroundings.update(current.time);
-      if (blocks.work(config.blocks.workTime)) all = true;
-      blocks.update(current.time, camera.position, look, level.detail, all || free.on);
+      if (movePlace(body) || blocks.follow(place, level)) all = true;
+      blocks.update(current.time, camera.position, look, level, all || free.on);
       effects.update(current, dt, level.dust);
       all = false;
       renderer.info.reset();
@@ -134,7 +141,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
     stats: () => ({
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       textures: renderer.info.memory.textures, pixelRatio: renderer.getPixelRatio(), quality: quality.level,
-      blocks: blocks.count(),
+      blocks: `${blocks.count()} (${blocks.closeCount()} close)`, modelMemory: `${blocks.megabytes().toFixed(0)} MB`,
     }),
   };
 }

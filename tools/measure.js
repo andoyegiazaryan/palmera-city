@@ -16,7 +16,7 @@ const result = await page.evaluate(([part, parts]) => {
   const { state, view } = window.__game;
   const c = state.cars[0];
   const worst = { calls: 0, visible: 0, withShadows: 0 };
-  for (const [x, z] of [[40, -3], [0, 0], [-60, -3], [-120, 0], [3, 60], [3, -60], [120, 0], [117, 90], [60, -117], [-60, 117], [117, -117], [40, 60], [50, -60], [-80, -70], [-60, 50], [-117, -117]].filter((_, i) => i % parts === part)) {
+  for (const [x, z] of [[40, -5], [0, 0], [-60, -5], [-120, 0], [5, 60], [5, -60], [120, 0], [115, 90], [60, -115], [-60, 125], [235, -235], [40, 60], [50, -50], [-80, -70], [-60, 50], [-235, -100], [120, 180], [-120, -180], [180, 120], [-180, 235]].filter((_, i) => i % parts === part)) {
     for (let a = 0; a < 16; a++) {
       // The second round is on foot, next to the car.
       const player = state.players[0];
@@ -48,11 +48,12 @@ const result = await page.evaluate(([part, parts]) => {
       }
     }
   });
-  return { ...worst, textureMB: Math.round(memory / 1e6) };
+  return { ...worst, textureMB: Math.round(memory / 1e6), modelMB: Math.round(view.blocks.megabytes()) };
 }, [part, parts]);
 console.log(`draw calls        ${result.calls} (limit 200) at ${result.at}`);
 console.log(`visible triangles ${result.visible} (limit 500000), at ${result.spot}; with the shadow pass ${result.withShadows}`);
 console.log(`texture memory    ${result.textureMB} MB (limit 200)`);
+console.log(`model memory      ${result.modelMB} MB at the last place`);
 console.log(`download          ${(bytes / 1e6).toFixed(1)} MB (limit 25)`);
 await browser.close();
 server.close();

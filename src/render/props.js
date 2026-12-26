@@ -26,7 +26,7 @@ function leaves(material, time, strength, lift = 0.45) {
 const STREET = ['hydrant', 'utility', 'bench', 'planter', 'covered_car'];
 
 // The shared models of all blocks. Blocks add their plants and things, and take them out again.
-export function createProps(assets) {
+export function createProps(assets, city) {
   const group = new THREE.Group();
   const time = { value: 0 };
   const { models } = assets;
@@ -37,11 +37,11 @@ export function createProps(assets) {
   leaves(palmMaterial, time, 1);
   palmMaterial.alphaToCoverage = true;
   models.palm.getObjectByName('palm_far').material = palmMaterial;
-  crowd('palms', { near: models.palm.getObjectByName('palm'), far: models.palm.getObjectByName('palm_far'), distance: 330, tinted: true });
+  crowd('palms', { near: models.palm.getObjectByName('palm'), far: models.palm.getObjectByName('palm_far'), tinted: true });
 
   let leafMaterial;
   models.tree.traverse((o) => { if (o.isMesh && o.material.name === 'leaves') { leaves(o.material, time, 0.35, 0.12); leafMaterial = o.material; o.material.envMapIntensity = 0.55; o.material.color.setScalar(1.45); o.material.alphaToCoverage = true; } });
-  crowd('trees', { near: models.tree.getObjectByName('tree'), far: models.tree.getObjectByName('tree_far'), distance: 300 });
+  crowd('trees', { near: models.tree.getObjectByName('tree'), far: models.tree.getObjectByName('tree_far') });
   crowd('lamps', { near: models.lamp, distance: 130 });
   for (const name of STREET) crowd(name, { near: models[name], distance: 90 });
   crowd('aircons', { near: models.aircon, distance: 75, shadow: false });
@@ -59,26 +59,33 @@ export function createProps(assets) {
   hedge.onBeforeCompile = () => {};
   hedge.customProgramCacheKey = () => 'hedge';
 
+  // Palms and trees are visible from far away, so those of the whole city are always there.
+  for (const piece of city.pieces) {
+    const rnd = random(77 + piece.look);
+    crowds.palms.add(piece.id, piece.palms.map(([x, z, size, angle]) => ({
+      x, z, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
+      tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
+    })));
+    crowds.trees.add(piece.id, piece.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })));
+  }
+  const streetCrowds = ['lamps', 'shrubs', ...STREET].map((name) => crowds[name]);
   const list = Object.values(crowds);
   let turn = 0;
   return {
     group, hedge,
-    add(piece, aircons) {
-      const rnd = random(77 + piece.look);
-      crowds.palms.add(piece.id, piece.palms.map(([x, z, size, angle]) => ({
-        x, z, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
-        tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
-      })));
-      crowds.trees.add(piece.id, piece.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })));
+    add(piece) {
+      const rnd = random(277 + piece.look);
       crowds.lamps.add(piece.id, piece.lamps.map(([x, z, angle]) => ({ x, z, angle, size: 1.15 })));
       for (const name of STREET) crowds[name].add(piece.id, piece.props.filter((p) => p.model === name));
-      crowds.aircons.add(piece.id, aircons);
       crowds.shrubs.add(piece.id, piece.props.filter((p) => p.model === 'planter').flatMap((p) => Array.from({ length: 6 }, (_, i) => (
         { x: p.x - 0.32 + i * 0.13, z: p.z + (rnd() - 0.5) * 0.12, y: curb + 0.34, angle: rnd() * 6.3, size: 2.2 + rnd() }))));
     },
-    remove(id) { for (const c of list) c.remove(id); },
+    addAircons(id, aircons) { crowds.aircons.add(id, aircons); },
+    removeAircons(id) { crowds.aircons.remove(id); },
+    remove(id) { for (const c of streetCrowds) c.remove(id); },
     // Choosing what to draw every few pictures is enough. all: choose everything now
-    update(seconds, eye, look, detail, all) {
+    update(seconds, eye, look, { detail, plants }, all) {
+      crowds.palms.distance = crowds.trees.distance = plants;
       time.value = seconds;
       if (all) for (let i = 0; i < list.length; i++) list[i].update(eye, look, detail);
       else for (let i = 0; i < 3; i++) list[turn++ % list.length].update(eye, look, detail);
@@ -86,14 +93,20 @@ export function createProps(assets) {
   };
 }
 
-// Hedges: a dark core inside a thick coat of the same leaf cards as the trees.
-export function* writeHedges(piece, core, coat) {
+// Hedges: a dark core, and close to the camera a thick coat of the same leaf cards as the trees.
+export function writeHedgeCores(piece, core) {
+  for (const h of piece.hedges) {
+    const [dx, dz] = [h.to[0] - h.from[0], h.to[1] - h.from[1]];
+    core.box((h.from[0] + h.to[0]) / 2, curb, (h.from[1] + h.to[1]) / 2, Math.hypot(dx, dz), h.height * 0.78, 0.5, -Math.atan2(dz, dx), 0.9, [0.1, 0.15, 0.06], 0.3);
+  }
+}
+
+export function* writeHedges(piece, coat) {
   const rnd = random(177 + piece.look);
   for (const h of piece.hedges) {
     const [dx, dz] = [h.to[0] - h.from[0], h.to[1] - h.from[1]];
     const len = Math.hypot(dx, dz);
     const [tx, tz] = [dx / len, dz / len];
-    core.box((h.from[0] + h.to[0]) / 2, curb, (h.from[1] + h.to[1]) / 2, len, h.height * 0.78, 0.5, -Math.atan2(dz, dx), 0.9, [0.1, 0.15, 0.06], 0.3);
     // Leaves lie flat on the core, then loose ones break the straight outline.
     const crop = () => {
       const [cu, cv] = [(rnd() < 0.5 ? 0 : 0.5) + 0.11 + rnd() * 0.06, (rnd() < 0.5 ? 0 : 0.5) + 0.11 + rnd() * 0.06];

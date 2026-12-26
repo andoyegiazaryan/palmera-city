@@ -79,7 +79,8 @@ test('wild driving never leaves the city and never ends inside a building', () =
       moved += speed * config.step;
       still = input.gas && speed < 0.4 ? still + config.step : 0;
       assert.ok(still < 3.2, 'the rescue did not work');
-      assert.ok(car.x > -136 && car.x < 131 && Math.abs(car.z) < 131, `left the city at ${car.x.toFixed(1)}, ${car.z.toFixed(1)}`);
+      const { x0, x1, z0, z1 } = city.limits;
+      assert.ok(car.x > x0 && car.x < x1 && car.z > z0 && car.z < z1, `left the city at ${car.x.toFixed(1)}, ${car.z.toFixed(1)}`);
       assert.ok(!world.inBuilding(car.x, car.z, 0), 'inside a building');
     }
     assert.ok(moved > 200, `only ${moved.toFixed(0)} m in run ${run}`);
@@ -89,7 +90,7 @@ test('wild driving never leaves the city and never ends inside a building', () =
 test('a design gives the same block wherever it stands', () => {
   const designs = {
     a: {
-      block: { w: 100, d: 100, corner: 5 }, ground: { x0: -60, z0: -60, x1: 60, z1: 60 }, look: 3,
+      blocks: [{ x: 0, z: 0, w: 100, d: 100, corner: 5 }], ground: { x0: -60, z0: -60, x1: 60, z1: 60 }, look: 3,
       buildings: [{ style: 'plaster', x: 10, z: -20, w: 10, d: 12, floors: 2 }], walls: [{ from: [0, 0], to: [10, 0], height: 1 }],
       palms: [[-40, 5, 1, 2]], smash: [{ kind: 'cone', x: 0, z: 30 }, { kind: 'cone', x: 0, z: 55 }],
     },
@@ -106,6 +107,34 @@ test('a design gives the same block wherever it stands', () => {
   assert.deepEqual(state.smashGroups.map((g) => [g.piece, g.from, g.to]), [['one', 0, 2], ['two', 2, 4]]);
 });
 
+test('turned and mirrored copies keep their sides, directions and sizes', () => {
+  const designs = {
+    a: {
+      blocks: [{ x: 0, z: 0, w: 100, d: 60, corner: 5 }], ground: { x0: -60, z0: -40, x1: 60, z1: 40 }, look: 0,
+      buildings: [{ style: 'plaster', x: 30, z: 10, w: 20, d: 12, floors: 2, tint: [1, 1, 1], balconies: ['s', 'e'] }], lamps: [[40, 0, Math.PI / 2]],
+    },
+  };
+  const make = (more) => place({ designs, layout: [{ id: 'one', design: 'a', x: 0, z: 0, ...more }] }).pieces[0];
+  const left = make({ turn: 1 });
+  const [b] = left.buildings;
+  assert.deepEqual([b.x, b.z, b.w, b.d, b.balconies], [10, -30, 12, 20, ['e', 'n']]);
+  assert.deepEqual([left.blocks[0].w, left.blocks[0].d, left.ground], [60, 100, { x0: -40, z0: -60, x1: 40, z1: 60 }]);
+  assert.deepEqual([left.lamps[0][0], left.lamps[0][1], left.lamps[0][2]], [0, -40, Math.PI]);
+  const other = make({ mirror: true });
+  assert.deepEqual([other.buildings[0].x, other.buildings[0].balconies, other.lamps[0][2]], [-30, ['s', 'w'], -Math.PI / 2]);
+});
+
+test('a block is never next to its copy', () => {
+  const blocks = city.pieces.filter((p) => p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120);
+  assert.ok(blocks.length >= 16);
+  for (const a of blocks) {
+    for (const b of blocks) {
+      if (a === b || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 121) continue;
+      assert.notEqual(a.id.split('-')[0], b.id.split('-')[0], `${a.id} and ${b.id}`);
+    }
+  }
+});
+
 test('no two pieces of ground overlap, and every road lies on one', () => {
   for (const { from, to } of city.roads) {
     for (let t = 0.02; t < 1; t += 0.02) {
@@ -120,7 +149,7 @@ test('nothing solid stands on a road', () => {
   for (const { from, to } of city.roads) {
     for (let i = 0; i <= 240; i++) {
       const [x, z] = [from[0] + ((to[0] - from[0]) * i) / 240, from[1] + ((to[1] - from[1]) * i) / 240];
-      assert.ok(!findDeepest(world.grid, x, z, 5, {}), `${x}, ${z}`);
+      assert.ok(!findDeepest(world.grid, x, z, 8, {}), `${x}, ${z}`);
     }
   }
 });

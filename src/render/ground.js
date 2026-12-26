@@ -22,14 +22,36 @@ function outline(block, inset) {
   return points;
 }
 
-// Writes the ground of one piece of the city into the builders of its materials.
+// The flat parts of one piece of the city, which can be seen from far away.
 export function* writeGround(piece, streets, out) {
   const g0 = piece.ground;
   out.asphalt.floor(g0.x0, g0.z0, g0.x1, g0.z1, 0, 2.7);
 
   const walk = out.sidewalk;
-  const curbs = out.concrete;
-  const { block } = piece;
+  for (const block of piece.blocks) {
+    walk.fan(block.x, block.z, outline(block, CURB), curb, 3, [0.66, 0.645, 0.61]);
+  }
+
+  for (const g of piece.areas) {
+    const [x0, z0, x1, z1] = [g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2];
+    if (g.style === 'grass') out.grass.floor(x0, z0, x1, z1, curb + 0.02, 3.4, [0.5, 0.68, 0.36]);
+    else if (g.style === 'path') out.sidewalk.floor(x0, z0, x1, z1, curb + 0.032, 3, [0.72, 0.69, 0.62]);
+    else out.asphalt.floor(x0, z0, x1, z1, curb + 0.02, 2.7, [0.86, 0.86, 0.87]);
+  }
+  yield;
+  writePaint(piece, streets, out.paint);
+}
+
+// Details of the ground that are only seen from close by.
+export function* writeGroundDetails(piece, streets, out) {
+  for (const block of piece.blocks) writeCurb(block, out.concrete);
+  writePools(piece, out);
+  writeRamps(piece, out.wood);
+  yield;
+  writeWear(piece, streets, out.decal);
+}
+
+function writeCurb(block, curbs) {
   const outer = outline(block, 0);
   const inner = outline(block, CURB);
   let along = 0;
@@ -46,25 +68,6 @@ export function* writeGround(piece, streets, out) {
     curbs.quad([b[0], curb, b[1]], [a[0], curb, a[1]], [d[0], curb, d[1]], [c[0], curb, c[1]], [0, 1, 0], [u1, 0.1, u0, 0.1, u0, 0.3, u1, 0.3], tint);
     along += len;
   }
-  // Sidewalk surface: a fan around the center.
-  const at = walk.p.length / 3;
-  const push = (x, z) => { walk.p.push(x, curb, z); walk.n.push(0, 1, 0); walk.t.push(x / 3, -z / 3); walk.c.push(0.66, 0.645, 0.61); };
-  push(block.x, block.z);
-  inner.forEach(([x, z]) => push(x, z));
-  for (let i = 0; i < inner.length; i++) walk.i.push(at, at + 1 + ((i + 1) % inner.length), at + 1 + i);
-
-  for (const g of piece.areas) {
-    const [x0, z0, x1, z1] = [g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2];
-    if (g.style === 'grass') out.grass.floor(x0, z0, x1, z1, curb + 0.02, 3.4, [0.5, 0.68, 0.36]);
-    else if (g.style === 'path') out.sidewalk.floor(x0, z0, x1, z1, curb + 0.032, 3, [0.72, 0.69, 0.62]);
-    else out.asphalt.floor(x0, z0, x1, z1, curb + 0.02, 2.7, [0.86, 0.86, 0.87]);
-  }
-  writePools(piece, out);
-  writeRamps(piece, out.wood);
-  yield;
-  writeWear(piece, streets, out.decal);
-  yield;
-  writePaint(piece, streets, out.paint);
 }
 
 // Places where two roads meet, with the directions that have a road.
@@ -74,7 +77,7 @@ function junctions(roads) {
     for (const v of roads.filter((r) => r.from[0] === r.to[0])) {
       const [x, z] = [v.from[0], h.from[1]];
       if (x < h.from[0] || x > h.to[0] || z < v.from[1] || z > v.to[1]) continue;
-      list.push({ x, z, e: x < h.to[0], w: x > h.from[0], s: z < v.to[1], n: z > v.from[1] });
+      list.push({ x, z, e: x < h.to[0], w: x > h.from[0], s: z < v.to[1], n: z > v.from[1], width: h.width });
     }
   }
   return list;
@@ -99,34 +102,49 @@ export function splitStreets(city) {
   return streets;
 }
 
-// Lane lines, crossings and stop lines.
+// Lane lines, crossings and stop lines. Two lanes in each direction, and parking places along the curb.
+const LANE = 3.6;
+const PARK = 7.3;
 function writePaint(piece, streets, b) {
   const S = 3.1;
   const y = 0.012;
-  for (const { vertical, c, from: start, to: end, width: roadWidth } of streets.sections) {
-    const strip = (side, from, to, width, color) => {
-      if (vertical) b.floor(c + side - width / 2, from, c + side + width / 2, to, y, S, color);
-      else b.floor(from, c + side - width / 2, to, c + side + width / 2, y, S, color);
+  for (const { vertical, c, from: start, to: end, width } of streets.sections) {
+    const h = width / 2;
+    const mark = (side, from, to, thick, color) => {
+      if (vertical) b.floor(c + side - thick / 2, from, c + side + thick / 2, to, y, S, color);
+      else b.floor(from, c + side - thick / 2, to, c + side + thick / 2, y, S, color);
     };
-    const [from, to] = [start + 11.6, end - 11.6];
-    strip(-0.16, from, to, 0.12, YELLOW);
-    strip(0.16, from, to, 0.12, YELLOW);
-    strip(-roadWidth / 2 + 0.55, from, to, 0.11, WHITE);
-    strip(roadWidth / 2 - 0.55, from, to, 0.11, WHITE);
+    const [from, to] = [start + h + 5.6, end - h - 5.6];
+    mark(-0.16, from, to, 0.12, YELLOW);
+    mark(0.16, from, to, 0.12, YELLOW);
+    for (const s of [-1, 1]) {
+      for (let v = from; v + 3 <= to; v += 7.5) mark(s * LANE, v, v + 3, 0.12, WHITE);
+      mark(s * PARK, from + 4, to - 4, 0.11, WHITE);
+      const places = Math.floor((to - from - 8) / 6.2);
+      for (let i = 0; i <= places; i++) {
+        const v = from + 4 + ((to - from - 8) * i) / places;
+        const [p, q] = [s * PARK, s * (h - 0.3)].sort((m, n) => m - n);
+        if (vertical) b.floor(c + p, v - 0.055, c + q, v + 0.055, y, S, WHITE);
+        else b.floor(v - 0.055, c + p, v + 0.055, c + q, y, S, WHITE);
+      }
+    }
   }
   for (const j of streets.junctions) {
     if (j.e + j.w + j.s + j.n < 3) continue;            // no crossing at the city's corners
+    const h = j.width / 2;
     for (const [open, dx, dz] of [[j.e, 1, 0], [j.w, -1, 0], [j.s, 0, 1], [j.n, 0, -1]]) {
       if (!open) continue;
-      const [x, z] = [j.x + dx * 9.2, j.z + dz * 9.2];
-      for (let i = -5; i <= 5; i++) {
+      const [x, z] = [j.x + dx * (h + 3.2), j.z + dz * (h + 3.2)];
+      const bars = Math.floor((h - 0.9) / 1.02);
+      for (let i = -bars; i <= bars; i++) {
         const o = i * 1.02;
         if (dz) b.floor(x + o - 0.26, z - 1.5, x + o + 0.26, z + 1.5, y, S, WHITE);
         else b.floor(x - 1.5, z + o - 0.26, x + 1.5, z + o + 0.26, y, S, WHITE);
       }
-      // Stop line in the lane that drives towards the crossing.
-      if (dx) b.floor(j.x + dx * 11.52 - 0.22, j.z + (dx > 0 ? -5.45 : 0.3), j.x + dx * 11.52 + 0.22, j.z + (dx > 0 ? -0.3 : 5.45), y, S, WHITE);
-      else b.floor(j.x + (dz > 0 ? 0.3 : -5.45), j.z + dz * 11.52 - 0.22, j.x + (dz > 0 ? 5.45 : -0.3), j.z + dz * 11.52 + 0.22, y, S, WHITE);
+      // Stop line in the lanes that drive towards the crossing.
+      const [near, far, line] = [0.3, PARK, h + 5.5];
+      if (dx) b.floor(j.x + dx * line - 0.22, j.z + (dx > 0 ? -far : near), j.x + dx * line + 0.22, j.z + (dx > 0 ? -near : far), y, S, WHITE);
+      else b.floor(j.x + (dz > 0 ? near : -far), j.z + dz * line - 0.22, j.x + (dz > 0 ? far : -near), j.z + dz * line + 0.22, y, S, WHITE);
     }
   }
   // Parking bays along the two long sides.
@@ -180,7 +198,7 @@ function writeRamps(piece, b) {
 function writeWear(piece, streets, b) {
   const rnd = random(11 + piece.look);
   const soft = (x0, z0, x1, z1, y, tint, alpha) => b.floor(x0, z0, x1, z1, y, 2.5, tint, [1, 1, 1, 1], alpha);
-  for (const { vertical, c, from: start, to: end } of streets.sections) {
+  for (const { vertical, c, from: start, to: end, width } of streets.sections) {
     const band = (side, half, dark, y) => {
       for (const s of [-1, 1]) {
         const p = c + side;
@@ -191,14 +209,13 @@ function writeWear(piece, streets, b) {
         else soft(start, Math.min(p, q), end, Math.max(p, q), y, [0.25, 0.25, 0.25], alphaH);
       }
     };
-    for (const lane of [-1, 1]) {
-      band(lane * 2.1, 0.45, 0.32, 0.004);
-      band(lane * 3.8, 0.45, 0.32, 0.004);
-      band(lane * 6, 0.9, 0.55, 0.005);
+    for (const s of [-1, 1]) {
+      for (const track of [1.1, 2.8, 4.6, 6.3]) band(s * track, 0.45, 0.3, 0.004);
+      band((s * width) / 2, 0.9, 0.55, 0.005);
     }
     for (let i = 0; i < Math.round((end - start) / 26); i++) {
       const v = start + rnd() * (end - start);
-      const side = c + (rnd() - 0.5) * 9;
+      const side = c + (rnd() - 0.5) * (width - 4);
       const w = 0.6 + rnd() * 1.6;
       const l = 1.5 + rnd() * 5;
       const shade = 0.42 + rnd() * 0.5;

@@ -60,8 +60,8 @@ export function createCrowd({ near, far = null, distance = 260, shadow = true, t
     }
   };
 
-  return {
-    group,
+  const crowd = {
+    group, distance,
     add(id, items) {
       if (!items.length) return;
       const part = {
@@ -93,7 +93,7 @@ export function createCrowd({ near, far = null, distance = 260, shadow = true, t
           const dz = items[i].z - eye.z;
           const d = Math.hypot(dx, dz);
           // Nothing may fill the whole screen right in front of the camera.
-          if (d > distance || d < 2) continue;
+          if (d > crowd.distance || d < 2) continue;
           // Things close behind the camera stay, because their shadows can be seen.
           if (d > 34 && dx * look.x + dz * look.z < d * VIEW) continue;
           put(far && d > detail ? levels[1] : levels[0], part, i);
@@ -110,4 +110,5 @@ export function createCrowd({ near, far = null, distance = 260, shadow = true, t
       }
     },
   };
+  return crowd;
 }

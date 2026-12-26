@@ -75,7 +75,7 @@ export function createWorld(city) {
         const dx = road.to[0] - road.from[0];
         const dz = road.to[1] - road.from[1];
         const len = Math.hypot(dx, dz);
-        const at = Math.max(8, Math.min(len - 8, ((x - road.from[0]) * dx + (z - road.from[1]) * dz) / len));
+        const at = Math.max(road.width / 2 + 2, Math.min(len - road.width / 2 - 2, ((x - road.from[0]) * dx + (z - road.from[1]) * dz) / len));
         const cx = road.from[0] + (dx / len) * at;
         const cz = road.from[1] + (dz / len) * at;
         const distance = Math.hypot(x - cx, z - cz);
@@ -83,7 +83,8 @@ export function createWorld(city) {
         let direction = Math.atan2(dx, dz);
         if (Math.cos(direction - heading) < 0) direction += Math.PI;
         // Right of the direction is (-cos, sin).
-        best = { distance, x: cx - Math.cos(direction) * 2.9, z: cz + Math.sin(direction) * 2.9, heading: direction };
+        const lane = road.width >= 16 ? 5.4 : 2.9;
+        best = { distance, x: cx - Math.cos(direction) * lane, z: cz + Math.sin(direction) * lane, heading: direction };
       }
       return best;
     },

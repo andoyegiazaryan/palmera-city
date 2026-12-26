@@ -115,9 +115,10 @@ export function createSurroundings(city, assets, materials) {
   const land = new MeshBuilder();
   const shore = city.shore;
   const move = shore + 71.6;
-  land.floor(160, -900, 1400, 900, -0.05, 9, [0.42, 0.5, 0.33]);
-  land.floor(shore, -900, 160, -160, -0.05, 9, [0.42, 0.5, 0.33]);
-  land.floor(shore, 160, 160, 900, -0.05, 9, [0.42, 0.5, 0.33]);
+  const edge = city.size + 40;
+  land.floor(edge, -900, 1400, 900, -0.05, 9, [0.42, 0.5, 0.33]);
+  land.floor(shore, -900, edge, -edge, -0.05, 9, [0.42, 0.5, 0.33]);
+  land.floor(shore, edge, edge, 900, -0.05, 9, [0.42, 0.5, 0.33]);
   const landMesh = new THREE.Mesh(land.build(), materials.grass);
   group.add(landMesh);
 
@@ -169,7 +170,7 @@ export function createSurroundings(city, assets, materials) {
   for (let i = 0; i <= cols; i++) {
     const a = -2.5 + (i / cols) * 5;               // from the north-west over the east to the south-west
     for (let j = 0; j <= rows; j++) {
-      const d = 620 + j * 95;
+      const d = city.size + 500 + j * 95;
       const x = Math.cos(a) * d;
       const z = Math.sin(a) * d;
       const ends = Math.min(1, i / 16, (cols - i) / 16);
@@ -196,54 +197,5 @@ export function createSurroundings(city, assets, materials) {
   hillMaterial.customProgramCacheKey = () => 'hills';
   group.add(new THREE.Mesh(hills, hillMaterial));
 
-  group.add(createSkyline(materials));
   return { group, update(seconds) { time.value = seconds; } };
-}
-
-// Far houses and towers: walls with window rows, seen only through the haze.
-function createSkyline(materials) {
-  const rnd = random(42);
-  // One part per direction, so the parts behind the camera are not drawn.
-  const parts = [0, 1, 2].map(() => ({ wall: new MeshBuilder(), glass: new MeshBuilder() }));
-  const tints = [[0.9, 0.87, 0.8], [0.8, 0.66, 0.54], [0.86, 0.8, 0.68], [0.76, 0.76, 0.76], [0.92, 0.9, 0.87]];
-  const house = (x, z, w, d, floors) => {
-    const { wall, glass } = parts[Math.abs(x) > Math.abs(z) ? 0 : z < 0 ? 1 : 2];
-    const h = floors * 3.1;
-    const tint = tints[Math.floor(rnd() * tints.length)];
-    wall.box(x, 0, z, w, h, d, 0, 5, tint, 0.7);
-    wall.box(x + w * 0.1, h, z, w * 0.3, 3, d * 0.3, 0, 5, tint, 0.8);
-    const strips = floors > 14 && rnd() < 0.6;
-    for (const [nx, nz, len, off] of [[0, 1, w, d / 2], [0, -1, w, d / 2], [1, 0, d, w / 2], [-1, 0, d, w / 2]]) {
-      if (nx * x + nz * z > 0) continue;       // this side cannot be seen from the city
-      const n = strips ? 1 : Math.max(2, Math.round(len / 3.4));
-      for (let f = 0; f < floors; f++) {
-        for (let i = 0; i < n; i++) {
-          const mid = ((i + 0.5) / n - 0.5) * len;
-          const half = strips ? len / 2 - 0.7 : 0.78;
-          const o = off + 0.05;
-          const point = (u, y) => [x + nx * o + nz * u, y, z + nz * o - nx * u];
-          const y = f * 3.1 + 0.9;
-          const k = 0.16 + rnd() * 0.12 + (rnd() < 0.2 ? 0.2 : 0);
-          glass.quad(point(mid - half, y), point(mid + half, y), point(mid + half, y + 1.5), point(mid - half, y + 1.5), [nx, 0, nz], [0, 0, 1, 0, 1, 1, 0, 1], [k, k * 1.05, k * 1.1]);
-        }
-      }
-    }
-  };
-  // Two rows of houses behind the ring road, then the towers.
-  for (let i = 0; i < 15; i++) {
-    const at = -118 + i * 21;
-    house(at, -176 - rnd() * 14, 18, 16, 5 + Math.floor(rnd() * 9));
-    house(at, 176 + rnd() * 14, 18, 16, 5 + Math.floor(rnd() * 8));
-    house(178 + rnd() * 14, at - 28, 16, 18, 5 + Math.floor(rnd() * 9));
-  }
-  for (let i = 0; i < 36; i++) {
-    const a = -1.45 + (i / 35) * 2.9 + (rnd() - 0.5) * 0.05;
-    const r = 320 + rnd() * 210;
-    house(Math.cos(a) * r + 20, Math.sin(a) * r, 18 + rnd() * 14, 18 + rnd() * 12, 9 + Math.floor(rnd() ** 2 * 30));
-  }
-  const group = new THREE.Group();
-  for (const { wall, glass } of parts) {
-    group.add(new THREE.Mesh(wall.build(), materials.plaster), new THREE.Mesh(glass.build(), materials.glass));
-  }
-  return group;
 }

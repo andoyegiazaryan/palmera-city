@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { lightweight, random } from './mesh.js';
+import { lightweight, packNormals, random } from './mesh.js';
 
 const FLOOR = 3;
 const BASE = config.world.curb;
@@ -9,7 +9,7 @@ const FRAME_WHITE = [0.72, 0.71, 0.68];
 const TRIM = [0.8, 0.775, 0.73];
 
 // Sides of a house: start corner, direction along the wall, and normal.
-function sidesOf(b) {
+export function sidesOf(b) {
   const [x0, x1, z0, z1] = [b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2];
   return {
     s: { x: x0, z: z1, tx: 1, tz: 0, nx: 0, nz: 1, len: b.w },
@@ -271,7 +271,7 @@ class PartBuilder {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    g.setAttribute('normal', yield* packNormals(normal));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(new THREE.BufferAttribute(index, 1));
     return lightweight(g);
@@ -332,11 +332,7 @@ export function* writeBuildings(piece, facade, out, bricks, aircons) {
     const len = Math.hypot(dx, dz) + 0.22;
     const angle = -Math.atan2(dz, dx);
     const [x, z] = [(w.from[0] + w.to[0]) / 2, (w.from[1] + w.to[1]) / 2];
-    out.plaster.box(x, BASE, z, len, w.height, 0.22, angle, 3, [0.92, 0.88, 0.8], 0.55);
-    out.concrete.box(x, BASE + w.height, z, len + 0.08, 0.07, 0.32, angle, 2, TRIM);
+    out.plaster.box(x, BASE, z, len, w.height, w.sea ? 0.3 : 0.22, angle, 3, w.sea ? [0.95, 0.93, 0.88] : [0.92, 0.88, 0.8], w.sea ? 0.6 : 0.55);
+    out.concrete.box(x, BASE + w.height, z, len + 0.08, w.sea ? 0.1 : 0.07, w.sea ? 0.5 : 0.32, angle, 2, TRIM);
   }
-  const s = piece.seaWall;
-  if (!s) return;
-  out.plaster.box(s.x, BASE, (s.from + s.to) / 2, 0.3, 0.7, s.to - s.from, 0, 3, [0.95, 0.93, 0.88], 0.6);
-  out.concrete.box(s.x, BASE + 0.7, (s.from + s.to) / 2, 0.5, 0.1, s.to - s.from, 0, 2, TRIM);
 }

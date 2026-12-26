@@ -1,32 +1,63 @@
 // Turns designs and a layout into pieces with positions in the city.
 import { config } from '../config.js';
 
-const LISTS = ['areas', 'buildings', 'ramps', 'walls', 'hedges', 'pools', 'palms', 'trees', 'lamps', 'props', 'smash'];
+const LISTS = ['blocks', 'areas', 'buildings', 'ramps', 'walls', 'hedges', 'pools', 'palms', 'trees', 'lamps', 'props', 'smash'];
 
-function placePiece(design, { id, x, z }) {
-  const move = (thing) => {
-    if (Array.isArray(thing)) return [thing[0] + x, thing[1] + z, ...thing.slice(2)];
-    if (thing.from) return { ...thing, from: move(thing.from), to: move(thing.to) };
-    return { ...thing, x: thing.x + x, z: thing.z + z };
+// Other wall and awning colors for copies of a design.
+const TINTS = [[0.93, 0.80, 0.62], [0.95, 0.94, 0.91], [0.84, 0.66, 0.54], [0.90, 0.87, 0.80], [0.80, 0.60, 0.50], [0.86, 0.72, 0.55], [0.82, 0.83, 0.80], [0.90, 0.76, 0.58]];
+const AWNINGS = [[0.60, 0.14, 0.10], [0.12, 0.30, 0.42], [0.16, 0.36, 0.20], [0.72, 0.42, 0.10]];
+const SIDES = ['s', 'e', 'n', 'w'];                  // in the order of quarter turns
+const clean = (v) => Math.round(v * 1e4) / 1e4;
+
+// turn: quarter turns to the left, seen from above. mirror: left and right are swapped first.
+function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) {
+  const at = (px, pz) => {
+    let [a, b] = [mirror ? -px : px, pz];
+    for (let i = 0; i < turn; i++) [a, b] = [b, -a];
+    return [clean(a + x), clean(b + z)];
   };
-  const { block, ground: g, seaWall } = design;
+  const angle = (a = 0) => (mirror ? -a : a) + (turn * Math.PI) / 2;
+  const side = (name) => SIDES[(SIDES.indexOf(mirror && (name === 'e' || name === 'w') ? (name === 'e' ? 'w' : 'e') : name) + turn) % 4];
+  const spot = (thing) => { const [px, pz] = at(thing.x, thing.z); return { ...thing, x: px, z: pz }; };
+  const turned = (thing) => ({ ...spot(thing), angle: angle(thing.angle) });
+  const box = (thing) => (turn % 2 ? { ...spot(thing), w: thing.d, d: thing.w } : spot(thing));
+  const line = (thing) => ({ ...thing, from: at(...thing.from), to: at(...thing.to) });
+  const all = (name, change) => (design[name] ?? []).map(change);
+
+  const look = design.look + colors * 97;
+  const g = design.ground;
+  const [a, b] = [at(g.x0, g.z0), at(g.x1, g.z1)];
   const piece = {
-    id, x, z, look: design.look,
-    block: { id, x, z, ...block },
-    ground: { x0: g.x0 + x, z0: g.z0 + z, x1: g.x1 + x, z1: g.z1 + z },
-    seaWall: seaWall ? { x: seaWall.x + x, from: seaWall.from + z, to: seaWall.to + z } : null,
+    id, x, z, look,
+    ground: { x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]) },
+    blocks: all('blocks', box),
+    areas: all('areas', box),
+    pools: all('pools', box),
+    ramps: all('ramps', turned),
+    props: all('props', turned),
+    walls: all('walls', line),
+    hedges: all('hedges', line),
+    palms: all('palms', ([px, pz, ...rest]) => [...at(px, pz), ...rest]),
+    trees: all('trees', ([px, pz, ...rest]) => [...at(px, pz), ...rest]),
+    lamps: all('lamps', ([px, pz, a0]) => [...at(px, pz), angle(a0)]),
+    // look: chooses the small random details of the house
+    buildings: all('buildings', (h, i) => {
+      const out = { ...box(h), look: look + i };
+      for (const list of ['detail', 'balconies', 'shops']) if (h[list]) out[list] = h[list].map(side);
+      if (colors && h.tint) out.tint = TINTS[(i * 3 + colors * 2) % TINTS.length];
+      if (colors && h.awning) out.awning = AWNINGS[(i + colors) % AWNINGS.length];
+      return out;
+    }),
   };
   // Everything of this piece lies in here. Used to measure how far away it is.
+  const all4 = piece.blocks.map((k) => ({ x0: k.x - k.w / 2, x1: k.x + k.w / 2, z0: k.z - k.d / 2, z1: k.z + k.d / 2 })).concat(piece.ground);
   piece.bounds = {
-    x0: Math.min(x - block.w / 2, piece.ground.x0), x1: Math.max(x + block.w / 2, piece.ground.x1),
-    z0: Math.min(z - block.d / 2, piece.ground.z0), z1: Math.max(z + block.d / 2, piece.ground.z1),
+    x0: Math.min(...all4.map((k) => k.x0)), x1: Math.max(...all4.map((k) => k.x1)),
+    z0: Math.min(...all4.map((k) => k.z0)), z1: Math.max(...all4.map((k) => k.z1)),
   };
-  for (const name of LISTS) piece[name] = (design[name] ?? []).map(move);
-  // The number of a house chooses its small random details.
-  piece.buildings.forEach((b, i) => { b.look = design.look + i; });
   // Things on the sidewalk stand higher than things on the road.
-  const raised = (s) => Math.abs(s.x - x) < block.w / 2 && Math.abs(s.z - z) < block.d / 2;
-  piece.smash = piece.smash.map((s) => ({ ...s, piece: id, y: (s.y ?? 0) + (raised(s) ? config.world.curb : 0) }));
+  const raised = (s) => piece.blocks.some((k) => Math.abs(s.x - k.x) < k.w / 2 && Math.abs(s.z - k.z) < k.d / 2);
+  piece.smash = all('smash', turned).map((s) => ({ ...s, piece: id, y: (s.y ?? 0) + (raised(s) ? config.world.curb : 0) }));
   piece.solids = solidsOf(piece);
   return piece;
 }
@@ -37,7 +68,6 @@ export function place({ designs, layout, ...rest }) {
   return {
     ...rest, pieces,
     // The whole city in flat lists, for the simulation.
-    blocks: pieces.map((p) => p.block),
     ...Object.fromEntries([...LISTS, 'solids'].map((name) => [name, all(name)])),
   };
 }
@@ -60,15 +90,13 @@ function solidsOf(piece) {
     });
     return [at(0, r.d / 2 - 0.1, r.w, 0.2), at(-r.w / 2 + 0.1, r.d / 4, 0.2, r.d / 2), at(r.w / 2 - 0.1, r.d / 4, 0.2, r.d / 2)];
   };
-  const s = piece.seaWall;
   return [
     ...piece.buildings.map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, angle: 0, tall: true })),
     // rise: height of the top edge. The player can jump over low ones.
-    ...piece.walls.map((w) => ({ ...line(w.from, w.to, 0.25), rise: config.world.curb + w.height })),
+    ...piece.walls.map((w) => (w.sea ? line(w.from, w.to, 0.4) : { ...line(w.from, w.to, 0.25), rise: config.world.curb + w.height })),
     ...piece.hedges.map((h) => ({ ...line(h.from, h.to, 0.8), rise: config.world.curb + h.height })),
     ...piece.pools.map((p) => ({ x: p.x, z: p.z, w: p.w + 0.8, d: p.d + 0.8, angle: 0 })),
     ...piece.ramps.flatMap(rampSides),
-    ...(s ? [line([s.x, s.from], [s.x, s.to], 0.4)] : []),
     ...piece.palms.map(([x, z]) => ({ x, z, r: 0.24 })),
     ...piece.trees.map(([x, z, size]) => ({ x, z, r: 0.35 * size })),
     ...piece.lamps.map(([x, z]) => ({ x, z, r: 0.14 })),

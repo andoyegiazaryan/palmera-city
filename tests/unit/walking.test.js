@@ -27,6 +27,7 @@ function walking(x, z, view = 0) {
   return state;
 }
 const speed = (p) => Math.hypot(p.vx, p.vz);
+const outside = (x, z) => x < city.limits.x0 || x > city.limits.x1 || z < city.limits.z0 || z > city.limits.z1;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 test('walks at 2 m/s, runs at 6 m/s, and goes where the thumb points', () => {
@@ -71,9 +72,9 @@ test('jumps over a garden wall, but not over the city wall or the sea wall', () 
     run(state, input, 6, () => { input.jumps++; });
     return state.players[0];
   };
-  assert.ok(go(66, 111, Math.PI).z < 107, 'over the garden wall');
-  assert.ok(go(0, 122, 0).z < 130.4, 'the city wall stops');
-  assert.ok(go(-130, 3, -Math.PI / 2).x > -135.6, 'the sea wall stops');
+  assert.ok(go(66, 107, Math.PI).z < 103, 'over the garden wall');
+  assert.ok(go(8, 244, 0).z < city.limits.z1, 'the city wall stops');
+  assert.ok(go(-252, 3, -Math.PI / 2).x > city.limits.x0, 'the sea wall stops');
 });
 
 test('getting out works next to every side and corner of every building', () => {
@@ -85,7 +86,7 @@ test('getting out works next to every side and corner of every building', () => 
         const state = parked(b.x + sx * (b.w / 2 + 1.05), b.z + sz * (b.d / 2 + 1.05), heading, { ...city, smash: [] });
         run(state, createInput(), 0.5);
         const [car] = state.cars;
-        if (Math.abs(car.x) > 131 || Math.abs(car.z) > 129 || world.pushWalker(car.x, car.z, 0.5, car.y)) continue;
+        if (outside(car.x, car.z) || world.pushWalker(car.x, car.z, 0.5, car.y)) continue;
         const input = { ...createInput(), actions: 1 };
         run(state, input, 0.2);
         const [p] = state.players;
@@ -99,7 +100,7 @@ test('getting out works next to every side and corner of every building', () => 
       }
     }
   }
-  assert.ok(count > 1500, `${count}`);
+  assert.ok(count > 3000, `${count}`);
 });
 
 test('getting out and in again works on every ramp', () => {
@@ -163,10 +164,10 @@ test('the camera moves back 2 seconds after the last drag, on foot and in the ca
 });
 
 test('fences stop the player, small things roll away, and piles fall', () => {
-  const state = walking(60 - 25.4 - 2, 60, Math.PI / 2);
+  const state = walking(60 - 23.8 - 2, 60, Math.PI / 2);
   const [p] = state.players;
   run(state, { ...createInput(), moveY: 1 }, 2);
-  assert.ok(p.x < 34.6, `${p.x}`);
+  assert.ok(p.x < 36.2, `${p.x}`);
   const place = { spawn: city.spawn, smash: [{ kind: 'box', x: 0, z: 2 }, { kind: 'box', x: 0, z: 2, y: 0.51 }], solids: [], blocks: [], roads: [] };
   const small = createState(place);
   Object.assign(small.players[0], { driving: false });
@@ -179,7 +180,7 @@ test('fences stop the player, small things roll away, and piles fall', () => {
 test('wild walking never leaves the city, a building stays closed, and nobody gets stuck', () => {
   let seed = 5;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (const [x, z] of [[40, -8], [-60, -40], [-60, 50], [60, 60], [-131, 10], [118, -118], [30, -50], [95, 70]]) {
+  for (const [x, z] of [[40, -12], [-60, -40], [-60, 50], [58, 60], [-252, 10], [118, -118], [34, -50], [95, 70]]) {
     const state = walking(x, z, rnd() * 6);
     const [p] = state.players;
     const input = createInput();
@@ -194,7 +195,7 @@ test('wild walking never leaves the city, a building stays closed, and nobody ge
       }
       stepWorld(state, input, world, dt);
       assert.ok(!world.inBuilding(p.x, p.z, 0), `inside a building at ${p.x}, ${p.z}`);
-      assert.ok(p.x > -135.5 && p.x < 130.3 && Math.abs(p.z) < 130.3, `left the city at ${p.x}, ${p.z}`);
+      assert.ok(!outside(p.x, p.z), `left the city at ${p.x}, ${p.z}`);
       assert.ok(Number.isFinite(p.x + p.y + p.z + p.heading + p.view));
       if (i % 900 === 899) { far += Math.hypot(p.x - last.x, p.z - last.z); last = { x: p.x, z: p.z }; }
     }
