@@ -58,8 +58,8 @@ describe('cars', { concurrency: 3 }, () => {
     try {
       let asked = 0;
       let online = false;
-      await page.reload({ waitUntil: 'commit' });
       await page.route(/assets\/models\/(car-(?!sports)|walker)/, (route) => { asked++; return online ? route.continue() : route.abort(); });
+      await page.reload();
       await page.tap('#play');
       await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
       const time = await page.evaluate(() => window.__game.state.time);
