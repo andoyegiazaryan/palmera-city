@@ -20,7 +20,7 @@ async function start() {
   return game;
 }
 
-describe('driving', { concurrency: 2 }, () => {
+describe('driving', { concurrency: 3 }, () => {
   test('gas and steering work together, and no button gets stuck', async () => {
     const { page, errors, close } = await start();
     try {
@@ -58,6 +58,57 @@ describe('driving', { concurrency: 2 }, () => {
       const text = await page.textContent('#debug');
       for (const word of ['version', 'system', 'screen', 'fps', 'drawCalls', 'quality', 'errors']) assert.ok(text.includes(word), word);
       await page.screenshot({ path: `${SHOTS}test-debug.png` });
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
+  test('smashing, jumping and tire marks draw without errors', async () => {
+    const { page, errors, close } = await start();
+    try {
+      // Up the big ramp and into the market.
+      await page.evaluate(() => {
+        const c = window.__game.state.cars[0];
+        Object.assign(c, { x: -80, z: -66, heading: 0, vx: 0, vz: 18 });
+        Object.assign(c.prev, { x: -80, z: -66, heading: 0 });
+        window.__seen = { highest: 0 };
+        const watch = () => { window.__seen.highest = Math.max(window.__seen.highest, c.y); requestAnimationFrame(watch); };
+        watch();
+      });
+      await page.evaluate(finger, ['pointerdown', 1, '#gas']);
+      await page.waitForFunction(() => window.__game.state.cars[0].air, null, { timeout: 15000 });
+      await page.screenshot({ path: `${SHOTS}test-jump.png` });
+      await page.waitForFunction(() => window.__game.state.smashed > 2, null, { timeout: 15000 });
+      await page.screenshot({ path: `${SHOTS}test-smash.png` });
+      assert.ok(await page.evaluate(() => window.__seen.highest) > 2);
+      await page.evaluate(finger, ['pointerup', 1, '#gas']);
+      await page.evaluate(finger, ['pointerdown', 1, '#brake']);
+      await page.waitForFunction(() => Math.hypot(window.__game.state.cars[0].vx, window.__game.state.cars[0].vz) < 11, null, { timeout: 15000 });
+      await page.screenshot({ path: `${SHOTS}test-brake.png` });
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
+  test('memory stays the same while driving around', async () => {
+    const { page, errors, close } = await start();
+    try {
+      const tour = (rounds) => page.evaluate(async (rounds) => {
+        const { state, view } = window.__game;
+        const c = state.cars[0];
+        for (let r = 0; r < rounds; r++) {
+          for (const [x, z] of [[40, -3], [-80, -60], [-60, 50], [60, 60], [117, 40], [50, -60], [-120, 60]]) {
+            for (let a = 0; a < 4; a++) {
+              Object.assign(c, { x, z, heading: a * 1.57 });
+              view.draw(state, 1, 0.03);
+            }
+            await new Promise((done) => setTimeout(done, 0));
+          }
+        }
+        return { ...view.renderer.info.memory };
+      }, rounds);
+      // Models are sent to the graphics chip when they are first seen. After that nothing may grow.
+      await tour(4);
+      const first = await tour(1);
+      for (let i = 0; i < 3; i++) assert.deepEqual(await tour(3), first);
       assert.deepEqual(errors, []);
     } finally { await close(); }
   });

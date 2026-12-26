@@ -5,5 +5,11 @@ export default {
   continue: 'Շարունակել',
   language: 'Լեզու',
   credits: 'Հեղինակներ',
+  sound: 'Ձայն',
+  update: 'Թարմացնել',
+  quality: 'Որակ',
+  auto: 'Ավտո',
+  standard: 'Սովորական',
+  high: 'Բարձր',
   loadError: 'Կապ չկա։ Նորից սեղմիր',
 };

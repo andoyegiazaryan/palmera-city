@@ -2,12 +2,15 @@ import { config } from './config.js';
 import { city } from './data/city.js';
 import { reportError, watchErrors } from './errors.js';
 import { chooseLanguage, setLanguage, setMissingHandler } from './i18n/index.js';
+import { createQuality } from './quality.js';
+import { createSound } from './render/sound.js';
 import { load, save } from './save.js';
 import { advance, createWorld } from './sim/world.js';
 import { createInput, createState } from './state.js';
 import { createControls } from './ui/controls.js';
 import { createDebugPanel } from './ui/debug.js';
 import { createScreens } from './ui/screens.js';
+import { checkForUpdate } from './update.js';
 
 watchErrors(window);
 setMissingHandler(reportError);
@@ -20,6 +23,7 @@ const language = chooseLanguage({
 if (language === fromLink) save('language', language);
 setLanguage(language);
 
+const SETTINGS = ['auto', 'standard', 'high'];
 const version = document.querySelector('meta[name="version"]').content;
 const portrait = matchMedia('(orientation: portrait)');
 const canvas = document.getElementById('view');
@@ -27,28 +31,50 @@ const input = createInput();
 const state = createState(city);
 const world = createWorld(city);
 const controls = createControls(input);
-const qualityName = params.get('quality') === 'high' ? 'high' : 'standard';
+const sound = createSound();
+const savedQuality = params.get('quality') ?? load('quality');
+const quality = createQuality('auto');
 let screen = 'start';
 let view = null;
 let loading = null;
 let wantsPlay = false;
+let lastTime = 0;
+let left = 0;
+let fps = 0;
 
 const screens = createScreens({
   onPlay: play,
   onPause: () => go('paused'),
   onContinue: () => go('playing'),
   onLanguage: (code) => save('language', code),
+  onQuality: (setting) => { save('quality', setting); setQuality(setting); },
+  onSound: (on) => { save('sound', on); sound.setOn(on); },
+  onUpdate: () => location.reload(),
 });
+sound.setOn(load('sound', true));
+screens.sound(load('sound', true));
+setQuality(SETTINGS.includes(savedQuality) ? savedQuality : 'auto');
+
+function setQuality(setting) {
+  Object.defineProperties(quality, Object.getOwnPropertyDescriptors(createQuality(setting)));
+  screens.quality(setting);
+  view?.applyQuality();
+  if (view && screen === 'paused') view.draw(state, 1, 0);
+}
 
 function go(next) {
   screen = next;
   controls.release();
   lastTime = 0;
+  if (next === 'playing') sound.start();
+  else sound.pause();
   screens.show(next);
 }
 
 function play() {
+  sound.start();                                       // the tap unlocks sound, even while loading
   if (view) { go('playing'); return; }
+  sound.pause();
   wantsPlay = true;
   screens.waiting(true);
   if (!loading) loadView();
@@ -57,7 +83,7 @@ function play() {
 function loadView() {
   screens.failed(false);
   loading = import('./render/index.js')
-    .then(({ createView }) => createView({ canvas, city, qualityName, onProgress: screens.progress }))
+    .then(({ createView }) => createView({ canvas, city, world, state, quality, onProgress: screens.progress }))
     .then((created) => {
       view = created;
       // The first picture prepares all shaders, before the player starts.
@@ -75,31 +101,33 @@ function loadView() {
     });
 }
 
-const { step } = config;
-const frameTime = 1 / config.quality[qualityName].fps;
-let lastTime = 0;
-let left = 0;
-let fps = 0;
-
 function frame(now) {
   requestAnimationFrame(frame);
-  if (screen === 'start') return;
+  if (screen !== 'playing') return;
   if (!lastTime) { lastTime = now; return; }
   const passed = (now - lastTime) / 1000;
-  // Standard quality is locked to 30 pictures per second. The margin allows for timer jitter.
-  if (passed < frameTime - 0.004) return;
+  // The margin allows for timer jitter.
+  if (passed < 1 / quality.fps - 0.004) return;
   lastTime = now;
   fps += (1 / passed - fps) * 0.08;
-  if (screen !== 'playing') return;
   left = advance(state, input, world, left + passed);
-  view.draw(state, left / step, Math.min(passed, 0.1));
+  view.draw(state, left / config.step, Math.min(passed, 0.1));
+  sound.update(state, input);
+  if (quality.frame(passed)) view.applyQuality();
 }
 
 function pauseIfPlaying() {
   if (screen === 'playing') go('paused');
 }
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfPlaying(); });
+async function lookForUpdate() {
+  if (version !== 'dev' && await checkForUpdate(version)) screens.update(true);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseIfPlaying();
+  else lookForUpdate();
+});
 window.addEventListener('pagehide', pauseIfPlaying);
 portrait.addEventListener('change', () => { if (portrait.matches) pauseIfPlaying(); });
 canvas.addEventListener('webglcontextlost', () => location.reload());
@@ -112,9 +140,10 @@ document.addEventListener('touchmove', (e) => {
   if (!e.target.closest?.('.scrolls')) e.preventDefault();
 }, { passive: false });
 
-createDebugPanel({ version, stats: () => ({ fps: fps.toFixed(0), ...view?.stats() }) });
+createDebugPanel({ version, stats: () => ({ fps: fps.toFixed(0), ...view?.stats(), setting: quality.setting + (quality.trial ? ' (measuring)' : '') }) });
 screens.progress(0);
 go('start');
 loadView();
+lookForUpdate();
 
-if (params.get('test') === '1') window.__game = { state, input, city, step, get view() { return view; }, go };
+if (params.get('test') === '1') window.__game = { state, input, city, quality, step: config.step, get view() { return view; }, go };

@@ -15,6 +15,7 @@ const SETS = {
   sidewalk: { from: 'concrete_pavement', size: 1024, color: (i) => i.modulate({ saturation: 0.45, brightness: 1.35 }) },
   concrete: { from: 'concrete_floor_worn_001', size: 512, color: (i) => i.modulate({ saturation: 0.6, brightness: 2 }) },
   plaster: { from: 'painted_plaster_wall', size: 1024, color: (i) => i.modulate({ saturation: 0.35, brightness: 1.22 }) },
+  wood: { from: 'wood_planks_grey', size: 512, color: (i) => i.modulate({ saturation: 0.7, brightness: 1.35 }) },
   tiles: { from: 'clay_roof_tiles_02', size: 1024, color: (i) => i.modulate({ saturation: 0.62, brightness: 1.0 }) },
   grass: { from: 'leafy_grass', size: 1024, color: (i) => i.modulate({ saturation: 0.9, brightness: 0.95, hue: 8 }) },
 };

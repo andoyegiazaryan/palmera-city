@@ -9,5 +9,7 @@ Three.js with plain ES modules and no build step.
     npm run serve                      # http://127.0.0.1:8123/
     npm test                           # game rules
     npm run test:browser               # WebKit, iPhone landscape size
+    node tools/measure.js              # draw calls, triangles, memory, download
+    node tools/shots.js                # review pictures in screenshots/
 
 Assets and their licenses: [assets/LICENSES.md](assets/LICENSES.md).

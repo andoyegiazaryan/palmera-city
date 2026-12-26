@@ -5,5 +5,11 @@ export default {
   continue: 'Continue',
   language: 'Language',
   credits: 'Credits',
+  sound: 'Sound',
+  update: 'Update',
+  quality: 'Quality',
+  auto: 'Auto',
+  standard: 'Standard',
+  high: 'High',
   loadError: 'No internet. Tap to retry',
 };

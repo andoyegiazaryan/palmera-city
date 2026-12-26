@@ -139,6 +139,96 @@ function readTga(data) {
   return { out, width, height, channels };
 }
 
+// For files without normals: the average of the faces around each point.
+function smoothNormals(position, normals, indices) {
+  const sums = new Map();
+  const key = (i) => position.slice(i * 3, i * 3 + 3).map((v) => v.toFixed(4)).join();
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => position.slice(indices[t + k] * 3, indices[t + k] * 3 + 3));
+    const u = b.map((v, i) => v - a[i]);
+    const w = c.map((v, i) => v - a[i]);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    for (let k = 0; k < 3; k++) {
+      const sum = sums.get(key(indices[t + k])) ?? [0, 0, 0];
+      n.forEach((v, i) => { sum[i] += v; });
+      sums.set(key(indices[t + k]), sum);
+    }
+  }
+  for (let i = 0; i < position.length / 3; i++) {
+    const n = sums.get(key(i)) ?? [0, 1, 0];
+    const len = Math.hypot(...n) || 1;
+    for (let k = 0; k < 3; k++) normals[i * 3 + k] = n[k] / len;
+  }
+}
+
+function objPrimitive(doc, obj, scale, material) {
+  const v = [], vt = [], vn = [], position = [], uv = [], normals = [], indices = [];
+  const seen = new Map();
+  for (const line of obj.split('\n')) {
+    const [type, ...n] = line.trim().split(/\s+/);
+    if (type === 'v') v.push(n.map((x) => x * scale));
+    else if (type === 'vt') vt.push([+n[0], 1 - n[1]]);
+    else if (type === 'vn') vn.push(n.map(Number));
+    else if (type === 'f') {
+      const ids = n.map((key) => {
+        if (!seen.has(key)) {
+          const [a, b, c] = key.split('/').map((x) => x - 1);
+          seen.set(key, position.length / 3);
+          position.push(...v[a]);
+          uv.push(...vt[b]);
+          normals.push(...(vn[c] ?? [0, 0, 0]));
+        }
+        return seen.get(key);
+      });
+      for (let i = 2; i < ids.length; i++) indices.push(ids[0], ids[i - 1], ids[i]);
+    }
+  }
+  if (!vn.length) smoothNormals(position, normals, indices);
+  const buffer = doc.getRoot().listBuffers()[0];
+  const accessor = (kind, array) => doc.createAccessor().setType(kind).setArray(array).setBuffer(buffer);
+  return doc.createPrimitive().setMaterial(material)
+    .setAttribute('POSITION', accessor('VEC3', new Float32Array(position)))
+    .setAttribute('NORMAL', accessor('VEC3', new Float32Array(normals)))
+    .setAttribute('TEXCOORD_0', accessor('VEC2', new Float32Array(uv)))
+    .setIndices(accessor('SCALAR', new Uint32Array(indices)));
+}
+
+// Savino "Traffic cone" (CC0), 0.7 m high.
+async function cone() {
+  const dir = '.cache/oga/traffic_cone';
+  const doc = newModel();
+  const material = doc.createMaterial('cone').setMetallicFactor(0).setRoughnessFactor(0.55)
+    .setBaseColorTexture(await setTexture(doc, 'cone', sharp(`${dir}/low1.jpg`).resize(256, 256), 'color'));
+  const obj = await readFile(`${dir}/low.obj`, 'utf8');
+  const ys = obj.split('\n').filter((l) => l.startsWith('v ')).map((l) => +l.trim().split(/\s+/)[2]);
+  const [low, high] = [Math.min(...ys), Math.max(...ys)];
+  const scale = 0.7 / (high - low);
+  addNode(doc, 'cone', [copyPrimitive(doc, objPrimitive(doc, obj, scale, material), move(0, -low * scale, 0), material)]);
+  await finish(doc, 'assets/models/cone-1.glb');
+}
+
+// Market crate: a plastic crate filled with apples or limes.
+async function fruit() {
+  const doc = newModel();
+  const load = async (name, size, prefix) => {
+    const src = await io.read(`${PH}/${name}/${name}.gltf`);
+    return { node: meshNodes(src)[0], materials: await phMaterials(doc, src, name, size, prefix) };
+  };
+  const crate = await load('plastic_crate_02', 512, 'crate-');
+  const prims = crate.node.getMesh().listPrimitives().map((p) => reduceHard(copyPrimitive(doc, p, crate.node.getWorldMatrix(), crate.materials.get(p.getMaterial())), 420, 0.04, ['Prune']));
+  for (const [name, x0] of [['food_apple_01', -0.12], ['food_lime_01', 0.12]]) {
+    const food = await load(name, 256, `${name}-`);
+    for (const p of food.node.getMesh().listPrimitives()) {
+      const material = food.materials.get(p.getMaterial());
+      const small = reduceHard(copyPrimitive(doc, p, food.node.getWorldMatrix(), material), 24, 0.4);
+      for (let i = 0; i < 12; i++) prims.push(copyPrimitive(doc, small, move(x0 + ((i % 3) - 1) * 0.075, 0.18 + (i % 2) * 0.012, (Math.floor(i / 3) - 1.5) * 0.085), material));
+    }
+  }
+  addNode(doc, 'fruit', prims);
+  await doc.transform(mergePrimitives);
+  await finish(doc, 'assets/models/fruit-1.glb');
+}
+
 // Nobiax "Palm tree v2" (CC0), scaled to 9.5 m.
 async function palm() {
   const dir = '.cache/oga/palm_tree_v2';
@@ -154,37 +244,12 @@ async function palm() {
     .setAlphaMode('MASK').setAlphaCutoff(0.42).setDoubleSided(true)
     .setBaseColorTexture(await setTexture(doc, 'palm-color', sharp(out, { raw }), 'color', { quality: 200 }))
     .setNormalTexture(await setTexture(doc, 'palm-normal', sharp(normal.out, { raw: { width: normal.width, height: normal.height, channels: normal.channels } }).removeAlpha(), 'normal'));
-  const obj = await readFile(`${dir}/palm_tree.obj`, 'utf8');
-  const v = [], vt = [], vn = [], position = [], uv = [], normals = [], indices = [];
-  const seen = new Map();
-  const scale = 9.5 / 439.7;
-  for (const line of obj.split('\n')) {
-    const [type, ...n] = line.trim().split(/\s+/);
-    if (type === 'v') v.push(n.map((x) => x * scale));
-    else if (type === 'vt') vt.push([+n[0], 1 - n[1]]);
-    else if (type === 'vn') vn.push(n.map(Number));
-    else if (type === 'f') {
-      const ids = n.map((key) => {
-        if (!seen.has(key)) {
-          const [a, b, c] = key.split('/').map((x) => x - 1);
-          seen.set(key, position.length / 3);
-          position.push(...v[a]);
-          uv.push(...vt[b]);
-          normals.push(...vn[c]);
-        }
-        return seen.get(key);
-      });
-      for (let i = 2; i < ids.length; i++) indices.push(ids[0], ids[i - 1], ids[i]);
-    }
-  }
-  const buffer = doc.getRoot().listBuffers()[0];
-  const accessor = (kind, array) => doc.createAccessor().setType(kind).setArray(array).setBuffer(buffer);
-  addNode(doc, 'palm', [doc.createPrimitive().setMaterial(material)
-    .setAttribute('POSITION', accessor('VEC3', new Float32Array(position)))
-    .setAttribute('NORMAL', accessor('VEC3', new Float32Array(normals)))
-    .setAttribute('TEXCOORD_0', accessor('VEC2', new Float32Array(uv)))
-    .setIndices(accessor('SCALAR', new Uint32Array(indices)))]);
-  await finish(doc, 'assets/models/palm-1.glb');
+  addNode(doc, 'palm', [objPrimitive(doc, await readFile(`${dir}/palm_tree.obj`, 'utf8'), 9.5 / 439.7, material)]);
+  // The same author's low-poly edition, for palms far away.
+  const low = await readFile(`${dir}/palm_tree_lowpoly.obj`, 'utf8');
+  const top = Math.max(...low.split('\n').filter((l) => l.startsWith('v ')).map((l) => +l.trim().split(/\s+/)[2]));
+  addNode(doc, 'palm_far', [objPrimitive(doc, low, 9.5 / top, material)]);
+  await finish(doc, 'assets/models/palm-2.glb');
 }
 
 // Copies the materials of a Poly Haven model with smaller textures.
@@ -227,20 +292,22 @@ async function facade() {
     cornice: [-3, 3.4, ['cornice_standard_standard_01']],
     crown: [-3, 4, ['crown_standard_standard_01']],
   };
-  for (const [key, [x, y, parts]] of Object.entries(modules)) {
+  const versions = Object.entries(modules).flatMap(([key, m]) => (/^(door|window|top)/.test(key) ? [[key, m, false], [`${key}_far`, [m[0], m[1], m[2].slice(1)], true]] : [[key, m, false]]));
+  for (const [key, [x, y, parts], far] of versions) {
     const prims = parts.flatMap((part) => {
       const node = nodes.get(part);
       if (!node) throw new Error(`No part ${part}`);
       return node.getMesh().listPrimitives().map((p) => {
         const copy = copyPrimitive(doc, p, node.getWorldMatrix(), materials.get(p.getMaterial()));
         const moved = copyPrimitive(doc, copy, move(-x, -y, 0), copy.getMaterial());
-        if (/^(window|door)/.test(part)) return reduceHard(moved, 420, 0.01, ['Prune']);
+        if (/^(window|door)/.test(part)) return far ? reduceHard(moved, 110, 0.05) : reduceHard(moved, 460, 0.008);
+        if (part.startsWith('crown')) return reduceHard(moved, 150, 0.02);
         return reduce(moved, part.startsWith('wall') ? 60 : 120, part.startsWith('wall') ? 0.001 : 0.008);
       });
     });
     addNode(doc, key, prims);
   }
-  await finish(doc, 'assets/models/facade-1.glb');
+  await finish(doc, 'assets/models/facade-2.glb');
 }
 
 // Leafy street tree. Trunk and branches come from the Poly Haven jacaranda (3.8 million triangles).
@@ -312,14 +379,17 @@ async function tree() {
     for (let k = 0; k < 3; k++) { c.sum[k] += p[k]; middle[k] += (p[k] * 3) / count; }
     crowd.set(key, c);
   }
-  const chosen = [...crowd.values()].sort((a, b) => b.n - a.n).slice(0, 420);
+  const sorted = [...crowd.values()].sort((a, b) => b.n - a.n);
+  const buffer = doc.getRoot().listBuffers()[0];
+  const accessor = (kind, array) => doc.createAccessor().setType(kind).setArray(array).setBuffer(buffer);
+  const cards = (chosen, scale) => {
   const [pos, nor, uv, index] = [[], [], [], []];
   for (const c of chosen) {
     const p = c.sum.map((x) => x / c.n);
     const out = p.map((x, k) => x - middle[k] + (k === 1 ? 1.1 : 0));
     const len = Math.hypot(...out);
     const n = out.map((x) => x / len);
-    const half = 0.62 + rnd() * 0.24;
+    const half = (0.62 + rnd() * 0.24) * scale;
     const turn = rnd() * 3.14;
     for (let k = 0; k < 2; k++) {
       const a = turn + k * 1.57;
@@ -339,15 +409,19 @@ async function tree() {
       index.push(at, at + 1, at + 2, at, at + 2, at + 3);
     }
   }
-  const buffer = doc.getRoot().listBuffers()[0];
-  const accessor = (kind, array) => doc.createAccessor().setType(kind).setArray(array).setBuffer(buffer);
-  prims.push(doc.createPrimitive().setMaterial(leafMaterial)
+  return doc.createPrimitive().setMaterial(leafMaterial)
     .setAttribute('POSITION', accessor('VEC3', new Float32Array(pos)))
     .setAttribute('NORMAL', accessor('VEC3', new Float32Array(nor)))
     .setAttribute('TEXCOORD_0', accessor('VEC2', new Float32Array(uv)))
-    .setIndices(accessor('SCALAR', new Uint32Array(index))));
+    .setIndices(accessor('SCALAR', new Uint32Array(index)));
+  };
+  // Far away: every fourth part of the crown, with larger cards, and a plain trunk.
+  const crown = sorted.slice(0, 420);
+  const trunkFar = reduceHard(copyPrimitive(doc, trunk, small, trunkMaterial), 160, 0.2);
+  prims.push(cards(crown, 1));
   addNode(doc, 'tree', prims);
-  await finish(doc, 'assets/models/tree-1.glb');
+  addNode(doc, 'tree_far', [trunkFar, cards(crown.filter((_, i) => i % 4 === 0), 1.75)]);
+  await finish(doc, 'assets/models/tree-2.glb');
 }
 
 // Street props: [source, parts to use (or all), triangles, texture size]
@@ -359,6 +433,11 @@ const PROPS = {
   utility: ['utility_box_02', /./, 700, 512],
   aircon: ['exterior_aircon_unit', /^(?!.*rusted).*$/, 220, 512],
   planter: ['planter_box_01', /./, 500, 512],
+  crate: ['wooden_crate_01', /./, 420, 512],
+  box: ['cardboard_box_01', /./, 220, 512],
+  table: ['painted_wooden_table', /./, 260, 512],
+  cafe: ['outdoor_table_chair_set_01', /./, 1100, 512],
+  covered_car: ['covered_car', /./, 1500, 512],
   shrub: ['shrub_04', /./, 420, 512],
 };
 
@@ -376,14 +455,14 @@ async function prop(key) {
   const prims = nodes.flatMap((n) => n.getMesh().listPrimitives().map((p) => {
     const copy = copyPrimitive(doc, copyPrimitive(doc, p, n.getWorldMatrix(), null), center, materials.get(p.getMaterial()));
     const now = copy.getIndices().getCount() / 3;
-    return (['aircon', 'shrub', 'lamp'].includes(key) ? reduceHard : reduce)(copy, Math.max(12, (now * target) / total), 0.05);
+    return (['aircon', 'shrub', 'lamp', 'cafe', 'box'].includes(key) ? reduceHard : reduce)(copy, Math.max(12, (now * target) / total), 0.05);
   }));
   addNode(doc, key, prims);
   await doc.transform(mergePrimitives);
   await finish(doc, `assets/models/${key}-1.glb`);
 }
 
-const JOBS = { car, palm, facade, tree, ...Object.fromEntries(Object.keys(PROPS).map((key) => [key, () => prop(key)])) };
+const JOBS = { car, palm, facade, tree, cone, fruit, ...Object.fromEntries(Object.keys(PROPS).map((key) => [key, () => prop(key)])) };
 const names = process.argv.slice(2);
 await mkdir('assets/models', { recursive: true });
 if (names.length === 1) await JOBS[names[0]]();

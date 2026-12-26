@@ -5,5 +5,11 @@ export default {
   continue: 'Продолжить',
   language: 'Язык',
   credits: 'Авторы',
+  sound: 'Звук',
+  update: 'Обновить',
+  quality: 'Качество',
+  auto: 'Авто',
+  standard: 'Обычное',
+  high: 'Высокое',
   loadError: 'Нет сети. Нажми ещё раз',
 };

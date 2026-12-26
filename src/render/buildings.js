@@ -64,12 +64,17 @@ function plasterHouse(b, index, out, extras) {
       pane(u0, split, base);
       pane(split, u1, dark);
       const f = 0.055;
-      const bar = (a, ya, c, yc) => ledge(out.frame, a, ya, c, yc, depth, depth + 0.05, frame, 0.7);
+      // Only the front of a bar: its sides are 5 cm deep and cost four times as much.
+      const bar = (a, ya, c, yc) => out.frame.quad(at(a, ya, depth + 0.04), at(c, ya, depth + 0.04), at(c, yc, depth + 0.04), at(a, yc, depth + 0.04), n, [0, 0, 1, 0, 1, 1, 0, 1], frame);
       bar(u0, y0, u0 + f, y1); bar(u1 - f, y0, u1, y1); bar(u0, y1 - f, u1, y1); bar(u0, y0, u1, y0 + f);
       for (let i = 1; i < bars; i++) { const m = u0 + ((u1 - u0) * i) / bars; bar(m - f / 2, y0, m + f / 2, y1); }
       if (shop) bar(u0, y1 - 0.62, u1, y1 - 0.56);
     };
 
+    if (b.detail && !b.detail.includes(name)) {
+      wall(0, 0, side.len, height + (b.roof === 'flat' ? 0.75 : 0), [0.6, 0.6, 1, 1]);
+      continue;
+    }
     const bays = Math.max(2, Math.round(side.len / 3.5));
     const bay = side.len / bays;
     const hasShops = b.shops?.includes(name);
@@ -213,17 +218,21 @@ function plainGeometry(source) {
 }
 
 // Brick house from the modular apartment facade.
-function brickHouse(b, model, out, plain) {
-  const place = (name, side, u, y, scaleX = 1) => {
+function brickHouse(b, model, out, plain, simple) {
+  // Windows and doors have a second, simple version for far away.
+  const place = (name, side, u, y) => {
+    put(name, side, u, y, out);
+    if (model.getObjectByName(`${name}_far`)) put(`${name}_far`, side, u, y, simple);
+  };
+  const put = (name, side, u, y, target) => {
     const source = model.getObjectByName(name);
     const m = new THREE.Matrix4().makeRotationY(Math.atan2(side.nx, side.nz));
     m.setPosition(side.x + side.tx * u, BASE + y, side.z + side.tz * u);
-    if (scaleX !== 1) m.multiply(new THREE.Matrix4().makeScale(scaleX, 1, 1));
     source.traverse((child) => {
       if (!child.isMesh) return;
       const g = plainGeometry(child.geometry).applyMatrix4(m.clone().multiply(child.matrixWorld));
-      if (!out.has(child.material)) out.set(child.material, []);
-      out.get(child.material).push(g);
+      if (!target.has(child.material)) target.set(child.material, []);
+      target.get(child.material).push(g);
     });
   };
   for (const side of Object.values(sidesOf(b))) {
@@ -248,20 +257,28 @@ function brickHouse(b, model, out, plain) {
 export function createBuildings(city, assets, materials) {
   const group = new THREE.Group();
   const aircons = [];
+  const fine = [];
   const add = (geometry, material) => {
+    geometry.computeBoundingSphere();
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = material !== materials.glass && material !== materials.frame && !/_objects|_trim_01/.test(material.name);
+    // Tiled roofs have a flat underside that already casts the same shadow.
+    mesh.castShadow = ![materials.glass, materials.frame, materials.tiles].includes(material) && !/_objects|_trim_01/.test(material.name);
     mesh.receiveShadow = true;
     group.add(mesh);
+    // Window frames and railings are too thin to see from far away.
+    if (material === materials.frame) fine.push({ mesh });
+    return mesh;
   };
-  // Merged per street block: few draw calls, and blocks behind the camera are skipped.
-  const blocks = Map.groupBy(city.buildings.map((b, i) => [b, i]), ([b]) => `${b.x > 0}${b.z > 0}`);
+  // Merged per area of 60 m: few draw calls, and areas behind the camera are skipped.
+  const blocks = Map.groupBy(city.buildings.map((b, i) => [b, i]), ([b]) => (b.detail ? `${b.detail[0]}${(b.detail[0] === 'w' ? b.z : b.x) > 0}` : `${Math.floor(b.x / 60)},${Math.floor(b.z / 60)}`));
+
   let first = true;
   for (const list of blocks.values()) {
     const out = { plaster: new MeshBuilder(), concrete: new MeshBuilder(), frame: new MeshBuilder(), glass: new MeshBuilder(), tiles: new MeshBuilder() };
     const brick = new Map();
+    const simple = new Map();
     for (const [b, i] of list) {
-      if (b.style === 'brick') brickHouse(b, assets.models.facade, brick, out);
+      if (b.style === 'brick') brickHouse(b, assets.models.facade, brick, out, simple);
       else plasterHouse(b, i, out, aircons);
     }
     if (first) streetWalls(city, out);
@@ -272,13 +289,23 @@ export function createBuildings(city, assets, materials) {
         Object.assign(material, { transparent: false, depthWrite: true, roughness: 0.06, metalness: 0.92, roughnessMap: null, metalnessMap: null, map: null });
         material.color.setRGB(0.2, 0.225, 0.24);
       }
-      add(mergeGeometries(geometries), material);
+      const mesh = add(mergeGeometries(geometries), material);
+      if (simple.has(material) && material.name.endsWith('_objects')) fine.push({ mesh, far: add(mergeGeometries(simple.get(material)), material) });
     }
   }
-  return { group, aircons };
+  return {
+    group, aircons,
+    update(camera, distance) {
+      for (const { mesh, far } of fine) {
+        const { center, radius } = mesh.geometry.boundingSphere;
+        mesh.visible = Math.hypot(center.x - camera.x, center.z - camera.z) < distance + radius;
+        if (far) far.visible = !mesh.visible;
+      }
+    },
+  };
 }
 
-// Garden walls, the sea wall and the road blocks at the end of the corner.
+// Garden walls and the sea wall.
 function streetWalls(city, out) {
   for (const w of city.walls) {
     const [dx, dz] = [w.to[0] - w.from[0], w.to[1] - w.from[1]];
@@ -291,13 +318,4 @@ function streetWalls(city, out) {
   const s = city.seaWall;
   out.plaster.box(s.x, BASE, (s.from + s.to) / 2, 0.3, 0.7, s.to - s.from, 0, 3, [0.95, 0.93, 0.88], 0.6);
   out.concrete.box(s.x, BASE + 0.7, (s.from + s.to) / 2, 0.5, 0.1, s.to - s.from, 0, 2, TRIM);
-  for (const b of city.barriers) {
-    const count = Math.round(b.w / 2.2);
-    for (let i = 0; i < count; i++) {
-      const o = (i - (count - 1) / 2) * (b.w / count);
-      const [x, z] = [b.x + Math.cos(b.angle) * o, b.z - Math.sin(b.angle) * o];
-      out.concrete.box(x, 0, z, 2.05, 0.3, 0.62, b.angle, 1.7, [0.95, 0.93, 0.9], 0.6);
-      out.concrete.box(x, 0.3, z, 2.05, 0.62, 0.28, b.angle, 1.7, [0.98, 0.96, 0.93], 0.8);
-    }
-  }
 }

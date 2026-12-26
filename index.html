@@ -32,6 +32,7 @@
       </svg>
       <span data-text="play"></span>
     </button>
+    <button class="update" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l5 5.5h-3.3v6h-3.4V9H7zM5 17.5h14V20H5z"/></svg><span data-text="update"></span></button>
     <p id="load-error" role="alert" data-text="loadError" hidden></p>
     <div class="languages" role="group" data-label="language"></div>
   </main>
@@ -49,11 +50,20 @@
 
   <section id="paused" aria-labelledby="pause-title">
     <h2 id="pause-title" data-text="pause"></h2>
+    <button class="update" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l5 5.5h-3.3v6h-3.4V9H7zM5 17.5h14V20H5z"/></svg><span data-text="update"></span></button>
     <button id="continue" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
       <span data-text="continue"></span>
     </button>
     <div class="languages" role="group" data-label="language"></div>
+    <div class="settings">
+      <button id="sound" type="button" aria-pressed="true" data-label="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5V5.5L7.5 9.5z"/><path class="waves" d="M14.5 9a4.2 4.2 0 0 1 0 6M17 6.5a7.8 7.8 0 0 1 0 11"/><path class="mute" d="M15 9.5l5 5m0-5l-5 5"/></svg></button>
+      <div id="quality" class="choices" role="group" data-label="quality">
+        <button type="button" data-quality="auto" data-text="auto"></button>
+        <button type="button" data-quality="standard" data-text="standard"></button>
+        <button type="button" data-quality="high" data-text="high"></button>
+      </div>
+    </div>
     <div class="footer">
       <span id="version"></span>
       <button id="credits-open" type="button" data-text="credits"></button>
@@ -64,6 +74,7 @@
     <p><b>Car Concept</b>, changed: logos removed, simplified, recolored. Eric Chadwick, DGG; original by Unity Fan. License CC BY 4.0. khronos.org</p>
     <p><b>Street models, textures, sky</b>: Poly Haven. CC0. polyhaven.com</p>
     <p><b>Palm tree v2</b>: Nobiax (Yughues). CC0. opengameart.org</p>
+    <p><b>Traffic cone</b>: Savino. CC0. opengameart.org</p>
     <p><b>Three.js</b>: MIT License. threejs.org</p>
   </div>
 

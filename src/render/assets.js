@@ -4,8 +4,12 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-const MODELS = ['car', 'palm', 'tree', 'facade', 'bench', 'lamp', 'hydrant', 'can', 'utility', 'aircon', 'planter', 'shrub'];
-const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass'];
+// A changed file gets a new number, because phones keep old files.
+const MODELS = {
+  car: 1, palm: 2, tree: 2, facade: 2, bench: 1, lamp: 1, hydrant: 1, can: 1, utility: 1, aircon: 1, planter: 1, shrub: 1,
+  cone: 1, crate: 1, box: 1, fruit: 1, table: 1, cafe: 1, covered_car: 1,
+};
+const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood'];
 
 export async function loadAssets(renderer, onProgress) {
   const ktx2 = new KTX2Loader().setTranscoderPath('vendor/addons/libs/basis/').detectSupport(renderer);
@@ -15,8 +19,8 @@ export async function loadAssets(renderer, onProgress) {
   const jobs = [];
   const { anisotropy } = renderer.userSettings;
 
-  for (const name of MODELS) {
-    jobs.push(gltf.loadAsync(`assets/models/${name}-1.glb`).then(({ scene }) => {
+  for (const [name, number] of Object.entries(MODELS)) {
+    jobs.push(gltf.loadAsync(`assets/models/${name}-${number}.glb`).then(({ scene }) => {
       scene.updateMatrixWorld(true);
       assets.models[name] = scene;
     }));

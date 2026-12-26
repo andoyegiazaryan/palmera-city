@@ -1,4 +1,4 @@
-// Sky, light, haze, and everything outside the playable corner: sea, beach, hills and skyline.
+// Sky, light, haze, and everything outside the playable city: sea, beach, hills and skyline.
 import * as THREE from 'three';
 import { sky } from '../data/sky.js';
 import { MeshBuilder, random } from './mesh.js';
@@ -58,9 +58,16 @@ export function createLight(scene, renderer, assets, quality) {
 
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.93, 0.82), 5.0);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(quality.shadowMap);
-  const range = quality.shadowRange;
-  Object.assign(sun.shadow.camera, { left: -range, right: range, top: range, bottom: -range, near: 10, far: 260 });
+  let texel = 1;
+  const setQuality = ({ shadowMap, shadowRange: range }) => {
+    sun.shadow.mapSize.setScalar(shadowMap);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    Object.assign(sun.shadow.camera, { left: -range, right: range, top: range, bottom: -range, near: 10, far: 260 });
+    sun.shadow.camera.updateProjectionMatrix();
+    texel = (range * 2) / shadowMap;
+  };
+  setQuality(quality);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
   sun.shadow.radius = 2;
@@ -69,9 +76,9 @@ export function createLight(scene, renderer, assets, quality) {
   const direction = new THREE.Vector3(...sky.sun).normalize();
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize();
   const up = new THREE.Vector3().crossVectors(direction, right);
-  const texel = (range * 2) / quality.shadowMap;
   const center = new THREE.Vector3();
   return {
+    setQuality,
     // Follows the player in whole shadow pixels, so shadow edges do not shimmer.
     follow(x, z) {
       center.set(x, 0, z);
@@ -95,17 +102,19 @@ function noise(x, z, seed) {
 export function createSurroundings(city, assets, materials) {
   const group = new THREE.Group();
 
-  // Land around the corner.
+  // Land around the city.
   const land = new MeshBuilder();
-  land.floor(106, -900, 1400, 900, -0.05, 9, [0.42, 0.5, 0.33]);
-  land.floor(-62, -900, 106, -106, -0.05, 9, [0.42, 0.5, 0.33]);
-  land.floor(-62, 106, 106, 900, -0.05, 9, [0.42, 0.5, 0.33]);
+  const shore = city.seaWall.x;
+  const move = shore + 71.6;
+  land.floor(160, -900, 1400, 900, -0.05, 9, [0.42, 0.5, 0.33]);
+  land.floor(shore, -900, 160, -160, -0.05, 9, [0.42, 0.5, 0.33]);
+  land.floor(shore, 160, 160, 900, -0.05, 9, [0.42, 0.5, 0.33]);
   const landMesh = new THREE.Mesh(land.build(), materials.grass);
   group.add(landMesh);
 
   // Beach, sloping into the sea.
   const sand = new MeshBuilder();
-  const slope = [[-71.6, 0.05], [-88, -0.75], [-104, -1.65], [-125, -3.2]];
+  const slope = [[shore, 0.05], [shore - 16.4, -0.75], [shore - 32.4, -1.65], [shore - 53.4, -3.2]];
   for (let i = 0; i < 3; i++) {
     const [[x1, y1], [x0, y0]] = [slope[i], slope[i + 1]];
     const wet = [1, 0.95, 0.62, 0.4];
@@ -137,12 +146,12 @@ export function createSurroundings(city, assets, materials) {
           normal = normalize( ( viewMatrix * vec4( wave, 0.0 ) ).xyz );
         }`)
       .replace('#include <map_fragment>', `
-        float shore = smoothstep( -118.0, -94.0, vSea.x + sin( vSea.y * 0.09 + time * 0.35 ) * 1.6 );
+        float shore = smoothstep( -118.0, -94.0, vSea.x - ${move.toFixed(2)} + sin( vSea.y * 0.09 + time * 0.35 ) * 1.6 );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.10, 0.42, 0.42 ), shore * 0.8 );
-        float foam = smoothstep( 0.94, 1.0, sin( vSea.x * 0.62 + sin( vSea.y * 0.07 ) * 1.4 - time * 0.55 ) ) * smoothstep( -122.0, -98.0, vSea.x );
+        float foam = smoothstep( 0.94, 1.0, sin( ( vSea.x - ${move.toFixed(2)} ) * 0.62 + sin( vSea.y * 0.07 ) * 1.4 - time * 0.55 ) ) * smoothstep( -122.0, -98.0, vSea.x - ${move.toFixed(2)} );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8 ), foam * 0.75 );`);
   };
-  sea.position.set(-1796, -1.35, 0);
+  sea.position.set(-1796 + move, -1.35, 0);
   group.add(sea);
 
   // Hills: a bent strip of land behind the city, blue with distance.
@@ -196,7 +205,7 @@ function createSkyline(materials) {
     wall.box(x + w * 0.1, h, z, w * 0.3, 3, d * 0.3, 0, 5, tint, 0.8);
     const strips = floors > 14 && rnd() < 0.6;
     for (const [nx, nz, len, off] of [[0, 1, w, d / 2], [0, -1, w, d / 2], [1, 0, d, w / 2], [-1, 0, d, w / 2]]) {
-      if (nx * x + nz * z > 0) continue;       // this side cannot be seen from the corner
+      if (nx * x + nz * z > 0) continue;       // this side cannot be seen from the city
       const n = strips ? 1 : Math.max(2, Math.round(len / 3.4));
       for (let f = 0; f < floors; f++) {
         for (let i = 0; i < n; i++) {
@@ -211,19 +220,17 @@ function createSkyline(materials) {
       }
     }
   };
-  // Along the roads that leave the corner, then the towers behind them.
-  for (let i = 0; i < 7; i++) {
-    house(118 + i * 24, -20 - rnd() * 5, 18, 16, 3 + Math.floor(rnd() * 7));
-    house(118 + i * 24, 20 + rnd() * 5, 18, 16, 3 + Math.floor(rnd() * 6));
-    house(20 + rnd() * 4, -86 - i * 24, 18, 18, 3 + Math.floor(rnd() * 8));
-    house(-27 - rnd() * 4, -86 - i * 24, 22, 18, 4 + Math.floor(rnd() * 8));
-    house(20 + rnd() * 4, 88 + i * 24, 18, 18, 3 + Math.floor(rnd() * 7));
-    house(-27 - rnd() * 4, 96 + i * 24, 22, 18, 4 + Math.floor(rnd() * 6));
+  // Two rows of houses behind the ring road, then the towers.
+  for (let i = 0; i < 15; i++) {
+    const at = -118 + i * 21;
+    house(at, -176 - rnd() * 14, 18, 16, 5 + Math.floor(rnd() * 9));
+    house(at, 176 + rnd() * 14, 18, 16, 5 + Math.floor(rnd() * 8));
+    house(178 + rnd() * 14, at - 28, 16, 18, 5 + Math.floor(rnd() * 9));
   }
-  for (let i = 0; i < 46; i++) {
-    const a = -1.45 + (i / 45) * 2.9 + (rnd() - 0.5) * 0.05;
-    const r = 290 + rnd() * 210;
-    house(Math.cos(a) * r + 30, Math.sin(a) * r, 18 + rnd() * 14, 18 + rnd() * 12, 8 + Math.floor(rnd() ** 2 * 30));
+  for (let i = 0; i < 36; i++) {
+    const a = -1.45 + (i / 35) * 2.9 + (rnd() - 0.5) * 0.05;
+    const r = 320 + rnd() * 210;
+    house(Math.cos(a) * r + 20, Math.sin(a) * r, 18 + rnd() * 14, 18 + rnd() * 12, 9 + Math.floor(rnd() ** 2 * 30));
   }
   const group = new THREE.Group();
   for (const { wall, glass } of parts) {

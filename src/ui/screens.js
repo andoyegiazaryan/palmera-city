@@ -13,7 +13,7 @@ function applyTexts() {
   }
 }
 
-export function createScreens({ onPlay, onPause, onContinue, onLanguage }) {
+export function createScreens({ onPlay, onPause, onContinue, onLanguage, onQuality, onSound, onUpdate }) {
   for (const box of document.querySelectorAll('.languages')) {
     for (const { code, name } of LANGUAGES) {
       const button = document.createElement('button');
@@ -34,7 +34,21 @@ export function createScreens({ onPlay, onPause, onContinue, onLanguage }) {
   $('credits-open').addEventListener('click', () => { $('credits').hidden = !$('credits').hidden; });
   $('credits').addEventListener('click', () => { $('credits').hidden = true; });
 
+  const updates = [...document.querySelectorAll('.update')];
+  updates.forEach((button) => button.addEventListener('click', onUpdate));
+  const choices = [...document.querySelectorAll('[data-quality]')];
+  choices.forEach((button) => button.addEventListener('click', () => onQuality(button.dataset.quality)));
+  const showSound = (on) => $('sound').setAttribute('aria-pressed', String(on));
+  $('sound').addEventListener('click', () => {
+    const on = $('sound').getAttribute('aria-pressed') !== 'true';
+    showSound(on);
+    onSound(on);
+  });
+
   return {
+    sound: showSound,
+    quality(setting) { choices.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === setting))); },
+    update(on) { updates.forEach((button) => { button.hidden = !on; }); },
     // name: start, playing or paused
     show(name) { document.body.dataset.screen = name; $('credits').hidden = true; },
     progress(value) { $('play').style.setProperty('--progress', value.toFixed(3)); },

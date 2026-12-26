@@ -1,7 +1,10 @@
 // Draw calls, triangles, texture memory and download size, compared with the iPhone 11 limits.
+// node tools/measure.js        all places
+// node tools/measure.js 0 2    first of two halves, to run both at the same time
 import { webkit } from 'playwright';
 import { serve } from './serve.js';
 
+const [part = 0, parts = 1] = process.argv.slice(2).map(Number);
 const { server, url } = await serve();
 const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
@@ -9,11 +12,11 @@ let bytes = 0;
 page.on('response', (r) => { bytes += Number(r.headers()['content-length'] ?? 0); });
 await page.goto(`${url}?test=1`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
-const result = await page.evaluate(() => {
+const result = await page.evaluate(([part, parts]) => {
   const { state, view } = window.__game;
   const c = state.cars[0];
   const worst = { calls: 0, visible: 0, withShadows: 0 };
-  for (const [x, z] of [[40, -3], [15, -3], [0, 0], [-25, -3], [-56, 0], [3, 40], [3, -40], [-56, 50], [-53, -50]]) {
+  for (const [x, z] of [[40, -3], [0, 0], [-60, -3], [-120, 0], [3, 60], [3, -60], [120, 0], [117, 90], [60, -117], [-60, 117], [117, -117], [40, 60], [50, -60], [-80, -70], [-60, 50], [-117, -117]].filter((_, i) => i % parts === part)) {
     for (let a = 0; a < 8; a++) {
       Object.assign(c, { x, z, heading: (a * Math.PI) / 4, vx: 0, vz: 0 });
       Object.assign(c.prev, { x, z, heading: c.heading });
@@ -22,9 +25,10 @@ const result = await page.evaluate(() => {
       const all = view.stats();
       view.renderer.shadowMap.autoUpdate = false;
       view.draw(state, 1, 10);
-      worst.calls = Math.max(worst.calls, all.drawCalls);
+      if (all.drawCalls > worst.calls) { worst.calls = all.drawCalls; worst.at = `${x}, ${z}, ${a * 45} degrees`; }
       worst.withShadows = Math.max(worst.withShadows, all.triangles);
-      worst.visible = Math.max(worst.visible, view.stats().triangles);
+      const seen = view.stats().triangles;
+      if (seen > worst.visible) { worst.visible = seen; worst.spot = `${x}, ${z}, ${a * 45} degrees`; }
     }
   }
   const seen = new Set();
@@ -40,9 +44,9 @@ const result = await page.evaluate(() => {
     }
   });
   return { ...worst, textureMB: Math.round(memory / 1e6) };
-});
-console.log(`draw calls        ${result.calls} (limit 200)`);
-console.log(`visible triangles ${result.visible} (limit 500000), with the shadow pass ${result.withShadows}`);
+}, [part, parts]);
+console.log(`draw calls        ${result.calls} (limit 200) at ${result.at}`);
+console.log(`visible triangles ${result.visible} (limit 500000), at ${result.spot}; with the shadow pass ${result.withShadows}`);
 console.log(`texture memory    ${result.textureMB} MB (limit 200)`);
 console.log(`download          ${(bytes / 1e6).toFixed(1)} MB (limit 25)`);
 await browser.close();

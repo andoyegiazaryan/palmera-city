@@ -21,7 +21,7 @@ function contactShadow() {
     map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
   }));
   mesh.renderOrder = 3;
-  mesh.position.set(0, 0.025, 0.24);
+  mesh.position.set(0, 0.055, 0.24);
   return mesh;
 }
 
@@ -31,25 +31,37 @@ export function createCarView(model) {
   body.add(model.getObjectByName('body').clone());
   body.traverse((o) => {
     if (!o.isMesh) return;
-    o.castShadow = o.material.name !== 'glass';
+    o.castShadow = o.material.name === 'paint' || o.material.name === 'trim';
     o.receiveShadow = true;
     const m = o.material;
     if (m.name === 'paint') m.envMapIntensity = 1.25;
     if (m.name === 'glass') { m.envMapIntensity = 1.6; o.renderOrder = 5; }
   });
-  const wheels = AXLES.map(([x, z, steers]) => {
-    const holder = new THREE.Group();
-    holder.position.set(x, 0.385, z);
-    const wheel = model.getObjectByName('wheel').clone();
-    const spin = new THREE.Group();
-    // The outside of the wheel looks to the right side on the right of the car.
-    if (x < 0) wheel.rotation.y = Math.PI;
-    spin.add(wheel);
-    holder.add(spin);
-    holder.traverse((o) => { o.castShadow = true; o.receiveShadow = true; });
-    car.add(holder);
-    return { holder, spin, steers };
+  // All four wheels are one instanced set, which saves many draw calls.
+  const wheelMeshes = [];
+  const wheelModel = model.getObjectByName('wheel');
+  wheelModel.updateMatrixWorld(true);
+  wheelModel.traverse((o) => {
+    if (!o.isMesh) return;
+    const mesh = new THREE.InstancedMesh(o.geometry, o.material, 4);
+    mesh.castShadow = o.material.name === 'tyre';
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    car.add(mesh);
+    wheelMeshes.push({ mesh, own: o.matrixWorld.clone() });
   });
+  const place = new THREE.Matrix4();
+  const turned = new THREE.Matrix4();
+  const m = new THREE.Matrix4();
+  const half = new THREE.Matrix4().makeRotationY(Math.PI);
+  function placeWheels(steer, spin) {
+    AXLES.forEach(([x, z, steers], i) => {
+      place.makeRotationY(steers ? -steer : 0).setPosition(x, 0.385, z).multiply(turned.makeRotationX(spin));
+      if (x < 0) place.multiply(half);                 // the outside of the wheel looks outwards
+      for (const { mesh, own } of wheelMeshes) mesh.setMatrixAt(i, m.multiplyMatrices(place, own));
+    });
+    for (const { mesh } of wheelMeshes) mesh.instanceMatrix.needsUpdate = true;
+  }
   car.add(body, contactShadow());
 
   const lerp = THREE.MathUtils.lerp;
@@ -64,10 +76,7 @@ export function createCarView(model) {
       car.rotation.y = lerp(p.heading, state.heading, alpha);
       const steer = lerp(p.steer, state.steer, alpha);
       const spin = lerp(p.wheelSpin, state.wheelSpin, alpha);
-      for (const w of wheels) {
-        w.spin.rotation.x = spin;
-        if (w.steers) w.holder.rotation.y = -steer;
-      }
+      placeWheels(steer, spin);
       // The body leans a little in turns, and dips when braking.
       const speed = state.vx * Math.sin(state.heading) + state.vz * Math.cos(state.heading);
       if (dt > 0) {

@@ -11,6 +11,9 @@ const files = {
 for (const file of [
   'loaders/GLTFLoader.js', 'loaders/KTX2Loader.js', 'loaders/HDRLoader.js',
   'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js', 'utils/WorkerPool.js',
+  'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js',
+  'postprocessing/Pass.js', 'postprocessing/ShaderPass.js', 'postprocessing/MaskPass.js',
+  'shaders/CopyShader.js', 'shaders/LuminosityHighPassShader.js', 'shaders/OutputShader.js',
   'libs/ktx-parse.module.js', 'libs/zstddec.module.js', 'libs/meshopt_decoder.module.js',
   'libs/basis/basis_transcoder.js', 'libs/basis/basis_transcoder.wasm', 'math/ColorSpaces.js',
 ]) files[`examples/jsm/${file}`] = `addons/${file}`;

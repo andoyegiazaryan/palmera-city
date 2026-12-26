@@ -1,43 +1,10 @@
 // Plants, street lamps and other small things, drawn with instancing.
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { createCrowd } from './crowd.js';
 import { MeshBuilder, random } from './mesh.js';
 
 const { curb } = config.world;
-const UP = new THREE.Vector3(0, 1, 0);
-
-function instances(model, list, { shadow = true, split = false } = {}) {
-  const group = new THREE.Group();
-  if (split) {
-    // One part per area, so the parts behind the camera are not drawn.
-    for (const part of Map.groupBy(list, (i) => `${i.x < -50 ? 0 : i.x < 0 ? 1 : 2}${i.z > 0}`).values()) group.add(instances(model, part, { shadow }));
-    return group;
-  }
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const lean = new THREE.Quaternion();
-  const s = new THREE.Vector3();
-  model.traverse((child) => {
-    if (!child.isMesh) return;
-    const mesh = new THREE.InstancedMesh(child.geometry, child.material, list.length);
-    list.forEach((item, i) => {
-      q.setFromAxisAngle(UP, item.angle ?? 0);
-      if (item.lean) q.premultiply(lean.setFromEuler(new THREE.Euler(item.lean[0], 0, item.lean[1])));
-      s.setScalar(item.size ?? 1);
-      if (item.stretch) s.y *= item.stretch;
-      if (item.wide) { s.x *= item.wide; s.z *= item.wide; }
-      m.compose(new THREE.Vector3(item.x, item.y ?? curb, item.z), q, s).multiply(child.matrixWorld);
-      mesh.setMatrixAt(i, m);
-      if (item.tint) mesh.setColorAt(i, item.tint);
-    });
-    mesh.castShadow = shadow && !/glass|bulb/.test(child.material.name);
-    mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
-  });
-  return group;
-}
-
 // Leaves move a little in the wind. Leaf light is softened, because real leaves let light through.
 function leaves(material, time, strength, lift = 0.45) {
   material.onBeforeCompile = (shader) => {
@@ -62,23 +29,32 @@ export function createProps(city, assets, aircons, materials) {
   const rnd = random(77);
   const { models } = assets;
 
-  const palmMaterial = models.palm.getObjectByProperty('isMesh', true).material;
+  const crowds = [];
+  const crowd = (options) => { const c = createCrowd(options); crowds.push(c); group.add(c.group); };
+
+  const palmMaterial = models.palm.getObjectByName('palm').material;
   leaves(palmMaterial, time, 1);
   palmMaterial.alphaToCoverage = true;
-  group.add(instances(models.palm, city.palms.map(([x, z, size, angle]) => ({
-    x, z, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
-    tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
-  })), { split: true }));
+  models.palm.getObjectByName('palm_far').material = palmMaterial;
+  crowd({
+    near: models.palm.getObjectByName('palm'), far: models.palm.getObjectByName('palm_far'), distance: 330,
+    items: city.palms.map(([x, z, size, angle]) => ({
+      x, z, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
+      tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
+    })),
+  });
 
   let leafMaterial;
   models.tree.traverse((o) => { if (o.isMesh && o.material.name === 'leaves') { leaves(o.material, time, 0.35, 0.12); leafMaterial = o.material; o.material.envMapIntensity = 0.55; o.material.color.setScalar(1.45); o.material.alphaToCoverage = true; } });
-  group.add(instances(models.tree, city.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })), { split: true }));
-
-  group.add(instances(models.lamp, city.lamps.map(([x, z, angle]) => ({ x, z, angle, size: 1.15 }))));
-  for (const name of ['hydrant', 'utility', 'can', 'bench', 'planter']) {
-    group.add(instances(models[name], city.props.filter((p) => p.model === name)));
+  crowd({
+    near: models.tree.getObjectByName('tree'), far: models.tree.getObjectByName('tree_far'), distance: 300,
+    items: city.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })),
+  });
+  crowd({ near: models.lamp, items: city.lamps.map(([x, z, angle]) => ({ x, z, angle, size: 1.15 })), distance: 130 });
+  for (const name of ['hydrant', 'utility', 'bench', 'planter', 'covered_car']) {
+    crowd({ near: models[name], items: city.props.filter((p) => p.model === name), distance: 90 });
   }
-  group.add(instances(models.aircon, aircons, { shadow: false }));
+  crowd({ near: models.aircon, items: aircons, distance: 75, shadow: false });
 
   // Hedges: a dark core inside a thick coat of the same leaf cards as the trees.
   const shrubs = [];
@@ -147,6 +123,15 @@ export function createProps(city, assets, aircons, materials) {
   const shrubMaterial = models.shrub.getObjectByProperty('isMesh', true).material;
   shrubMaterial.side = THREE.DoubleSide;
   leaves(shrubMaterial, time, 0.6);
-  group.add(instances(models.shrub, shrubs, { shadow: false }));
-  return { group, update(seconds) { time.value = seconds; } };
+  crowd({ near: models.shrub, items: shrubs, distance: 60, shadow: false });
+  let turn = 0;
+  return {
+    group,
+    // Choosing what to draw every few pictures is enough. all: choose everything now
+    update(seconds, eye, look, detail, all) {
+      time.value = seconds;
+      if (all) crowds.forEach((c) => c.update(eye, look, detail));
+      else for (let i = 0; i < 3; i++) crowds[turn++ % crowds.length].update(eye, look, detail);
+    },
+  };
 }

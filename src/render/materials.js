@@ -37,6 +37,8 @@ export function createMaterials({ textures, paint }) {
     grass: photo(t.grass, { variation: 0.6, average: 0.2 }),
     plaster: photo(t.plaster, { variation: 0.55, average: 0.57, normalScale: 0.8 }),
     tiles: photo(t.tiles, { variation: 0.35, average: 0.09 }),
+    wood: photo(t.wood, { side: THREE.DoubleSide }),
+    pool: new THREE.MeshStandardMaterial({ color: 0x2f9fb0, roughness: 0.07, normalMap: t.plaster.normal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1 }),
     frame: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 }),
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.15 }),
   };

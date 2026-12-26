@@ -16,7 +16,10 @@ export function stepCar(car, input, world, dt) {
   let forward = car.vx * sin + car.vz * cos;
   let side = car.vx * cos - car.vz * sin;
 
-  if (input.gas && !input.brake) {
+  car.braking = input.brake && forward > 1 && !car.air;
+  if (car.air) {
+    // In the air there is nothing to push against.
+  } else if (input.gas && !input.brake) {
     const power = forward < 0 ? c.brake : c.acceleration * Math.min(1, (c.topSpeed - forward) / 4);
     forward = Math.min(c.topSpeed, forward + power * dt);
   } else if (input.brake) {
@@ -30,7 +33,7 @@ export function stepCar(car, input, world, dt) {
   const maxSteer = mix(c.steerSlow, c.steerFast, Math.sqrt(fast));
   car.steer += (input.steer * maxSteer - car.steer) * Math.min(1, c.steerRate * dt);
 
-  const turn = (forward * Math.tan(car.steer)) / c.wheelbase;
+  const turn = (car.air ? c.airSteer : 1) * (forward * Math.tan(car.steer)) / c.wheelbase;
   // Velocity keeps its direction while the body turns. Grip then pulls it back in line.
   car.vx = forward * sin + side * cos;
   car.vz = forward * cos - side * sin;
@@ -39,7 +42,8 @@ export function stepCar(car, input, world, dt) {
   cos = Math.cos(car.heading);
   forward = car.vx * sin + car.vz * cos;
   side = car.vx * cos - car.vz * sin;
-  side *= Math.exp(-mix(c.grip, c.gripFast, fast * Math.min(1, Math.abs(car.steer) / 0.06)) * dt);
+  car.slip = car.air ? 0 : Math.abs(side);
+  if (!car.air) side *= Math.exp(-mix(c.grip, c.gripFast, fast * Math.min(1, Math.abs(car.steer) / 0.06)) * dt);
   car.vx = forward * sin + side * cos;
   car.vz = forward * cos - side * sin;
 
@@ -48,11 +52,53 @@ export function stepCar(car, input, world, dt) {
   car.wheelSpin += (forward * dt) / 0.385;
   car.hit = Math.max(0, car.hit - dt * 3);
 
-  collide(car, world.grid, dt);
-  car.y += (world.groundHeight(car.x, car.z) - car.y) * Math.min(1, c.heightRate * dt);
+  car.landed = Math.max(0, car.landed - dt * 3);
+
+  collide(car, world, dt);
+  moveUpDown(car, world, dt);
+  rescue(car, input, world, dt);
 }
 
-function collide(car, grid, dt) {
+// The car follows the ground, and flies when the ground drops away under it.
+function moveUpDown(car, world, dt) {
+  const c = config.car;
+  const ground = world.groundHeight(car.x, car.z);
+  if (!car.air && car.y - ground > c.leaveGround) {
+    car.air = true;
+    car.vy = Math.min(c.maxLift, Math.max(0, car.climb));
+  }
+  if (car.air) {
+    car.vy -= c.gravity * dt;
+    car.y += car.vy * dt;
+    if (car.y <= ground) {
+      // Always back on the wheels.
+      car.landed = Math.min(1, -car.vy / 8);
+      car.y = ground;
+      car.vy = 0;
+      car.climb = 0;
+      car.air = false;
+    }
+    return;
+  }
+  const before = car.y;
+  const slope = world.onRamp(car.x, car.z);
+  car.y = slope ? ground : car.y + (ground - car.y) * Math.min(1, c.heightRate * dt);
+  car.climb = slope ? mix(car.climb, (car.y - before) / dt, 0.4) : 0;
+}
+
+// Pressing gas without moving for 3 seconds puts the car back on the nearest road.
+function rescue(car, input, world, dt) {
+  const c = config.car;
+  const still = input.gas && Math.hypot(car.vx, car.vz) < c.stuckSpeed && !car.air;
+  car.stuck = still ? car.stuck + dt : 0;
+  if (car.stuck < c.stuckTime) return;
+  const spot = world.nearestRoad(car.x, car.z, car.heading);
+  Object.assign(car, { x: spot.x, y: 0, z: spot.z, heading: spot.heading, vx: 0, vy: 0, vz: 0, steer: 0, stuck: 0, climb: 0 });
+  Object.assign(car.prev, { x: car.x, y: 0, z: car.z, heading: car.heading, steer: 0 });
+  car.rescues++;
+}
+
+function collide(car, world, dt) {
   const c = config.car;
   for (let pass = 0; pass < 4; pass++) {
     let touched = false;
@@ -60,7 +106,10 @@ function collide(car, grid, dt) {
       const sin = Math.sin(car.heading);
       const cos = Math.cos(car.heading);
       const at = c.circles[i];
-      if (!findDeepest(grid, car.x + sin * at, car.z + cos * at, c.radius, contact)) continue;
+      const x = car.x + sin * at;
+      const z = car.z + cos * at;
+      const height = Math.max(car.y, world.groundHeight(x, z));
+      if (!findDeepest(world.grid, x, z, c.radius, contact, height)) continue;
       touched = true;
       car.x += contact.nx * contact.depth;
       car.z += contact.nz * contact.depth;

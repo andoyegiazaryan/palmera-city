@@ -1,6 +1,7 @@
 import { config } from '../config.js';
-import { createGrid } from './collision.js';
+import { createGrid, findDeepest } from './collision.js';
 import { stepCar } from './car.js';
+import { stepSmash } from './smash.js';
 
 // Distance to a block's outline: negative inside. The corners are rounded.
 export function blockDistance(block, x, z) {
@@ -11,12 +12,60 @@ export function blockDistance(block, x, z) {
   return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - block.corner;
 }
 
+// Height of a ramp under a point, or -1 when the point is next to it. It rises along its local z.
+export function rampHeight(ramp, x, z) {
+  const cos = Math.cos(ramp.angle);
+  const sin = Math.sin(ramp.angle);
+  const dx = x - ramp.x;
+  const dz = z - ramp.z;
+  const across = dx * cos - dz * sin;
+  const along = dx * sin + dz * cos;
+  if (Math.abs(across) > ramp.w / 2 || Math.abs(along) > ramp.d / 2) return -1;
+  return (along / ramp.d + 0.5) * ramp.h;
+}
+
 export function createWorld(city) {
+  const grid = createGrid(city.solids, config.world.gridCell);
+  const tall = createGrid(city.solids.filter((s) => s.tall), config.world.gridCell);
+  const ramps = city.ramps ?? [];
+  const spot = { nx: 0, nz: 0, depth: 0 };
+
+  const flat = (x, z) => {
+    for (let i = 0; i < city.blocks.length; i++) if (blockDistance(city.blocks[i], x, z) < 0) return config.world.curb;
+    return 0;
+  };
+  const ramp = (x, z) => {
+    let top = -1;
+    for (let i = 0; i < ramps.length; i++) top = Math.max(top, rampHeight(ramps[i], x, z));
+    return top;
+  };
+
   return {
-    grid: createGrid(city.solids, config.world.gridCell),
-    groundHeight(x, z) {
-      for (const block of city.blocks) if (blockDistance(block, x, z) < 0) return config.world.curb;
-      return 0;
+    grid,
+    groundHeight: (x, z) => flat(x, z) + Math.max(0, ramp(x, z)),
+    onRamp: (x, z) => ramp(x, z) >= 0,
+    blocked: (x, z) => findDeepest(grid, x, z, 0.15, spot, 0),
+    // True when a building is at this point. Used by the camera.
+    inBuilding: (x, z, radius) => findDeepest(tall, x, z, radius, spot, 0),
+
+    // The nearest free place on a road, in the right-hand lane that fits the direction best.
+    nearestRoad(x, z, heading) {
+      let best = null;
+      for (const road of city.roads) {
+        const dx = road.to[0] - road.from[0];
+        const dz = road.to[1] - road.from[1];
+        const len = Math.hypot(dx, dz);
+        const at = Math.max(8, Math.min(len - 8, ((x - road.from[0]) * dx + (z - road.from[1]) * dz) / len));
+        const cx = road.from[0] + (dx / len) * at;
+        const cz = road.from[1] + (dz / len) * at;
+        const distance = Math.hypot(x - cx, z - cz);
+        if (best && distance >= best.distance) continue;
+        let direction = Math.atan2(dx, dz);
+        if (Math.cos(direction - heading) < 0) direction += Math.PI;
+        // Right of the direction is (-cos, sin).
+        best = { distance, x: cx - Math.cos(direction) * 2.9, z: cz + Math.sin(direction) * 2.9, heading: direction };
+      }
+      return best;
     },
   };
 }
@@ -24,6 +73,7 @@ export function createWorld(city) {
 export function stepWorld(state, input, world, dt) {
   state.time += dt;
   for (const player of state.players) stepCar(state.cars[player.car], input, world, dt);
+  stepSmash(state, world, dt);
 }
 
 // Runs whole steps for the time that passed. Returns the time that is left over.
