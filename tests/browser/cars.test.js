@@ -4,7 +4,28 @@ import { open, SHOTS } from './helpers.js';
 
 const until = (page, check, arg = null) => page.waitForFunction(check, arg, { timeout: 20000 });
 
-describe('cars', { concurrency: 2 }, () => {
+describe('cars', { concurrency: 3 }, () => {
+  test('people come after the start, walk, and jump away from a car', async () => {
+    const { page, errors, close } = await open({ query: '?test=1&lang=en&quality=standard&traffic=0' });
+    try {
+      await page.tap('#play');
+      await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
+      await until(page, () => Object.keys(window.__game.view.crowd.ready).length === 6);
+      await until(page, () => window.__game.state.people.filter((p) => p.on && Math.hypot(p.vx, p.vz) > 0.8).length >= 3);
+      assert.ok(await page.evaluate(() => window.__game.state.people.filter((p) => p.on).length) <= 6);
+      await page.evaluate(() => {
+        const { state } = window.__game;
+        const p = state.people.find((q) => q.on);
+        window.__p = p;
+        const car = state.cars[0];
+        Object.assign(car, { x: p.x - Math.sin(p.heading) * 14, z: p.z - Math.cos(p.heading) * 14, heading: p.heading, vx: Math.sin(p.heading) * 20, vz: Math.cos(p.heading) * 20 });
+      });
+      await until(page, () => window.__p.air && window.__p.flee > 0);
+      await page.screenshot({ path: `${SHOTS}test-people.png` });
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
   test('traffic drives around, and the player gets into another car', async () => {
     const { page, errors, close } = await open({ query: '?test=1&lang=en&quality=standard' });
     try {
@@ -32,8 +53,36 @@ describe('cars', { concurrency: 2 }, () => {
     } finally { await close(); }
   });
 
+  test('people come and go for 10 minutes, and memory does not grow', async () => {
+    const { page, errors, close } = await open({ query: '?test=1&lang=en&quality=standard' });
+    try {
+      await page.waitForFunction(() => window.__game?.view && Object.keys(window.__game.view.crowd.ready).length === 6, null, { timeout: 45000 });
+      const { early, late } = await page.evaluate(async () => {
+        const base = document.querySelector('script[src$="main.js"]').getAttribute('src').replace('main.js', '');
+        const { createWorld, stepWorld } = await import(new URL(`${base}sim/world.js`, document.baseURI).href);
+        const { state, input, view, city } = window.__game;
+        const world = createWorld(city);
+        const seen = new Set();
+        Object.assign(input, { people: 6, cars: 0, gas: true });
+        const play = (minutes) => {
+          for (let i = 0; i < minutes * 3600; i++) {
+            if (i % 200 === 0) input.steer = Math.sin(i) * 0.5;
+            stepWorld(state, input, world, 1 / 60);
+            if (i % 60 === 0) view.crowd.update(1, 0.03, { x: state.cars[0].x, y: 2, z: state.cars[0].z }, { x: Math.sin(state.cars[0].heading), z: Math.cos(state.cars[0].heading) }, { personDetail: 14, shadowRange: 40 });
+            for (const p of state.people) seen.add(p);
+          }
+          return { made: view.crowd.made(), people: seen.size };
+        };
+        return { early: play(3), late: play(7) };
+      });
+      assert.ok(late.people > early.people + 30, `${late.people} people came`);
+      assert.ok(late.made <= 14 && late.made <= early.made + 4, `${early.made}, then ${late.made} figures`);
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
   test('car types load and leave again, and memory returns to the same level', async () => {
-    const { page, errors, close } = await open({ query: '?test=1&lang=en&quality=standard&traffic=0' });
+    const { page, errors, close } = await open({ query: '?test=1&lang=en&quality=standard&traffic=0&people=0' });
     try {
       await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
       const result = await page.evaluate(async () => {

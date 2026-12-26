@@ -33,8 +33,9 @@ const state = createState(city);
 const world = createWorld(city);
 const controls = createControls(input);
 const sound = createSound();
-// For tests: ?traffic=0
+// For tests: ?traffic=0&people=0
 const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
+const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
 const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
 const savedPerson = load('person');
@@ -142,6 +143,8 @@ function useLevel() {
   input.cars = traffic ?? level.traffic;
   input.types = level.types;
   input.models = view.fleet.ready;
+  input.people = people ?? level.people;
+  input.looks = view.crowd.ready;
 }
 
 function pauseIfPlaying() {

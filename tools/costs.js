@@ -6,7 +6,7 @@ const [x = 0, z = 0, degrees = 0] = process.argv.slice(2).map(Number);
 const { server, url } = await serve();
 const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
-await page.goto(`${url}?test=1&quality=standard&traffic=0`);
+await page.goto(`${url}?test=1&quality=standard&traffic=0&people=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
 console.log(await page.evaluate(([x, z, heading]) => {
   const { state, view } = window.__game;

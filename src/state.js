@@ -26,6 +26,14 @@ export function createPlayer(car) {
   };
 }
 
+// Somebody on the street: moves like a player on foot, see sim/people.js.
+export function createWalker(x, y, z, heading) {
+  return {
+    x, y, z, heading, view: heading, vx: 0, vy: 0, vz: 0, air: false, landed: 0, steps: 0, jumps: 0, driving: false,
+    prev: { x, y, z, heading },
+  };
+}
+
 // What moves with the player: the car, or the player on foot.
 export const bodyOf = (state, player) => (player.driving ? state.cars[player.car] : player);
 
@@ -65,9 +73,11 @@ export function createState(city) {
     seed: 7,
     // types: the types of cars that can come now. crossings: which car may use a crossing, or -1.
     traffic: { wait: 0, change: config.traffic.newType, types: [], last: null, crossings: [] },
+    people: [],
+    crowd: { wait: 0 },
   };
 }
 
 // jumps, actions and turned only ever grow. So a very short tap is never lost, and nothing gets stuck.
-// cars and types: how much traffic the quality level allows. models: car types that are loaded, or null for all.
-export const createInput = () => ({ cars: 0, types: 0, models: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0 });
+// cars, types and people: how many the quality level allows. models and looks: what is loaded, or null for all.
+export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0 });

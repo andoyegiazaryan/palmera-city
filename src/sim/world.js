@@ -1,6 +1,8 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
+import { createPaths } from './paths.js';
+import { stepPeople } from './people.js';
 import { stepPlayer } from './player.js';
 import { stepCar } from './car.js';
 import { stepCrashes } from './crash.js';
@@ -54,8 +56,11 @@ export function createWorld(city) {
     return top;
   };
 
+  const pushWalker = (x, z, radius, feet) => (findDeepest(grid, x, z, radius, push, feet, feet) ? push : null);
+
   return {
     grid,
+    paths: createPaths(city.blocks, pushWalker),
     roads: createRoads(city.roads),
     groundHeight: (x, z) => flat(x, z) + Math.max(0, ramp(x, z)),
     onRamp: (x, z) => ramp(x, z) >= 0,
@@ -76,7 +81,7 @@ export function createWorld(city) {
     },
     blocked: (x, z) => findDeepest(grid, x, z, 0.15, spot, 0),
     // Writes the push that frees somebody on foot, or returns null. feet: height of the feet
-    pushWalker: (x, z, radius, feet) => (findDeepest(grid, x, z, radius, push, feet, feet) ? push : null),
+    pushWalker,
     // True when a building is at this point. Used by the camera.
     inBuilding: (x, z, radius) => findDeepest(tall, x, z, radius, spot, 0),
 
@@ -122,6 +127,7 @@ export function stepWorld(state, input, world, dt) {
   stepTraffic(state, input, world, dt);
   for (let i = 0; i < state.cars.length; i++) if (state.cars[i].on) stepCar(state.cars[i], pedalsOf(state, i, input, world, dt), world, dt);
   stepCrashes(state);
+  stepPeople(state, input, world, dt);
   stepSmash(state, world, dt);
 }
 

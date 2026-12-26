@@ -11,7 +11,8 @@ const MODELS = {
 };
 const CARS = { sports: 1, sedan: 1, limo: 1, classic: 1, hatch: 1, wagon: 1, suv: 1, pickup: 1, van: 1, truck: 1 };
 const PEOPLE = { man: 1, boy: 1 };
-const MOVES = 'assets/models/moves-1.glb';
+const WALKERS = { a: 1, b: 1, c: 1, d: 1, man: 1, boy: 1 };
+const MOVES = 'assets/models/moves-2.glb';
 const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood', 'bricks', 'pavers'];
 
 // person: only the chosen one is loaded. loadPerson gets another one later.
@@ -41,6 +42,7 @@ export async function loadAssets(renderer, person, onProgress) {
     }));
   }
   assets.loadPerson = async (name) => (await gltf.loadAsync(`assets/models/${name}-${PEOPLE[name]}.glb`)).scene;
+  assets.loadWalker = async (look) => (await gltf.loadAsync(`assets/models/walker-${look}-${WALKERS[look]}.glb`)).scene;
   jobs.push(assets.loadPerson(person).then((scene) => { assets.person = scene; }));
   jobs.push(gltf.loadAsync(MOVES).then(({ animations }) => { assets.moves = animations; }));
   for (const name of TEXTURES) {

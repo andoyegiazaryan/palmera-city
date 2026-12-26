@@ -88,6 +88,22 @@ export const config = {
     exitSpeed: 1.5,         // the car brakes to this before the player gets out
   },
 
+  people: {
+    pace: [0.3, 0.5],       // strolling: strength of the joystick
+    fast: 2.5,              // only cars faster than this are dangerous
+    warning: 0.85,          // seconds before the car arrives
+    space: 0.9,             // free room next to a car
+    leap: 5.4,              // speed sideways and up
+    up: 4,
+    flee: 2.4,              // running away and looking, in seconds
+    look: 1.3,              // the last part of it: standing and looking
+    again: 0.9,
+    every: 0.3,
+    appear: 24,             // not closer to the player than this
+    far: 72,                // here they can appear in plain view
+    leave: 62,
+  },
+
   look: {
     perPixel: 0.0065,
     returnTime: 2,          // seconds until the camera moves back
@@ -148,9 +164,10 @@ export const config = {
     // load, remove: distance to the edge of a block. near: the same for its close-up models,
     // which are shown closer than detail. plants: how far palms and trees are drawn.
     // work: milliseconds per picture for building new blocks
-    // traffic: number of cars. types: how many types are loaded. carDetail: here cars get the simple model
-    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [160, 195], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22 },
-    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45 },
+    // traffic: number of cars. types: how many types are loaded. carDetail: here cars get the simple model.
+    // people, personDetail: the same for people on the street
+    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [160, 195], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, people: 6, personDetail: 14 },
+    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, people: 12, personDetail: 30 },
     anisotropy: 4,
     pixelRatio: 2,
     lowestPixelRatio: 1.5,

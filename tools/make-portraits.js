@@ -26,7 +26,7 @@ for (const [name, height] of [['man', 1.62], ['boy', 1.24]]) {
     const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
     sun.position.set(2, 3, 4);
     scene.add(sun);
-    const [{ scene: model }, { animations }] = await Promise.all([loader.loadAsync(`assets/models/${name}-1.glb`), loader.loadAsync('assets/models/moves-1.glb')]);
+    const [{ scene: model }, { animations }] = await Promise.all([loader.loadAsync(`assets/models/${name}-1.glb`), loader.loadAsync('assets/models/moves-2.glb')]);
     model.traverse((o) => { o.frustumCulled = false; });
     scene.add(model);
     const clip = animations.find((a) => a.name === 'idle').clone();

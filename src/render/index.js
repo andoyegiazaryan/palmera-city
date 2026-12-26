@@ -4,6 +4,7 @@ import { bodyOf } from '../state.js';
 import { loadAssets } from './assets.js';
 import { createBlocks } from './blocks.js';
 import { createFollowCamera } from './camera.js';
+import { createCrowdView } from './crowdView.js';
 import { createEffects } from './effects.js';
 import { createFleet } from './fleet.js';
 import { createPersonView } from './personView.js';
@@ -34,10 +35,11 @@ export async function createView({ canvas, city, world, state, quality, person: 
   const blocks = createBlocks(city, state, assets, materials, light);
   const effects = createEffects(world);
   const fleet = createFleet(assets, state);
+  const crowd = createCrowdView(assets, state);
   scene.add(sky, surroundings.group, blocks.group, effects.group);
   scene.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = o === scene || o.isLight || o === sky; });
   const person = createPersonView(assets.person, assets.moves);
-  scene.add(fleet.group, person.object);
+  scene.add(fleet.group, crowd.group, person.object);
   let wantedPerson = personName;
   // Where the player is, and where he goes. Blocks load around this place.
   const place = { x: Infinity, z: Infinity, dx: 0, dz: 0 };
@@ -95,13 +97,14 @@ export async function createView({ canvas, city, world, state, quality, person: 
   applyQuality();
 
   return {
-    renderer, scene, free, blocks, applyQuality, fleet,
+    renderer, scene, free, blocks, applyQuality, fleet, crowd,
     draw(current, alpha, dt) {
       const player = current.players[0];
       const vehicle = current.cars[player.car];
       const body = bodyOf(current, player);
       const { prev } = player;
       fleet.update(alpha, dt, camera.position, look, level);
+      crowd.update(alpha, dt, camera.position, look, level);
       person.update(player, alpha, dt);
       if (vehicle.rescues !== rescues) { rescues = vehicle.rescues; follow.jump(); all = true; }
       if (player.driving !== driving) { driving = player.driving; all = true; }
@@ -144,7 +147,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       textures: renderer.info.memory.textures, pixelRatio: renderer.getPixelRatio(), quality: quality.level,
       blocks: `${blocks.count()} (${blocks.closeCount()} close)`, modelMemory: `${blocks.megabytes().toFixed(0)} MB`,
-      cars: `${state.cars.filter((c) => c.on).length} (${fleet.count()} types)`,
+      cars: `${state.cars.filter((c) => c.on).length} (${fleet.count()} types)`, people: crowd.count(),
     }),
   };
 }

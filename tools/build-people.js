@@ -1,9 +1,10 @@
 // Turns Microsoft Rocketbox people into small game models, and their animations into one shared file.
-// node tools/build-people.js     reads .cache/rocketbox/, writes assets/models/
+// node tools/build-people.js            all; reads .cache/rocketbox/, writes assets/models/
+// node tools/build-people.js walkers    only the people on the street
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { TGALoader } from 'three/examples/jsm/loaders/TGALoader.js';
-import { finish, newModel, setTexture, sharp, weldPrimitive } from './lib/model.js';
+import { finish, newModel, reduce, reduceHard, setTexture, sharp, triangles, weldPrimitive } from './lib/model.js';
 
 // The FBX loader wants to load pictures like a browser. They are read separately below.
 globalThis.window ??= globalThis;
@@ -15,6 +16,15 @@ const CM = 0.01;
 const PEOPLE = {
   man: { dir: 'Male_Adult_01', prefix: 'Bip01', textures: 'm002', parts: ['body', 'head', 'hair'] },
   boy: { dir: 'Male_Child_01', prefix: 'Bip02', textures: 'cm001', parts: ['body', 'head'] },
+};
+// People on the street: one small picture and two simple models each. a to d are only seen there.
+const WALKERS = {
+  a: { dir: 'Female_Adult_01', prefix: 'Bip01', textures: 'f001', parts: ['body', 'head', 'hair'] },
+  b: { dir: 'Female_Adult_03', prefix: 'Bip01', textures: 'f003', parts: ['body', 'head', 'hair'] },
+  c: { dir: 'Male_Adult_08', prefix: 'Bip01', textures: 'm014', parts: ['body', 'head', 'hair'] },
+  d: { dir: 'Male_Adult_14', prefix: 'Bip01', textures: 'm012', parts: ['body', 'head'] },
+  man: PEOPLE.man,
+  boy: PEOPLE.boy,
 };
 // Bones that move in the game: [name, parent]. Fingers and faces keep one relaxed pose.
 const SIDE = (s) => [
@@ -44,8 +54,8 @@ const Q = () => new THREE.Quaternion();
 // ---------- animations
 
 // Local turns of all bones for every picture of a clip: { bone: [quaternion] }, and the place of the root in meters.
-async function readClip(name) {
-  const scene = await readFbx(`animations/m_${name}_neutral_01.max.fbx`);
+async function readClip(name, who = 'm') {
+  const scene = await readFbx(`animations/${who}_${name}_neutral_01.max.fbx`);
   const [clip] = scene.animations;
   const count = clip.tracks[0].times.length;
   const turns = {};
@@ -58,10 +68,10 @@ async function readClip(name) {
   return { turns, places, duration: clip.duration, count };
 }
 
-const clips = { idle: await readClip('idle'), walk: await readClip('walk'), run: await readClip('run') };
+const clips = { idle: await readClip('idle'), walk: await readClip('walk'), run: await readClip('run'), walk_f: await readClip('walk', 'f') };
 
 // The first and last picture of a clip are the same. The way it walks forward is taken out.
-for (const name of ['walk', 'run']) {
+for (const name of ['walk', 'run', 'walk_f']) {
   const { places, count, duration } = clips[name];
   const way = places[count - 1].z - places[0].z;
   const [x, z] = [places.reduce((s, p) => s + p.x, 0) / count, places[0].z];
@@ -103,6 +113,7 @@ function widen(clip, bones, amount) {
   }
 }
 widen(clips.walk, ['L_Thigh', 'R_Thigh'], 1.35);
+widen(clips.walk_f, ['L_Thigh', 'R_Thigh'], 1.3);
 widen(clips.run, ['L_Thigh', 'R_Thigh', 'L_UpperArm', 'R_UpperArm'], 1.3);
 
 // ---------- jump and landing, made by hand from the idle pose
@@ -171,13 +182,13 @@ async function buildMoves() {
     }
     add(nodes.Root, 'translation', data('VEC3', clip.places.flatMap((p) => p.toArray())));
   }
-  await finish(doc, 'assets/models/moves-1.glb');
+  await finish(doc, 'assets/models/moves-2.glb');
 }
 
 // ---------- people
 
-async function buildPerson(key) {
-  const { dir, prefix, textures, parts } = PEOPLE[key];
+async function buildPerson(key, walker = false) {
+  const { dir, prefix, textures, parts } = (walker ? WALKERS : PEOPLE)[key];
   const src = await readFbx(`${dir}/${dir}.fbx`);
   let mesh;
   src.traverse((o) => { if (o.isSkinnedMesh) mesh = o; });
@@ -219,6 +230,7 @@ async function buildPerson(key) {
   });
 
   const out = doc.createMesh(key);
+  const pieces = [];
   const g = mesh.geometry;
   for (const [m, part] of parts.entries()) {
     const list = g.groups.filter((x) => x.materialIndex === m).flatMap((x) => Array.from({ length: x.count }, (_, i) => x.start + i));
@@ -239,23 +251,73 @@ async function buildPerson(key) {
       const total = [...sum.values()].reduce((a, b) => a + b, 0);
       [...sum].forEach(([j, w], k) => { joints[i * 4 + k] = j; weights[i * 4 + k] = w / total; });
     });
+    const prim = doc.createPrimitive().setIndices(data('SCALAR', new Uint32Array(n).map((_, i) => i)))
+      .setAttribute('POSITION', data('VEC3', position)).setAttribute('NORMAL', data('VEC3', normal)).setAttribute('TEXCOORD_0', data('VEC2', uv))
+      .setAttribute('JOINTS_0', data('VEC4', joints)).setAttribute('WEIGHTS_0', data('VEC4', weights));
+    weldPrimitive(prim);
+    if (walker) { pieces.push({ part, prim }); continue; }
     const file = (kind) => `${DIR}/${dir}/${textures}_${part === 'hair' ? 'opacity' : part}_${kind}.tga`;
     const size = part === 'hair' ? 512 : 1024;
     const material = doc.createMaterial(`person_${part}`).setMetallicFactor(0).setRoughnessFactor(part === 'body' ? 0.88 : 0.68)
       .setBaseColorTexture(await setTexture(doc, `${key}-${part}`, await picture(file('color'), size), 'color', { quality: 190 }));
     if (part === 'hair') material.setAlphaMode('MASK').setAlphaCutoff(0.45).setDoubleSided(true);
     else material.setNormalTexture(await setTexture(doc, `${key}-${part}-normal`, (await picture(file('normal'), 512)).removeAlpha(), 'normal'));
-    const prim = doc.createPrimitive().setMaterial(material).setIndices(data('SCALAR', new Uint32Array(n).map((_, i) => i)))
-      .setAttribute('POSITION', data('VEC3', position)).setAttribute('NORMAL', data('VEC3', normal)).setAttribute('TEXCOORD_0', data('VEC2', uv))
-      .setAttribute('JOINTS_0', data('VEC4', joints)).setAttribute('WEIGHTS_0', data('VEC4', weights));
-    weldPrimitive(prim);
-    out.addPrimitive(prim);
+    out.addPrimitive(prim.setMaterial(material));
   }
+  if (walker) return finishWalker(doc, key, pieces, nodes, skin, (part) => `${DIR}/${dir}/${textures}_${part === 'hair' ? 'opacity' : part}_color.tga`);
   const scene = doc.getRoot().listScenes()[0];
   scene.addChild(nodes.Root);
   scene.addChild(doc.createNode(key).setMesh(out).setSkin(skin));
   await finish(doc, `assets/models/${key}-1.glb`);
 }
 
+// Where the pictures of body, head and hair go in one picture: x, y, width, height.
+const PLACES = { body: [0, 0, 1024, 640], head: [0, 640, 640, 384], hair: [640, 640, 384, 384] };
+const KEEP = { near: { body: 1500, head: 1000, hair: 300 }, far: { body: 430, head: 170, hair: 110 } };
+
+async function finishWalker(doc, key, pieces, nodes, skin, file) {
+  const buffer = doc.getRoot().listBuffers()[0];
+  const layers = await Promise.all(pieces.map(async ({ part }) => {
+    const [left, top, width, height] = PLACES[part];
+    let image = (await picture(file(part), 1024)).resize(width, height, { fit: 'fill' });
+    if (part !== 'hair') image = image.removeAlpha().ensureAlpha();
+    return { input: await image.png().toBuffer(), left, top };
+  }));
+  const atlas = sharp(await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 60, g: 50, b: 45, alpha: 0 } } }).composite(layers).png().toBuffer());
+  const material = doc.createMaterial('walker').setMetallicFactor(0).setRoughnessFactor(0.85).setAlphaMode('MASK').setAlphaCutoff(0.45)
+    .setBaseColorTexture(await setTexture(doc, `walker-${key}`, atlas, 'color', { quality: 170 }));
+  const NAMED = [['POSITION', 'VEC3', Float32Array], ['NORMAL', 'VEC3', Float32Array], ['TEXCOORD_0', 'VEC2', Float32Array], ['JOINTS_0', 'VEC4', Uint8Array], ['WEIGHTS_0', 'VEC4', Float32Array]];
+  const scene = doc.getRoot().listScenes()[0];
+  scene.addChild(nodes.Root);
+  for (const [name, keep] of Object.entries(KEEP)) {
+    const arrays = NAMED.map(() => []);
+    const indices = [];
+    let offset = 0;
+    for (const { part, prim } of pieces) {
+      const copy = prim.clone();
+      for (const [semantic] of NAMED) copy.setAttribute(semantic, prim.getAttribute(semantic).clone().setArray(prim.getAttribute(semantic).getArray().slice()));
+      copy.setIndices(prim.getIndices().clone().setArray(prim.getIndices().getArray().slice()));
+      if (part === 'hair') { if (triangles(copy) > keep.hair) reduceHard(copy, keep.hair, 0.3, ['Prune']); } else reduce(copy, keep[part], 0.05);
+      const [x, y, w, h] = PLACES[part];
+      const uv = copy.getAttribute('TEXCOORD_0');
+      uv.setArray(uv.getArray().map((v, i) => (i % 2 ? y + 1 + Math.min(1, Math.max(0, v)) * (h - 2) : x + 1 + Math.min(1, Math.max(0, v)) * (w - 2)) / 1024));
+      NAMED.forEach(([semantic], k) => { for (const v of copy.getAttribute(semantic).getArray()) arrays[k].push(v); });
+      const list = [...copy.getIndices().getArray()].map((i) => i + offset);
+      indices.push(...list);
+      // Hair is seen from both sides.
+      if (part === 'hair') for (let i = 0; i < list.length; i += 3) indices.push(list[i], list[i + 2], list[i + 1]);
+      offset += copy.getAttribute('POSITION').getCount();
+      copy.dispose();
+    }
+    const out = doc.createPrimitive().setMaterial(material).setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(indices)).setBuffer(buffer));
+    NAMED.forEach(([semantic, type, List], k) => out.setAttribute(semantic, doc.createAccessor().setType(type).setArray(new List(arrays[k])).setBuffer(buffer)));
+    scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(out)).setSkin(skin));
+  }
+  for (const { prim } of pieces) prim.dispose();
+  for (const mesh of doc.getRoot().listMeshes()) if (!mesh.listPrimitives().length) mesh.dispose();
+  await finish(doc, `assets/models/walker-${key}-1.glb`);
+}
+
 await buildMoves();
-await Promise.all(Object.keys(PEOPLE).map(buildPerson));
+if (process.argv[2] !== 'walkers') await Promise.all(Object.keys(PEOPLE).map((key) => buildPerson(key)));
+await Promise.all(Object.keys(WALKERS).map((key) => buildPerson(key, true)));

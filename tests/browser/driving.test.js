@@ -5,8 +5,8 @@ import { finger, open, SHOTS } from './helpers.js';
 const car = () => { const c = window.__game.state.cars[0]; return { x: c.x, z: c.z, heading: c.heading, speed: Math.hypot(c.vx, c.vz) }; };
 const pedals = () => { const { steer, gas, brake } = window.__game.input; return { steer, gas, brake }; };
 
-async function start() {
-  const game = await open({ query: '?test=1&lang=en' });
+async function start(query = '?test=1&lang=en') {
+  const game = await open({ query });
   await game.page.tap('#play');
   await game.page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
   return game;
@@ -81,7 +81,8 @@ describe('driving', { concurrency: 3 }, () => {
   });
 
   test('memory stays the same while driving around', async () => {
-    const { page, errors, close } = await start();
+    // People are tested in cars.test.js.
+    const { page, errors, close } = await start('?test=1&lang=en&quality=standard&people=0');
     try {
       const tour = (rounds) => page.evaluate(async (rounds) => {
         const { state, view } = window.__game;

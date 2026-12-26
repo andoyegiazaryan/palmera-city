@@ -10,7 +10,7 @@ const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 let bytes = 0;
 page.on('response', (r) => { bytes += Number(r.headers()['content-length'] ?? 0); });
-await page.goto(`${url}?test=1&quality=standard&traffic=0`);
+await page.goto(`${url}?test=1&quality=standard&traffic=0&people=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
 const result = await page.evaluate(async ([part, parts]) => {
   const { state, view } = window.__game;
@@ -20,6 +20,10 @@ const result = await page.evaluate(async ([part, parts]) => {
   state.cars.push(...others);
   view.draw(state, 1, 10);
   while (Object.keys(view.fleet.ready).length < 4) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
+  // Six people, three of them close.
+  while (Object.keys(view.crowd.ready).length < 6) { await new Promise((done) => { setTimeout(done, 30); }); }
+  state.people = ['a', 'b', 'c', 'd', 'man', 'boy'].map((look) => ({ ...structuredClone(state.players[0]), on: true, look, driving: false, y: 0.14 }));
+  const crowd = [[7, 6], [10, -7], [13, 7], [18, -8], [26, 8], [40, -8]];
   const line = [[9, -3.6], [16, 3.6], [21, -3.6], [32, 3.6], [48, 0]];
   const worst = { calls: 0, visible: 0, withShadows: 0 };
   for (const [x, z] of [[40, -5], [0, 0], [-60, -5], [-120, 0], [5, 60], [5, -60], [120, 0], [115, 90], [60, -115], [-60, 125], [235, -235], [40, 60], [50, -50], [-80, -70], [-60, 50], [-235, -100], [120, 180], [-120, -180], [180, 120], [-180, 235]].filter((_, i) => i % parts === part)) {
@@ -35,6 +39,11 @@ const result = await page.evaluate(async ([part, parts]) => {
         const h = c.heading;
         Object.assign(o, { x: x + Math.sin(h) * line[i][0] + Math.cos(h) * line[i][1], z: z + Math.cos(h) * line[i][0] - Math.sin(h) * line[i][1], heading: h });
         Object.assign(o.prev, { x: o.x, z: o.z, heading: h });
+      });
+      state.people.forEach((p, i) => {
+        const h = c.heading;
+        Object.assign(p, { x: x + Math.sin(h) * crowd[i][0] + Math.cos(h) * crowd[i][1], z: z + Math.cos(h) * crowd[i][0] - Math.sin(h) * crowd[i][1], heading: h, vx: 1, vz: 0 });
+        Object.assign(p.prev, { x: p.x, y: p.y, z: p.z, heading: h });
       });
       view.renderer.shadowMap.autoUpdate = true;
       view.draw(state, 1, 10);

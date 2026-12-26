@@ -239,6 +239,7 @@ function roomAhead(state, car, type, dx, dz) {
     for (let k = 0; k < t.circles.length; k++) check(other.x + Math.sin(other.heading) * t.circles[k], other.z + Math.cos(other.heading) * t.circles[k], t.radius, other.role === 'traffic');
   }
   for (let i = 0; i < state.players.length; i++) if (!state.players[i].driving) check(state.players[i].x, state.players[i].z, 0.7, false);
+  for (let i = 0; i < state.people.length; i++) if (state.people[i].on) check(state.people[i].x, state.people[i].z, 0.45, false);
   return room;
 }
 

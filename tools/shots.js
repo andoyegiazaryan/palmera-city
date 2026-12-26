@@ -50,7 +50,7 @@ const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 600)); });
 page.on('pageerror', (e) => console.log('pageerror', e.stack?.slice(0, 600)));
-await page.goto(`${url}?test=1&lang=en&traffic=0`);
+await page.goto(`${url}?test=1&lang=en&traffic=0&people=0`);
 await page.waitForFunction(() => window.__game?.view || !document.getElementById('load-error').hidden, null, { timeout: 45000 });
 console.log(await page.evaluate(() => window.__game.view ? 'loaded' : 'LOAD FAILED'));
 let names = process.argv.slice(2);
