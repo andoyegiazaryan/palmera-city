@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 
 const PEDALS = ['gas', 'brake', 'fire'];     // held down
-const TAPS = { exit: 'actions', action: 'actions', jump: 'jumps' };      // counted, so a short tap is never lost
+const TAPS = { exit: 'actions', action: 'actions', jump: 'jumps', swap: 'swaps' };      // counted, so a short tap is never lost
 
 // Writes to the input object. Every finger is followed by its pointerId, so no button gets stuck.
 export function createControls(input) {
@@ -117,6 +117,7 @@ export function createControls(input) {
   }
   window.addEventListener('keydown', (e) => {
     if (!e.repeat && e.code === 'KeyE') input.actions++;
+    if (!e.repeat && e.code === 'KeyQ') input.swaps++;
     if (!e.repeat && e.code === 'Space' && mode === 'walk') input.jumps++;
     keys.add(e.code);
     update();

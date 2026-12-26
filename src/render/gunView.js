@@ -46,6 +46,7 @@ export function createGunView(person, loading) {
   group.add(inner);
   group.visible = false;
   const models = {};
+  const weapons = {};                        // names that can be drawn, read by the simulation
   let model = null;
   let bones = null;
   let shots = 0;
@@ -59,6 +60,7 @@ export function createGunView(person, loading) {
       scene.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.material.envMapIntensity = 1.2; } });
       scene.visible = false;
       models[name] = scene;
+      weapons[name] = true;
       inner.add(scene);
     });
   }
@@ -76,7 +78,7 @@ export function createGunView(person, loading) {
   }
 
   return {
-    group,
+    group, weapons,
     get ready() { return Object.keys(models).length > 0; },
     update(player, dt) {
       const gun = WEAPONS[player.weapon];

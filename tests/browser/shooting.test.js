@@ -91,4 +91,30 @@ describe('shooting', { concurrency: 2 }, () => {
       assert.deepEqual(errors, []);
     } finally { await close(); }
   });
+
+  test('the weapon button only comes with a second weapon, and a tap takes the next one', async () => {
+    const { page, errors, close } = await onFoot('?test=1&lang=en&quality=standard&drones=0&traffic=0&people=0');
+    try {
+      const shown = () => page.evaluate(() => document.getElementById('swap').getClientRects().length > 0);
+      assert.equal(await shown(), false);
+      // A made-up second weapon that looks like the first one.
+      await page.route('**/gun-second-1.webp', async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('second', 'paint') }) }));
+      await page.evaluate(async () => {
+        const { config } = await import(new URL('src/config.js', location.href));
+        config.combat.weapons.second = { ...config.combat.weapons.paint };
+        window.__game.view.gun.weapons.second = true;
+      });
+      await until(page, () => document.getElementById('swap').getClientRects().length > 0 && document.querySelector('#swap img').naturalWidth > 0);
+      const [r, pause] = await page.evaluate(() => ['#swap', '#pause'].map((id) => { const b = document.querySelector(id).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }));
+      assert.ok(r[2] - r[0] >= 44 && r[2] <= pause[0], 'big enough, and not on the pause button');
+      await page.screenshot({ path: `${SHOTS}test-swap.png` });
+      for (const name of ['second', 'paint']) {
+        await page.evaluate(finger, ['pointerdown', 5, '#swap']);
+        await page.evaluate(finger, ['pointerup', 5, '#swap']);
+        await until(page, (n) => window.__game.state.players[0].weapon === n && document.querySelector('#swap img').src.endsWith(`gun-${n}-1.webp`), name);
+      }
+      assert.equal(await page.evaluate(() => window.__game.state.combat.fired), 0, 'the button does not shoot');
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
 });

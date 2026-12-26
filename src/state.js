@@ -22,7 +22,7 @@ export function createPlayer(car) {
     x: 0, y: 0, z: 0, heading: 0, vx: 0, vy: 0, vz: 0, air: false, landed: 0, steps: 0,
     // look: how far the camera is turned away. view: where it looks while walking. rest: seconds since the last drag
     look: 0, view: 0, rest: 99,
-    jumps: 0, actions: 0, turned: 0, fires: 0, // how much of the counted input was already used
+    jumps: 0, actions: 0, turned: 0, fires: 0, swaps: 0, // how much of the counted input was already used
     // target: number of the enemy that is marked, or -1. aiming: seconds left. wait: until the next shot. shots: fired so far.
     weapon: 'paint', target: -1, aiming: 0, wait: 0, pitch: 0, asked: false, shots: 0,
     prev: { x: 0, y: 0, z: 0, heading: 0, look: 0, view: 0 },
@@ -84,6 +84,6 @@ export function createState(city) {
   };
 }
 
-// jumps, actions, turned and fires only ever grow. So a very short tap is never lost, and nothing gets stuck.
-// cars, types and people: how many the quality level allows. models and looks: what is loaded, or null for all.
-export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, drones: 0 });
+// jumps, actions, turned, fires and swaps only ever grow. So a very short tap is never lost, and nothing gets stuck.
+// cars, types and people: how many the quality level allows. models, looks and weapons: what is loaded, or null for all.
+export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0 });

@@ -140,7 +140,7 @@ function frame(now) {
   controls.setMode(state.players[0]);
   view.draw(state, left / config.step, Math.min(passed, 0.1));
   map.update(state, passed);
-  hud.update(state, view);
+  hud.update(state, view, input);
   sound.update(state, input);
   if (quality.frame(passed)) view.applyQuality();
 }
@@ -153,6 +153,7 @@ function useLevel() {
   input.models = view.fleet.ready;
   input.people = people ?? level.people;
   input.looks = view.crowd.ready;
+  input.weapons = view.gun.weapons;
   input.drones = view.drones.ready ? drones : 0;
 }
 

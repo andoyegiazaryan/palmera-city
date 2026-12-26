@@ -144,6 +144,7 @@ export const config = {
     weapons: { paint: { every: 0.2, speed: 42, range: 25 } },
     cone: Math.PI / 3,      // to each side of where the player looks
     keep: 4,                // another target must be this much nearer
+    swapTime: 0.25,         // no shot right after another weapon was taken
     aimTime: 0.7,           // keeps aiming this long after the last shot
     turnRate: 18,
     ready: 0.3,             // shoots when he is turned to the target this well

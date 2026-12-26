@@ -7,6 +7,12 @@
 [data-mode="walk"] #jump { right: calc(var(--right) + 124px); bottom: calc(var(--bottom) + 92px); width: 70px; height: 70px; }
 [data-mode="walk"] #action { right: calc(var(--right) + 124px); bottom: calc(var(--bottom) + 4px); width: 78px; height: 78px; }
 
+/* The weapon in his hands, next to the pause button. A tap takes the next one. */
+#swap { top: var(--top); right: calc(var(--right) + 64px); width: 60px; height: 60px; border: 2px solid #ffffff73; box-sizing: border-box; touch-action: none; }
+#swap.on { display: grid; }
+#swap.held { background: #ffffffd9; }
+#swap img { display: block; width: 86%; height: 86%; pointer-events: none; }
+
 /* The ring around what will be hit */
 #target { position: fixed; left: 0; top: 0; width: 64px; height: 64px; pointer-events: none; opacity: 0; transition: opacity .1s; }
 [data-screen="playing"] #target.on { opacity: 1; }

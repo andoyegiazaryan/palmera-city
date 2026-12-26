@@ -79,6 +79,29 @@ export function findTarget(state, player, world) {
   return best;
 }
 
+// The weapon that a tap takes: the next one in the list that is loaded. The same one when there is no other.
+// ready: names of the loaded weapons, or null for all
+export function nextWeapon(weapon, ready) {
+  const names = Object.keys(config.combat.weapons);
+  const at = names.indexOf(weapon);
+  for (let i = 1; i < names.length; i++) {
+    const name = names[(at + i) % names.length];
+    if (!ready || ready[name]) return name;
+  }
+  return weapon;
+}
+
+function swap(player, input) {
+  const taps = input.swaps - player.swaps;
+  player.swaps = input.swaps;
+  if (player.driving) return;
+  const before = player.weapon;
+  for (let i = 0; i < taps; i++) player.weapon = nextWeapon(player.weapon, input.weapons);
+  if (player.weapon === before) return;
+  player.wait = Math.max(player.wait, config.combat.swapTime);
+  player.asked = false;
+}
+
 export function stepCombat(state, input, world, dt) {
   for (let i = 0; i < state.players.length; i++) aimAndFire(state, state.players[i], input, world, dt);
   const { shots } = state.combat;
@@ -87,6 +110,7 @@ export function stepCombat(state, input, world, dt) {
 
 function aimAndFire(state, player, input, world, dt) {
   const c = config.combat;
+  swap(player, input);
   const weapon = c.weapons[player.weapon];
   // A tap that is shorter than one step still fires once.
   const tapped = input.fires > player.fires;

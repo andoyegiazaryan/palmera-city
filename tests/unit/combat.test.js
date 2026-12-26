@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { config } from '../../src/config.js';
 import { city } from '../../src/data/city.js';
-import { clear, enemies, findTarget, solidAt } from '../../src/sim/combat.js';
+import { clear, enemies, findTarget, nextWeapon, solidAt } from '../../src/sim/combat.js';
 import { createDrone } from '../../src/sim/drones.js';
 import { createWorld, stepWorld } from '../../src/sim/world.js';
 import { createCar, createInput, createState, createWalker } from '../../src/state.js';
@@ -159,6 +159,57 @@ describe('aiming', () => {
     state.players[0].driving = false;
     run(state, how, 1);
     assert.equal(state.players[0].shots, 1, 'a tap in the car is forgotten');
+  });
+});
+
+describe('taking another weapon', () => {
+  // Two more names, so the rules can be tested with any list of weapons.
+  before(() => { for (const name of ['test-b', 'test-c']) c.weapons[name] = { ...c.weapons.paint }; });
+  after(() => { for (const name of ['test-b', 'test-c']) delete c.weapons[name]; });
+  const names = () => Object.keys(c.weapons);
+
+  test('every tap takes the next one, and after the last one the first', () => {
+    const state = onFoot();
+    const how = input();
+    const seen = [];
+    for (let i = 0; i <= names().length; i++) {
+      seen.push(state.players[0].weapon);
+      how.swaps++;
+      run(state, how, 0.1);
+    }
+    assert.deepEqual(seen, [...names(), names()[0]]);
+  });
+
+  test('a weapon that is not loaded yet is left out, and with only one nothing changes', () => {
+    const first = names()[0];
+    assert.equal(nextWeapon(first, { [first]: true, 'test-c': true }), 'test-c');
+    assert.equal(nextWeapon('test-c', { [first]: true, 'test-c': true }), first);
+    assert.equal(nextWeapon(first, { [first]: true }), first);
+    assert.equal(nextWeapon(first, {}), first);
+  });
+
+  test('no shot comes right after it, then he goes on shooting', () => {
+    const state = onFoot();
+    const how = input({ fire: true });
+    run(state, how, 1);
+    how.swaps++;
+    const { shots } = state.players[0];
+    run(state, how, c.swapTime - 0.05);
+    assert.equal(state.players[0].shots, shots);
+    run(state, how, 0.5);
+    assert.ok(state.players[0].shots > shots);
+  });
+
+  test('a tap in the car does nothing, also not later', () => {
+    const state = onFoot();
+    const [p] = state.players;
+    p.driving = true;
+    const { weapon } = p;
+    const how = input({ swaps: 1 });
+    run(state, how, 0.1);
+    p.driving = false;
+    run(state, how, 0.1);
+    assert.equal(p.weapon, weapon);
   });
 });
 
