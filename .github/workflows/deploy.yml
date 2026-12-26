@@ -1,0 +1,47 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      # The code goes to a folder named after the commit, so phones never mix old and new files.
+      - name: Prepare the site
+        run: |
+          V="${GITHUB_SHA::7}"
+          mkdir -p "_site/v/$V"
+          cp -R src "_site/v/$V/src"
+          cp -R vendor assets manifest.webmanifest _site/
+          sed -e "s#\"src/#\"v/$V/src/#g" \
+              -e "s#name=\"version\" content=\"dev\"#name=\"version\" content=\"$V\"#" index.html > _site/index.html
+          # Styles refer to assets/ two folders up, which is deeper in the deployed site.
+          sed -i "s#\.\./\.\./assets/#../../../../assets/#g" "_site/v/$V/src/ui/style.css"
+          echo "{\"version\":\"$V\"}" > _site/version.json
+          touch _site/.nojekyll
+          grep -q "v/$V/src/main.js" _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: pages
+        uses: actions/deploy-pages@v4
