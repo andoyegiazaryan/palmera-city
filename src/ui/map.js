@@ -1,0 +1,189 @@
+// The small map while playing, and the full map in the pause menu. Both use one picture of the
+// city, drawn once from the city data. North (-z) is up.
+import { config } from '../config.js';
+import { bodyOf } from '../state.js';
+
+const COLORS = {
+  sea: '#79b4cb', shallow: '#a5cfd6', sand: '#e7d6a9', land: '#c6c1b2', road: '#64676a', line: '#d9b64a', block: '#ddd8cb',
+  grass: '#9dbb78', pavers: '#cfc3b0', path: '#d9cfba', parking: '#a5a6a5', pool: '#62b9d2', tree: '#6f9a55', hedge: '#7da35f',
+  plaster: '#c49f80', brick: '#b0765c', glass: '#8ea5b5', hall: '#a39c92', church: '#c98f5f', container: '#7f8f98', edge: '#00000038',
+};
+
+// Everything that does not move. scale: pixels per meter
+function drawCity(city, scale) {
+  const side = Math.max(city.limits.x1 - city.limits.x0, city.limits.z1 - city.limits.z0) + 60;
+  const x0 = (city.limits.x0 + city.limits.x1 - side) / 2;
+  const z0 = (city.limits.z0 + city.limits.z1 - side) / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.round(side * scale);
+  const g = canvas.getContext('2d');
+  g.scale(scale, scale);
+  g.translate(-x0, -z0);
+  const fill = (color, x, z, w, d) => { g.fillStyle = color; g.fillRect(x - w / 2, z - d / 2, w, d); };
+  const dots = (color, list, size) => {
+    g.fillStyle = color;
+    g.beginPath();
+    for (const [x, z, s = 1] of list) { g.moveTo(x + size * s, z); g.arc(x, z, size * s, 0, 7); }
+    g.fill();
+  };
+
+  fill(COLORS.land, x0 + side / 2, z0 + side / 2, side, side);
+  if (city.beach) {
+    const { shore, beach } = city;
+    fill(COLORS.sea, (x0 + shore) / 2, z0 + side / 2, shore - x0, side);
+    fill(COLORS.shallow, shore - beach.width / 2, z0 + side / 2, beach.width, side);
+    // The sand ends where it is as low as the water.
+    const [near, far] = beach.slope.slice(1, 3);
+    const dry = near[0] + ((far[0] - near[0]) * (beach.sea - near[1])) / (far[1] - near[1]);
+    fill(COLORS.sand, shore - dry / 2, z0 + side / 2, dry, side);
+  }
+  g.lineCap = 'square';
+  const roads = (color, width) => {
+    g.strokeStyle = color;
+    for (const r of city.roads) {
+      g.lineWidth = width ?? r.width;
+      g.beginPath();
+      g.moveTo(...r.from);
+      g.lineTo(...r.to);
+      g.stroke();
+    }
+  };
+  roads(COLORS.road);
+  roads(COLORS.line, 0.7);
+  g.fillStyle = COLORS.block;
+  for (const b of city.blocks) {
+    g.beginPath();
+    g.roundRect ? g.roundRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, b.corner) : g.rect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+    g.fill();
+  }
+  for (const a of city.areas) fill(COLORS[a.style] ?? COLORS.path, a.x, a.z, a.w, a.d);
+  for (const p of city.pools) fill(COLORS.pool, p.x, p.z, p.w, p.d);
+  dots(COLORS.pool, city.fountains.map((f) => [f.x, f.z, f.r]), 1);
+  g.strokeStyle = COLORS.hedge;
+  g.lineWidth = 1;
+  for (const h of city.hedges) { g.beginPath(); g.moveTo(...h.from); g.lineTo(...h.to); g.stroke(); }
+  dots(COLORS.tree, city.trees, 3.2);
+  g.strokeStyle = COLORS.edge;
+  g.lineWidth = 0.8;
+  for (const b of city.buildings) {
+    fill(COLORS[b.style] ?? COLORS.plaster, b.x, b.z, b.w, b.d);
+    g.strokeRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+  }
+  for (const c of city.containers) {
+    g.save();
+    g.translate(c.x, c.z);
+    g.rotate(-(c.angle ?? 0));
+    fill(COLORS.container, 0, 0, 6, 2.4);
+    g.restore();
+  }
+  dots(COLORS.tree, city.palms, 1.5);
+  return { canvas, x0, z0, side };
+}
+
+// The player: an arrow that points along +y of the canvas turned by the heading.
+function arrow(g, size) {
+  g.beginPath();
+  g.moveTo(0, size);
+  g.lineTo(size * 0.72, -size * 0.8);
+  g.lineTo(0, -size * 0.38);
+  g.lineTo(-size * 0.72, -size * 0.8);
+  g.closePath();
+  g.lineWidth = size * 0.34;
+  g.lineJoin = 'round';
+  g.strokeStyle = '#2b2622';
+  g.stroke();
+  g.fillStyle = '#ffc52e';
+  g.fill();
+}
+
+// The player's own car, while he walks.
+function carDot(g, size) {
+  g.beginPath();
+  g.arc(0, 0, size, 0, 7);
+  g.lineWidth = size * 0.55;
+  g.strokeStyle = '#2b2622';
+  g.stroke();
+  g.fillStyle = '#fff';
+  g.fill();
+}
+
+export function createMap(city) {
+  const c = config.map;
+  const small = document.getElementById('minimap');
+  const large = document.getElementById('map');
+  const g = small.getContext('2d');
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  let picture = null;
+  let wait = 0;
+  const need = () => { picture ??= drawCity(city, c.detail); };
+
+  return {
+    // Turns with the player: what is in front of him is up.
+    update(state, dt) {
+      wait -= dt;
+      if (wait > 0) return;
+      wait = 1 / c.perSecond;
+      need();
+      const player = state.players[0];
+      const body = bodyOf(state, player);
+      const facing = player.driving ? body.heading : player.view;
+      const size = Math.round(c.size * ratio);
+      if (small.width !== size) small.width = small.height = size;
+      const scale = size / (c.radius * 2);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = COLORS.land;
+      g.fillRect(0, 0, size, size);
+      g.translate(size / 2, size * c.below);
+      g.rotate(facing - Math.PI);
+      g.scale(scale, scale);
+      // Sea and land go on where the picture of the city ends.
+      if (city.beach) {
+        g.fillStyle = COLORS.sea;
+        g.fillRect(city.shore - city.beach.width - 400 - body.x, -400, 400, 800);
+      }
+      // Only the part around the player is copied.
+      const reach = c.radius * 1.75;
+      const from = (v, start) => Math.max(0, (v - reach - start) * c.detail);
+      const [sx, sz] = [from(body.x, picture.x0), from(body.z, picture.z0)];
+      const w = Math.min(picture.canvas.width - sx, reach * 2 * c.detail);
+      const h = Math.min(picture.canvas.height - sz, reach * 2 * c.detail);
+      g.drawImage(picture.canvas, sx, sz, w, h, picture.x0 + sx / c.detail - body.x, picture.z0 + sz / c.detail - body.z, w / c.detail, h / c.detail);
+      const car = state.cars[player.car];
+      if (!player.driving) {
+        // Far away it stays at the edge, so he always finds his car. The middle of the map is ahead of him.
+        const ahead = (c.below - 0.5) * 2 * c.radius;
+        const [mx, mz] = [Math.sin(facing) * ahead, Math.cos(facing) * ahead];
+        const [dx, dz] = [car.x - body.x - mx, car.z - body.z - mz];
+        const k = Math.min(1, (c.radius * 0.84) / (Math.hypot(dx, dz) || 1));
+        g.save();
+        g.translate(mx + dx * k, mz + dz * k);
+        carDot(g, (5 * ratio) / scale);
+        g.restore();
+      }
+      g.rotate(-body.heading);
+      arrow(g, (9 * ratio) / scale);
+    },
+
+    // The whole city, north up.
+    full(state) {
+      need();
+      const box = large.getBoundingClientRect();
+      if (!box.width) return;
+      large.width = Math.round(box.width * ratio);
+      large.height = Math.round(box.height * ratio);
+      const f = large.getContext('2d');
+      const scale = Math.min(large.width, large.height) / picture.side;
+      f.drawImage(picture.canvas, 0, 0, large.width, large.height);
+      const mark = (body, draw) => {
+        f.save();
+        f.translate((body.x - picture.x0) * scale, (body.z - picture.z0) * scale);
+        f.rotate(-body.heading);
+        draw(f, (draw === arrow ? 10 : 5) * ratio);
+        f.restore();
+      };
+      const player = state.players[0];
+      if (!player.driving) mark(state.cars[player.car], carDot);
+      mark(bodyOf(state, player), arrow);
+    },
+  };
+}

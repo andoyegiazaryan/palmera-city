@@ -7,6 +7,7 @@ import { createPool } from './crowd.js';
 import { contactShadow } from './shadow.js';
 
 const ROOM = 14;
+const RETRY = 5000;                          // milliseconds, after a failed download
 const VIEW = Math.cos(1.12);
 const lerp = THREE.MathUtils.lerp;
 
@@ -25,7 +26,11 @@ export function createCrowdView(assets, state) {
   // One after the other, while the player already drives.
   async function load() {
     for (const { id } of LOOKS) {
-      const scene = await assets.loadWalker(id);
+      let scene = null;
+      while (!scene) {
+        scene = await assets.loadWalker(id).catch(() => null);
+        if (!scene) await new Promise((done) => { setTimeout(done, RETRY); });
+      }
       scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = o.name === 'far';                // the simple shape is enough for a shadow
@@ -38,7 +43,7 @@ export function createCrowdView(assets, state) {
       ready[id] = true;
     }
   }
-  const loading = load().catch(() => {});
+  load();
 
   function figureFor(look) {
     const old = free[look].pop();
@@ -53,7 +58,7 @@ export function createCrowdView(assets, state) {
   }
 
   return {
-    group, ready, loading,
+    group, ready,
     // eye and look: position and direction of the camera
     update(alpha, dt, eye, look, level) {
       let dark = 0;

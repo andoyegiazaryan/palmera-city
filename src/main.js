@@ -10,6 +10,7 @@ import { advance, createWorld } from './sim/world.js';
 import { createInput, createState } from './state.js';
 import { createControls } from './ui/controls.js';
 import { createDebugPanel } from './ui/debug.js';
+import { createMap } from './ui/map.js';
 import { createScreens } from './ui/screens.js';
 import { checkForUpdate } from './update.js';
 
@@ -33,6 +34,7 @@ const state = createState(city);
 const world = createWorld(city);
 const controls = createControls(input);
 const sound = createSound();
+const map = createMap(city);
 // For tests: ?traffic=0&people=0
 const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
 const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
@@ -86,6 +88,7 @@ function go(next) {
   if (next === 'playing') sound.start();
   else sound.pause();
   screens.show(next);
+  if (next === 'paused') map.full(state);
 }
 
 function play() {
@@ -133,6 +136,7 @@ function frame(now) {
   left = advance(state, input, world, left + passed);
   controls.setMode(state.players[0]);
   view.draw(state, left / config.step, Math.min(passed, 0.1));
+  map.update(state, passed);
   sound.update(state, input);
   if (quality.frame(passed)) view.applyQuality();
 }

@@ -5,6 +5,7 @@ export default {
   continue: 'Շարունակել',
   language: 'Լեզու',
   credits: 'Հեղինակներ',
+  map: 'Քարտեզ',
   sound: 'Ձայն',
   update: 'Թարմացնել',
   quality: 'Որակ',

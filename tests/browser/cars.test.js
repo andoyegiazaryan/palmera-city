@@ -53,6 +53,23 @@ describe('cars', { concurrency: 3 }, () => {
     } finally { await close(); }
   });
 
+  test('without internet the game goes on, asks only now and then, and loads later', async () => {
+    const { page, close } = await open({ query: '?test=1&lang=en&quality=standard' });
+    try {
+      let asked = 0;
+      let online = false;
+      await page.reload({ waitUntil: 'commit' });
+      await page.route(/assets\/models\/(car-(?!sports)|walker)/, (route) => { asked++; return online ? route.continue() : route.abort(); });
+      await page.tap('#play');
+      await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
+      const time = await page.evaluate(() => window.__game.state.time);
+      await until(page, (t) => window.__game.state.time > t + 2, time);
+      assert.ok(asked > 0 && asked < 16, `${asked} requests`);
+      online = true;
+      await until(page, () => window.__game.view.fleet.count() >= 4 && Object.keys(window.__game.view.crowd.ready).length === 6);
+    } finally { await close(); }
+  });
+
   test('people come and go for 10 minutes, and memory does not grow', async () => {
     const { page, errors, close } = await open({ query: '?test=1&lang=en&quality=standard' });
     try {

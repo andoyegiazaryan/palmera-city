@@ -5,6 +5,7 @@ export default {
   continue: 'Continue',
   language: 'Language',
   credits: 'Credits',
+  map: 'Map',
   sound: 'Sound',
   update: 'Update',
   quality: 'Quality',

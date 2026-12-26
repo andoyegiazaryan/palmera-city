@@ -8,6 +8,7 @@ import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
 
 const ROOM = 14;                             // cars in the game at the same time, at most
+const RETRY = 5000;                          // milliseconds until a car that could not be loaded is tried again
 const VIEW = Math.cos(1.12);
 const lerp = THREE.MathUtils.lerp;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -69,7 +70,7 @@ export function createFleet(assets, state) {
 
   function load(type) {
     models.set(type, null);
-    assets.loadCar(type).then((scene) => build(type, scene)).catch(() => { models.delete(type); });
+    assets.loadCar(type).then((scene) => build(type, scene)).catch(() => { setTimeout(() => models.delete(type), RETRY); });
   }
 
   function drop(type) {
@@ -108,7 +109,7 @@ export function createFleet(assets, state) {
   const screen = { position: new THREE.Vector3(), heading: 0 };
   return {
     group, ready, screen,
-    // The names of the loaded types, for the debug panel.
+    // How many types are loaded, for the debug panel.
     count: () => Object.keys(ready).length,
     // eye and look: position and direction of the camera
     update(alpha, dt, eye, look, level) {

@@ -5,6 +5,7 @@ export default {
   continue: 'Продолжить',
   language: 'Язык',
   credits: 'Авторы',
+  map: 'Карта',
   sound: 'Звук',
   update: 'Обновить',
   quality: 'Качество',

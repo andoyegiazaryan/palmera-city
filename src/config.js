@@ -146,6 +146,10 @@ export const config = {
 
   sound: { volume: 0.5, idle: 46, top: 210 },
 
+  // detail: pixels per meter of the drawn city. radius: meters from the middle to the edge.
+  // below: where the player is, from top to bottom, so he sees more of what is ahead.
+  map: { detail: 2, size: 108, radius: 95, below: 0.62, perSecond: 30 },
+
   controls: { steerPixels: 64, walkPixels: 50, deadZone: 0.06 },
 
   camera: {

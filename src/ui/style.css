@@ -193,6 +193,19 @@ h1 {
 .round svg { width: 26px; fill: var(--paint); }
 #pause { top: var(--top); right: var(--right); }
 [data-screen="playing"] #pause { display: grid; }
+#minimap {
+  position: fixed;
+  display: none;
+  left: var(--left);
+  top: var(--top);
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  border: 3px solid #1f2428b3;
+  background: #c6c1b2;
+  pointer-events: none;
+}
+[data-screen="playing"] #minimap { display: block; }
 
 /* Pause menu */
 #paused {
@@ -207,6 +220,17 @@ h1 {
   background: #24282bd9;
 }
 [data-screen="paused"] #paused { display: grid; }
+/* The full map uses the free room next to the menu. */
+#map {
+  position: fixed;
+  --side: min(100dvh - var(--top) - var(--bottom), 100vw - max(46vw, 480px) - var(--right) - 20px);
+  width: calc(var(--side));
+  height: calc(var(--side));
+  right: var(--right);
+  top: calc((100dvh - var(--side)) / 2);
+  border-radius: 14px;
+  border: 3px solid #1f2428b3;
+}
 #paused h2 { font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
 #continue {
   display: flex;
@@ -229,7 +253,8 @@ h1 {
 #sound .waves, #sound .mute { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 #sound[aria-pressed="true"] .mute, #sound[aria-pressed="false"] .waves { display: none; }
 .update {
-  position: absolute;
+  position: fixed;
+  z-index: 2;
   top: var(--top);
   right: max(24px, var(--right));
   display: flex;
