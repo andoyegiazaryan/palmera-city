@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { beachHeight } from '../data/place.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
 import { stepPlayer } from './player.js';
 import { stepCar } from './car.js';
@@ -34,7 +35,11 @@ export function createWorld(city) {
   const spot = { nx: 0, nz: 0, depth: 0 };
   const push = { nx: 0, nz: 0, depth: 0 };
 
+  const { beach, shore } = city;
+  const onBeach = (x) => beach !== undefined && x < shore - 0.4;
+
   const flat = (x, z) => {
+    if (onBeach(x)) return beachHeight(city, x);
     const blocks = blocksAt(x, z);
     for (let i = 0; i < blocks.length; i++) if (blockDistance(blocks[i], x, z) < 0) return config.world.curb;
     return 0;
@@ -50,6 +55,9 @@ export function createWorld(city) {
     grid,
     groundHeight: (x, z) => flat(x, z) + Math.max(0, ramp(x, z)),
     onRamp: (x, z) => ramp(x, z) >= 0,
+    onBeach,
+    // How deep the water is here, in meters. 0 on land.
+    waterDepth: (x) => (onBeach(x) ? Math.max(0, beach.sea - beachHeight(city, x)) : 0),
     // True on grass that has no path or parking on top of it.
     onGrass(x, z) {
       const areas = areasAt(x, z);

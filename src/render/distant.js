@@ -280,7 +280,7 @@ export function buildMiddle(piece) {
   const b = middle;
   b.reset();
   for (const house of piece.buildings) b.house(house, { rich: true });
-  for (const w of piece.walls) b.bar(w.from, w.to, w.sea ? 0.3 : 0.24, curb, curb + w.height + 0.08, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
+  for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.7 : w.sea ? 0.3 : 0.24, w.pier ? -2.6 : curb, curb + w.height + 0.08, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   for (const p of piece.pools) {
     b.block(p.x, p.z, p.w + 0.8, p.d + 0.8, curb, curb + 0.42, scale(CONCRETE, 0.8));
     b.flat(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, curb + 0.44, [0.03, 0.34, 0.43]);
@@ -315,7 +315,7 @@ export function buildFar(city) {
     });
     for (const house of piece.buildings) b.house(house, { inset: 0.4 });
     for (const c of piece.containers) b.crate(c, 0.15);
-    for (const w of piece.walls) b.bar(w.from, w.to, 0.1, 0, curb + w.height - 0.05, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
+    for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.4 : 0.1, w.pier ? -2.6 : 0, curb + w.height - 0.05, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   }
   addSkyline(b, size);
   const mesh = new THREE.Mesh(b.build(), createDistantMaterial());

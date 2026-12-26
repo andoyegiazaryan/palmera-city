@@ -154,6 +154,26 @@ test('nothing solid stands on a road', () => {
   }
 });
 
+test('a car can drive onto the beach, into the shallow water, and back by itself', () => {
+  for (const z of [-150, 90]) {
+    const state = createState({ ...city, smash: [] });
+    const [car] = state.cars;
+    Object.assign(car, { x: -240, z, heading: -Math.PI / 2, vx: -8 });
+    const input = { ...createInput(), gas: true };
+    let deepest = 0;
+    for (let i = 0; i < 60 * 8; i++) {
+      stepWorld(state, input, world, config.step);
+      deepest = Math.max(deepest, world.waterDepth(car.x));
+      assert.ok(car.x > city.limits.x0, `${car.x}`);
+    }
+    assert.ok(deepest > 0.1, `${deepest}`);
+    assert.ok(Math.abs(car.y - world.groundHeight(car.x, car.z)) < 0.1);
+    Object.assign(input, { gas: false, brake: true });
+    for (let i = 0; i < 60 * 9; i++) stepWorld(state, input, world, config.step);
+    assert.ok(car.x > city.shore, `drives out backwards, ${car.x}`);
+  }
+});
+
 test('grass is grass, but not on its paths', () => {
   assert.equal(world.onGrass(-30, 30), true);
   assert.equal(world.onGrass(-60, 30), false);

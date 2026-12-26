@@ -67,7 +67,7 @@ const palms = (places) => places.map(([x, z], i) => [x, z, 0.92 + ((i * 7) % 6) 
 //   containers { x, z, angle, level, tint }. level 1 stands on level 0
 //   fountains  { x, z, r }
 //   ramps      wooden jumps. They rise towards their angle
-//   walls      sea: the low wall at the beach. Nobody can climb over it
+//   walls      sea: the low wall at the beach. Nobody can climb over it. pier: thick stone wall down into the water
 //   palms, trees [x, z, size, turn]   lamps [x, z, angle]
 // Houses stand 5 m from the curb, palms 2 m and lamps 1 m.
 const BLOCK = [{ x: 0, z: 0, w: 100, d: 100, corner: 5 }];
@@ -590,15 +590,20 @@ const designs = {
   },
   promenade: {
     blocks: [{ x: 0, z: 0, w: 10, d: 120, corner: 0.05 }], ground: { x0: 5, z0: -60, x1: 15, z1: 60 }, look: 70,
-    walls: [{ from: [-4.6, -60], to: [-4.6, 60], height: 0.7, sea: true }],
-    palms: palms(row([1.8, -52], [1.8, 52], 8)),
+    // Two openings, 8 m wide, lead to the beach.
+    walls: [[-60, -34], [-26, 26], [34, 60]].map(([a, b]) => ({ from: [-4.6, a], to: [-4.6, b], height: 0.7, sea: true })),
+    palms: palms([...row([1.8, -52], [1.8, 52], 8), [-10, -47], [-12.5, -44], [-9.6, -12], [-13, 6], [-10.4, 47], [-14, 50]]),
     lamps: lamps([4, -45], [4, 45], 4, E),
     props: row([-2.4, -40], [-2.4, 40], 4).map(([x, z]) => ({ model: 'bench', x, z, angle: W })),
-    smash: [{ kind: 'can', x: 3, z: -30, angle: 0 }],
+    smash: [
+      { kind: 'can', x: 3, z: -19, angle: 0 }, { kind: 'can', x: -6.4, z: 37, angle: 2 }, ...stand(-11, 20, E), ...stand(-11, -20, E),
+      ...row([-15, -8], [-15, 14], 4).map(([x, z], i) => ({ kind: 'cafe', x: x - (i % 2) * 3, z, angle: i * 1.8 })),
+      ...barrels([[-14, -34], [-14.8, -33.2]]), ...cones([-17, 34], [-17, 52], 5),
+    ],
   },
   promenadeEnd: {
     blocks: [{ x: 0, z: -5, w: 20, d: 34, corner: 0.05 }, { x: -5, z: 17, w: 10, d: 10, corner: 0.05 }], ground: { x0: 0, z0: 12, x1: 10, z1: 22 }, look: 80,
-    walls: [{ from: [-9.6, 7.6], to: [10, 7.6], height: 1.7 }, { from: [-9.6, 7.6], to: [-9.6, 22], height: 0.7, sea: true }],
+    walls: [{ from: [-9.6, 7.6], to: [10, 7.6], height: 1.7 }, { from: [-9.6, 7.6], to: [-9.6, 22], height: 0.7, sea: true }, { from: [-9.6, 7.6], to: [-47, 7.6], height: 1.5, pier: true }],
     palms: palms([[-3.2, 12]]),
   },
 };
@@ -641,7 +646,9 @@ const roads = lines.flatMap((v) => [
 export const city = place({
   spawn: { x: 40, z: -5.4, heading: W },
   size,
-  shore: -size - 19.6,         // the sea begins west of this line
-  limits: { x0: -size - 19.6, x1: size + 14.4, z0: -size - 14.4, z1: size + 14.4 },      // walls around the city
+  // The beach lies west of this line and slopes down into the sea. slope: [distance from the line, height].
+  shore: -size - 19.6,
+  beach: { slope: [[0, 0.05], [16.4, -0.75], [32.4, -1.65], [53.4, -3.2]], sea: -1.35, width: 33 },
+  limits: { x0: -size - 19.6 - 33, x1: size + 14.4, z0: -size - 14.4, z1: size + 14.4 },      // walls around the city, and deep water
   roads, designs, layout,
 });

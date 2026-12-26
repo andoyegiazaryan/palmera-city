@@ -25,6 +25,8 @@ export const config = {
     maxLift: 7,             // fastest climb when leaving a ramp
     leaveGround: 0.3,       // a drop deeper than this lifts the wheels off
     airSteer: 0.25,
+    waterSpeed: 5,          // faster than this, water brakes the car
+    waterDrag: 2.6,
     stuckTime: 3,
     stuckSpeed: 0.5,
   },
@@ -36,6 +38,7 @@ export const config = {
     response: 11,           // how fast the speed follows the thumb
     airResponse: 2.5,
     turnRate: 12,
+    wade: 0.55,             // speed in the water
     radius: 0.3,
     jump: 6,                // speed upwards: 1.2 m high with this gravity
     gravity: 15,

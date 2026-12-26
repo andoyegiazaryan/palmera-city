@@ -74,7 +74,32 @@ test('jumps over a garden wall, but not over the city wall or the sea wall', () 
   };
   assert.ok(go(66, 107, Math.PI).z < 103, 'over the garden wall');
   assert.ok(go(8, 244, 0).z < city.limits.z1, 'the city wall stops');
-  assert.ok(go(-252, 3, -Math.PI / 2).x > city.limits.x0, 'the sea wall stops');
+  assert.ok(go(-252, -60, -Math.PI / 2).x > city.shore - 0.1, 'the sea wall stops');
+});
+
+test('the beach can be reached through the openings, and deep water stops the player', () => {
+  for (const z of [-210, -150, -90, 30, 90, 210]) {
+    const state = walking(-253, z, -Math.PI / 2);
+    const [p] = state.players;
+    const input = { ...createInput(), moveY: 1 };
+    run(state, input, 14);
+    assert.ok(p.x < city.shore - 28 && p.x > city.limits.x0, `${p.x} at ${z}`);
+    assert.ok(world.waterDepth(p.x) > 0.1 && world.waterDepth(p.x) < 0.5);
+    assert.ok(Math.abs(p.y - world.groundHeight(p.x, p.z)) < 0.05);
+    Object.assign(p, { view: Math.PI / 2, rest: 0 });
+    run(state, input, 14);
+    assert.ok(p.x > city.shore, `back again, ${p.x}`);
+  }
+});
+
+test('nobody walks around the end of the beach', () => {
+  for (const [z, view] of [[-245, Math.PI], [245, 0]]) {
+    for (const x of [-265, -275, -285, -291]) {
+      const state = walking(x, z, view);
+      run(state, { ...createInput(), moveY: 1 }, 5, (p) => { state.players[0].rest = 0; void p; });
+      assert.ok(Math.abs(state.players[0].z) < city.size + 14.4, `${x}: ${state.players[0].z}`);
+    }
+  }
 });
 
 test('getting out works next to every side and corner of every building', () => {

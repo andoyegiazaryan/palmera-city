@@ -66,6 +66,18 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
   return piece;
 }
 
+// Height of the sand. Only for places west of the shore line.
+export function beachHeight({ shore, beach }, x) {
+  const d = shore - x;
+  const { slope } = beach;
+  for (let i = 1; i < slope.length; i++) {
+    const [d0, y0] = slope[i - 1];
+    const [d1, y1] = slope[i];
+    if (d <= d1) return y0 + ((y1 - y0) * (d - d0)) / (d1 - d0);
+  }
+  return slope[slope.length - 1][1];
+}
+
 // The clock tower stands in front of the church.
 export function churchTower({ x, z, w, d, front = 's' }) {
   const size = 6.4;
@@ -75,11 +87,15 @@ export function churchTower({ x, z, w, d, front = 's' }) {
 
 export function place({ designs, layout, ...rest }) {
   const pieces = layout.map((spot) => placePiece(designs[spot.design], spot));
+  // Things on the beach stand on the sand.
+  if (rest.beach) for (const s of pieces.flatMap((p) => p.smash)) if (s.x < rest.shore - 0.5) s.y += beachHeight(rest, s.x);
   const all = (name) => pieces.flatMap((p) => p[name]);
   return {
     ...rest, pieces,
     // The whole city in flat lists, for the simulation.
     ...Object.fromEntries([...LISTS, 'solids'].map((name) => [name, all(name)])),
+    // Deep water stops everybody.
+    ...(rest.beach ? { solids: [...all('solids'), { x: rest.shore - rest.beach.width - 2, z: 0, w: 4, d: rest.size * 2 + 200, angle: 0 }] } : {}),
   };
 }
 
@@ -107,7 +123,7 @@ function solidsOf(piece) {
     ...piece.containers.filter((c) => !c.level).map((c) => ({ x: c.x, z: c.z, w: 6.06, d: 2.44, angle: c.angle, tall: true })),
     ...piece.fountains.map((f) => ({ x: f.x, z: f.z, r: f.r + 0.12 })),
     // rise: height of the top edge. The player can jump over low ones.
-    ...piece.walls.map((w) => (w.sea ? line(w.from, w.to, 0.4) : { ...line(w.from, w.to, 0.25), rise: config.world.curb + w.height })),
+    ...piece.walls.map((w) => (w.sea || w.pier ? line(w.from, w.to, w.pier ? 1.8 : 0.4) : { ...line(w.from, w.to, 0.25), rise: config.world.curb + w.height })),
     ...piece.hedges.map((h) => ({ ...line(h.from, h.to, 0.8), rise: config.world.curb + h.height })),
     ...piece.pools.map((p) => ({ x: p.x, z: p.z, w: p.w + 0.8, d: p.d + 0.8, angle: 0 })),
     ...piece.ramps.flatMap(rampSides),

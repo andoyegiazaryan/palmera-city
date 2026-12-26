@@ -131,7 +131,9 @@ export function createEffects(world) {
     update(state, dt, amount) {
       const car = state.cars[state.players[0].car];
       const speed = Math.hypot(car.vx, car.vz);
-      const soft = !car.air && world.onGrass(car.x, car.z);
+      const depth = car.air ? 0 : world.waterDepth(car.x);
+      const sand = !car.air && world.onBeach(car.x);
+      const soft = sand || (!car.air && world.onGrass(car.x, car.z));
       const sliding = car.slip > config.effects.slipForMarks;
       const strength = car.air || soft ? 0 : car.braking && speed > 7 ? 0.55 : sliding ? Math.min(0.75, car.slip * 0.13) : 0;
       if (dt > 0) marks.update(car, strength);
@@ -139,7 +141,13 @@ export function createEffects(world) {
       wait -= dt;
       const sin = Math.sin(car.heading);
       const cos = Math.cos(car.heading);
-      if (wait <= 0 && speed > 5 && (soft || strength > 0.3)) {
+      if (depth > 0) {
+        // Splashes at all wheels.
+        if (wait <= 0 && speed > 1.5) {
+          wait = 0.045 / amount;
+          for (const [rx, rz] of REAR) dust.puff(car.x + cos * rx * 1.15 + sin * rz, car.y + depth + 0.1, car.z - sin * rx * 1.15 + cos * rz, car.vx * 0.5 + cos * rx * 1.6, car.vz * 0.5 - sin * rx * 1.6, 0.75, 0.42, 1.25, 0.55);
+        }
+      } else if (wait <= 0 && speed > 5 && (soft || strength > 0.3)) {
         wait = 0.055 / amount;
         for (const [rx, rz] of REAR) {
           dust.puff(car.x + cos * rx + sin * rz, car.y + 0.2, car.z - sin * rx + cos * rz, car.vx * 0.25, car.vz * 0.25, soft ? 1.3 : 1.05, soft ? 0.34 : 0.2, soft ? 0 : 1, soft ? 1.1 : 0.8);

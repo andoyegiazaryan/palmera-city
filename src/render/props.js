@@ -1,6 +1,7 @@
 // Plants, street lamps and other small things, drawn with instancing.
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { beachHeight } from '../data/place.js';
 import { createCrowd } from './crowd.js';
 import { random } from './mesh.js';
 
@@ -63,7 +64,7 @@ export function createProps(assets, city) {
   for (const piece of city.pieces) {
     const rnd = random(77 + piece.look);
     crowds.palms.add(piece.id, piece.palms.map(([x, z, size, angle]) => ({
-      x, z, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
+      x, z, y: x < city.shore ? beachHeight(city, x) - 0.05 : curb, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
       tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
     })));
     crowds.trees.add(piece.id, piece.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })));

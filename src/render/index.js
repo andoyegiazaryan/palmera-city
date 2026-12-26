@@ -22,7 +22,8 @@ export async function createView({ canvas, city, world, state, quality, person: 
 
   const assets = await loadAssets(renderer, personName, onProgress);
   const materials = createMaterials(assets);
-  materials.sand = photo(assets.textures.patch, { variation: 0.4, average: 0.135, roughness: 1 });
+  // The soft stains of plaster with the grain of rough asphalt look like sand.
+  materials.sand = photo({ ...assets.textures.plaster, normal: assets.textures.patch.normal }, { variation: 0.75, average: 0.57, roughness: 1, normalScale: 0.55 });
   materials.sand.roughnessMap = null;
 
   const scene = new THREE.Scene();

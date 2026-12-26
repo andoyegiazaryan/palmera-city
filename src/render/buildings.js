@@ -334,6 +334,12 @@ export function* writeBuildings(piece, facade, out, bricks, aircons) {
     const len = Math.hypot(dx, dz) + 0.22;
     const angle = -Math.atan2(dz, dx);
     const [x, z] = [(w.from[0] + w.to[0]) / 2, (w.from[1] + w.to[1]) / 2];
+    if (w.pier) {
+      // Stone pier that goes down into the water.
+      out.concrete.box(x, -2.6, z, len + 0.8, 2.6 + BASE + w.height, 1.6, angle, 2.4, [0.62, 0.6, 0.55], 0.5);
+      out.concrete.box(x, BASE + w.height, z, len + 1, 0.16, 1.8, angle, 2, TRIM);
+      continue;
+    }
     out.plaster.box(x, BASE, z, len, w.height, w.sea ? 0.3 : 0.22, angle, 3, w.sea ? [0.95, 0.93, 0.88] : [0.92, 0.88, 0.8], w.sea ? 0.6 : 0.55);
     out.concrete.box(x, BASE + w.height, z, len + 0.08, w.sea ? 0.1 : 0.07, w.sea ? 0.5 : 0.32, angle, 2, TRIM);
   }

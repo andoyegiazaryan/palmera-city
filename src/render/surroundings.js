@@ -1,5 +1,6 @@
 // Sky, light, haze, and everything outside the playable city: sea, beach, hills and skyline.
 import * as THREE from 'three';
+import { beachHeight } from '../data/place.js';
 import { sky } from '../data/sky.js';
 import { MeshBuilder, random } from './mesh.js';
 
@@ -124,13 +125,17 @@ export function createSurroundings(city, assets, materials) {
 
   // Beach, sloping into the sea.
   const sand = new MeshBuilder();
-  const slope = [[shore, 0.05], [shore - 16.4, -0.75], [shore - 32.4, -1.65], [shore - 53.4, -3.2]];
-  for (let i = 0; i < 3; i++) {
-    const [[x1, y1], [x0, y0]] = [slope[i], slope[i + 1]];
-    const wet = [1, 0.95, 0.62, 0.4];
-    const k = [wet[i + 1], wet[i], wet[i], wet[i + 1]];
-    sand.quad([x0, y0, 900], [x1, y1, 900], [x1, y1, -900], [x0, y0, -900], [0, 1, 0],
-      [x0 / 5, -180, x1 / 5, -180, x1 / 5, 180, x0 / 5, 180], [2.0, 1.62, 1.12], k);
+  // [distance from the shore line, how dry and light the sand is]
+  const strips = [[0, 1], [9, 1.04], [21, 0.97], [25.5, 0.66], [32.4, 0.5], [53.4, 0.34]];
+  for (let i = 1; i < strips.length; i++) {
+    const [[d1, k1], [d0, k0]] = [strips[i - 1], strips[i]];
+    const [x1, x0] = [shore - d1, shore - d0];
+    const [y1, y0] = [beachHeight(city, x1 - 1e-6), beachHeight(city, x0)];
+    // Several pieces along the shore, so the photo is not stretched.
+    for (let z = -900; z < 900; z += 300) {
+      sand.quad([x0, y0, z + 300], [x1, y1, z + 300], [x1, y1, z], [x0, y0, z], [0, 1, 0],
+        [x0 / 3.4, -(z + 300) / 3.4, x1 / 3.4, -(z + 300) / 3.4, x1 / 3.4, -z / 3.4, x0 / 3.4, -z / 3.4], [0.9, 0.735, 0.5], [k0, k1, k1, k0]);
+    }
   }
   const sandMesh = new THREE.Mesh(sand.build(), materials.sand);
   sandMesh.receiveShadow = true;
@@ -161,7 +166,7 @@ export function createSurroundings(city, assets, materials) {
         float foam = smoothstep( 0.94, 1.0, sin( ( vSea.x - ${move.toFixed(2)} ) * 0.62 + sin( vSea.y * 0.07 ) * 1.4 - time * 0.55 ) ) * smoothstep( -122.0, -98.0, vSea.x - ${move.toFixed(2)} );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8 ), foam * 0.75 );`);
   };
-  sea.position.set(-1796 + move, -1.35, 0);
+  sea.position.set(-1796 + move, city.beach.sea, 0);
   group.add(sea);
 
   // Hills: a bent strip of land behind the city, blue with distance.
