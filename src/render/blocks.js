@@ -27,8 +27,8 @@ export function createBlocks(city, state, assets, materials, light) {
   const props = createProps(assets, city);
   const smash = createSmashView(state, assets.models, materials);
   const far = buildFar(city);
-  group.add(far, props.group, smash.group);
-  for (const o of [group, far, props.group, smash.group]) o.matrixAutoUpdate = false;
+  group.add(...far.meshes, props.group, smash.group);
+  for (const o of [group, ...far.meshes, props.group, smash.group]) o.matrixAutoUpdate = false;
 
   const entries = city.pieces.map((piece) => ({ piece, base: null, close: null, shown: false }));
   const byId = new Map(entries.map((e) => [e.piece.id, e]));
@@ -269,14 +269,16 @@ export function createBlocks(city, state, assets, materials, light) {
     },
 
     update(seconds, eye, look, level, all) {
-      const { detail } = level;
+      const { detail, ground } = level;
       for (let n = 0; n < entries.length; n++) {
         const e = entries[n];
         if (!e.base?.ready) { e.shown = false; continue; }
         const { close, base } = e;
         const d = toBounds(e.piece.bounds, eye);
         e.shown = Boolean(close?.ready) && d < detail + (e.shown ? 6 : 0);
-        if (base.middle) base.middle.visible = !e.shown;
+        // The simple city has the same ground in the same colors. Far away nobody sees the difference.
+        const parts = base.group.children;
+        for (let i = 0; i < parts.length; i++) parts[i].visible = parts[i] === base.middle ? !e.shown : d < ground;
         if (!close?.ready) continue;
         if (e.shown && later.includes(close)) stopSending(close);
         if (!close.sending) close.group.visible = e.shown;

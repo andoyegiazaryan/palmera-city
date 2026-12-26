@@ -23,8 +23,8 @@ describe('map', { concurrency: 2 }, () => {
       // On the beach road the sea is in the west. Looking west it is ahead, looking north it is on the left.
       const look = async (heading) => {
         const before = await page.evaluate((heading) => {
-          const { state } = window.__game;
-          Object.assign(state.cars[0], { x: -234.6, z: 0, heading, vx: 0, vz: 0 });
+          const { state, city } = window.__game;
+          Object.assign(state.cars[0], { x: 5.4 - city.size, z: 0, heading, vx: 0, vz: 0 });
           return state.time;
         }, heading);
         await until(page, (t) => window.__game.state.time > t + 0.3, before);
@@ -44,7 +44,7 @@ describe('map', { concurrency: 2 }, () => {
       try {
         await page.tap('#play');
         await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
-        await page.evaluate(() => Object.assign(window.__game.state.cars[0], { x: 120, z: 120, heading: 0, vx: 0, vz: 0 }));
+        await page.evaluate(() => Object.assign(window.__game.state.cars[0], { x: 240, z: 240, heading: 0, vx: 0, vz: 0 }));
         await page.tap('#pause');
         const map = await page.locator('#map').boundingBox();
         assert.ok(map.width > 280 && Math.abs(map.width - map.height) < 1, `${map.width} x ${map.height}`);
@@ -63,7 +63,7 @@ describe('map', { concurrency: 2 }, () => {
           return { x: x / n / width, y: y / n / canvas.height, n };
         });
         assert.ok(yellow.n > 30);
-        assert.ok(Math.abs(yellow.x - 0.73) < 0.03 && Math.abs(yellow.y - 0.7) < 0.03, JSON.stringify(yellow));
+        assert.ok(Math.abs(yellow.x - 0.74) < 0.03 && Math.abs(yellow.y - 0.72) < 0.03, JSON.stringify(yellow));
         assert.deepEqual(errors, []);
       } finally { await close(); }
     }

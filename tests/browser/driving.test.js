@@ -59,9 +59,14 @@ describe('driving', { concurrency: 3 }, () => {
     try {
       // Up the big ramp and into the market.
       await page.evaluate(() => {
-        const c = window.__game.state.cars[0];
-        Object.assign(c, { x: -80, z: -66, heading: 0, vx: 0, vz: 18 });
-        Object.assign(c.prev, { x: -80, z: -66, heading: 0 });
+        const { state, city } = window.__game;
+        const c = state.cars[0];
+        const [ramp] = city.pieces.find((p) => p.id === 'market-1').ramps.toSorted((a, b) => b.h - a.h);
+        const [dx, dz] = [Math.sin(ramp.angle), Math.cos(ramp.angle)];
+        const back = ramp.d / 2 + 6;
+        const start = { x: ramp.x - dx * back, z: ramp.z - dz * back, heading: ramp.angle };
+        Object.assign(c, start, { vx: dx * 18, vz: dz * 18 });
+        Object.assign(c.prev, start);
         window.__seen = { highest: 0 };
         const watch = () => { window.__seen.highest = Math.max(window.__seen.highest, c.y); requestAnimationFrame(watch); };
         watch();

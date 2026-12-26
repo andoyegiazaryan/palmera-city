@@ -41,20 +41,29 @@ export function createDistantMaterial() {
       .replace('#include <color_fragment>', `#include <color_fragment>
         if ( vKind > 0.5 ) {
           // half: half width of a window, low and high: its edges, as parts of one bay and one floor
-          vec3 size = vKind < 1.5 ? vec3( 0.206, 0.317, 0.767 ) : vKind < 2.5 ? vec3( 0.3, 0.013, 0.75 ) : vKind < 3.5 ? vec3( 0.4, 0.117, 0.883 ) : vKind < 4.5 ? vec3( 0.31, 0.2, 0.88 ) : vec3( 0.475, 0.22, 0.985 );
+          vec3 size = vKind < 1.5 ? vec3( 0.206, 0.317, 0.767 ) : vKind < 2.5 ? vec3( 0.3, 0.013, 0.75 ) : vKind < 3.5 ? vec3( 0.4, 0.117, 0.883 ) : vKind < 4.5 ? vec3( 0.31, 0.2, 0.88 ) : vec3( 0.5, 0.22, 0.985 );
           vec2 wide = max( fwidth( vCell ), 1e-4 );
           vec2 at = fract( vCell );
           float x = clamp( ( size.x - abs( at.x - 0.5 ) ) / wide.x + 0.5, 0.0, 1.0 );
           float y = clamp( ( at.y - size.y ) / wide.y + 0.5, 0.0, 1.0 ) * clamp( ( size.z - at.y ) / wide.y + 0.5, 0.0, 1.0 );
           // So far away that a window is smaller than a pixel: only the average is left.
           float blur = smoothstep( 0.35, 0.9, max( wide.x, wide.y ) );
-          glass = mix( x * y, size.x * 2.0 * ( size.z - size.y ), blur );
           float room = fract( sin( dot( floor( vCell ), vec2( 12.99, 78.23 ) ) ) * 437.5 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vKind > 4.5 ? vec3( 0.155, 0.225, 0.262 ) * ( 0.94 + room * 0.14 ) : vec3( 0.2, 0.225, 0.24 ) * ( room < 0.25 ? 1.7 : 1.0 ), glass );
+          if ( vKind > 4.5 ) {
+            // A glass tower shines everywhere. Only the colors of panes, bands and thin ribs are different,
+            // because dull lines between the panes would glitter in the sun. 0.027: half the width of a rib
+            glass = 1.0;
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.155, 0.225, 0.262 ) * ( 0.94 + room * 0.14 ), mix( y, size.z - size.y, blur ) );
+            float rib = clamp( ( 0.027 - 0.5 + abs( at.x - 0.5 ) ) / wide.x + 0.5, 0.0, min( 1.0, 0.054 / wide.x ) );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.4, 0.41, 0.42 ), step( 1.0, vCell.y ) * mix( rib, 0.054, blur ) );
+          } else {
+            glass = mix( x * y, size.x * 2.0 * ( size.z - size.y ), blur );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.225, 0.24 ) * ( room < 0.25 ? 1.7 : 1.0 ), glass );
+          }
           // Brick houses have wide dark window frames.
           if ( vKind > 3.5 && vKind < 4.5 ) { diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.055 ), glass * 0.75 ); glass *= 0.45; }
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, 0.12, glass );')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, vKind > 4.5 ? 0.06 : 0.12, glass );')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix( metalnessFactor, 0.9, glass );');
   };
   return material;
@@ -154,7 +163,7 @@ class DistantBuilder extends MeshBuilder {
     const top = curb + b.floors * FLOOR + 2 - inset;
     for (const side of Object.values(sidesOf(small))) {
       const at = (u, y) => [side.x + side.tx * u, y, side.z + side.tz * u];
-      this.face(at(0, curb), at(side.len, curb), at(side.len, top), at(0, top), [side.nx, 0, side.nz], [0.07, 0.085, 0.095], OFFICE, 0, -0.5, Math.round(side.len / 3) * 2, (top - curb) / FLOOR - 0.5);
+      this.face(at(0, curb), at(side.len, curb), at(side.len, top), at(0, top), [side.nx, 0, side.nz], [0.1, 0.14, 0.16], OFFICE, 0, -0.5, Math.round(side.len / 3) * 2, (top - curb) / FLOOR - 0.5);
     }
     this.flat(b.x - small.w / 2, b.z - small.d / 2, b.x + small.w / 2, b.z + small.d / 2, top, scale(CONCRETE, 0.53));
     this.block(b.x, b.z, b.w * 0.4 - inset, b.d * 0.35 - inset, top, top + 2.6 - inset, scale(CONCRETE, 0.7));
@@ -302,13 +311,17 @@ export function buildMiddle(piece) {
   return b.empty ? null : b.build();
 }
 
-// The whole city and the skyline behind it as one mesh. It is always there, and lies a little lower
-// and further inside than the real blocks, so loaded blocks cover it.
+// The whole city and the skyline behind it. It is always there, and lies a little lower and further
+// inside than the real blocks, so loaded blocks cover it. Four meshes, one for each quarter of the
+// city, so the quarters behind the camera are not drawn.
 export function buildFar(city) {
-  const b = new DistantBuilder();
   const { size } = city;
-  b.flat(-size - 10, -size - 10, size + 10, size + 10, -0.05, ASPHALT);
+  const quarters = [0, 1, 2, 3].map(() => new DistantBuilder());
+  const quarterAt = (x, z) => quarters[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)];
+  const half = (size + 10) / 2;
+  for (const x of [-half, half]) for (const z of [-half, half]) quarterAt(x, z).flat(x - half, z - half, x + half, z + half, -0.05, ASPHALT);
   for (const piece of city.pieces) {
+    const b = quarterAt(piece.x, piece.z);
     for (const k of piece.blocks) b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, SIDEWALK);
     piece.areas.forEach((a, i) => {
       b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, curb - 0.03 + i * 0.004, a.style === 'pavers' ? PAVERS.map((v, k) => v * (a.tint?.[k] ?? 1)) : { grass: GRASS, path: PATH }[a.style] ?? ASPHALT);
@@ -317,17 +330,22 @@ export function buildFar(city) {
     for (const c of piece.containers) b.crate(c, 0.15);
     for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.4 : 0.1, w.pier ? -2.6 : 0, curb + w.height - 0.05, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   }
-  addSkyline(b, size);
-  const mesh = new THREE.Mesh(b.build(), createDistantMaterial());
-  mesh.receiveShadow = true;
-  return mesh;
+  addSkyline(quarterAt, size);
+  const material = createDistantMaterial();
+  const meshes = quarters.map((b) => {
+    const mesh = new THREE.Mesh(b.build(), material);
+    mesh.receiveShadow = true;
+    return mesh;
+  });
+  return { meshes, material };
 }
 
 // Houses behind the ring road, and towers in the haze.
-function addSkyline(b, size) {
+function addSkyline(quarterAt, size) {
   const rnd = random(42);
   const tints = [[0.9, 0.87, 0.8], [0.8, 0.66, 0.54], [0.86, 0.8, 0.68], [0.76, 0.76, 0.76], [0.92, 0.9, 0.87]];
   const house = (x, z, w, d, floors) => {
+    const b = quarterAt(x, z);
     b.block(x, z, w, d, 0, floors * 3.1, scale(tints[Math.floor(rnd() * tints.length)], PLASTER), floors > 14 && rnd() < 0.5 ? SHOP : WINDOWS, floors);
     b.block(x + w * 0.1, z, w * 0.3, d * 0.3, floors * 3.1, floors * 3.1 + 3, scale(tints[0], PLASTER * 0.8));
   };

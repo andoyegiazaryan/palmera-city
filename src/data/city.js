@@ -608,21 +608,34 @@ const designs = {
   },
 };
 
-// The city is a square of blocks, 120 m from middle to middle. size: from the middle of the city to the
-// middle of the ring road. A copy is written as 'homes 2 1': quarter turns, and which other colors it gets. Odd colors are
-// mirrored too. A block is never next to its copy. West is the beach, south-west the old town, north-east the port.
-const size = 240;
+// The city is a square of blocks, 120 m from middle to middle. In the west lies the beach, in the middle
+// downtown, in the north-east the villas, in the south-west the old town and in the south-east the port.
+// size: from the middle of the city to the middle line of the outer streets.
+const size = 480;
+// The blocks, from the north-west to the south-east. After the name: quarter turns, and m for mirrored.
+// Rules: a block is never next to its copy, and two downtown blocks do not even touch at a corner,
+// because their brick houses have the most details. The two western columns look at the sea.
+// For now church and alleys in the first row stand where the stadium comes, and the square in the
+// middle where the tallest tower comes.
 const plan = [
-  ['beachhotels', 'shopping', 'offices', 'warehouses'],
-  ['cafes', 'market', 'downtown', 'containers'],
-  ['church', 'park', 'homes', 'villas'],
-  ['coveredmarket', 'alleys', 'square', 'terraces'],
+  ['beachhotels 0', 'cafes 2m', 'church 2', 'alleys 1m', 'villas 0', 'homes 3m', 'terraces 2', 'villas 1m'],
+  ['market 2m', 'beachhotels 0', 'downtown 1', 'shopping 0m', 'offices 3', 'park 0m', 'villas 3', 'homes 2m'],
+  ['cafes 0', 'market 0', 'shopping 2', 'offices 1m', 'downtown 0', 'terraces 1m', 'park 0', 'villas 3m'],
+  ['beachhotels 2m', 'cafes 0', 'downtown 3', 'square 0m', 'park 3', 'homes 2m', 'terraces 1', 'park 0m'],
+  ['market 0', 'beachhotels 2m', 'offices 2', 'shopping 1m', 'downtown 0', 'square 3m', 'homes 2', 'terraces 1m'],
+  ['cafes 2m', 'market 2m', 'alleys 3', 'square 2m', 'church 1', 'coveredmarket 0m', 'warehouses 3', 'containers 2m'],
+  ['alleys 2', 'church 1m', 'coveredmarket 0', 'alleys 3m', 'containers 2', 'warehouses 1m', 'containers 0', 'warehouses 3m'],
+  ['square 3', 'coveredmarket 2m', 'alleys 1', 'church 0m', 'warehouses 3', 'containers 2m', 'warehouses 1', 'containers 0m'],
 ];
 const steps = plan.map((_, i) => -size + 60 + i * 120);
+const copies = {};
 const layout = [
   ...plan.flatMap((line, j) => line.map((text, i) => {
-    const [design, turn = 0, colors = 0] = text.split(' ');
-    return { id: `${design}-${Number(colors) + 1}`, design, x: steps[i], z: steps[j], turn: Number(turn), mirror: colors % 2 === 1, colors: Number(colors) };
+    const [design, how] = text.split(' ');
+    // Every copy has other wall colors and small details.
+    const colors = copies[design] ?? 0;
+    copies[design] = colors + 1;
+    return { id: `${design}-${colors + 1}`, design, x: steps[i], z: steps[j], turn: Number(how[0]), mirror: how[1] === 'm', colors };
   })),
   ...steps.flatMap((v, i) => [
     { id: `north-${i + 1}`, design: 'edge', x: v, z: -size - 27, turn: 0, colors: i },

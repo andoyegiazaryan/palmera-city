@@ -43,7 +43,7 @@ export function createProps(assets, city) {
   let leafMaterial;
   models.tree.traverse((o) => { if (o.isMesh && o.material.name === 'leaves') { leaves(o.material, time, 0.35, 0.12); leafMaterial = o.material; o.material.envMapIntensity = 0.55; o.material.color.setScalar(1.45); o.material.alphaToCoverage = true; } });
   crowd('trees', { near: models.tree.getObjectByName('tree'), far: models.tree.getObjectByName('tree_far') });
-  crowd('lamps', { near: models.lamp, distance: 130 });
+  crowd('lamps', { near: models.lamp });
   for (const name of STREET) crowd(name, { near: models[name], distance: 90 });
   crowd('aircons', { near: models.aircon, distance: 75, shadow: false });
   const shrubMaterial = models.shrub.getObjectByProperty('isMesh', true).material;
@@ -85,8 +85,10 @@ export function createProps(assets, city) {
     removeAircons(id) { crowds.aircons.remove(id); },
     remove(id) { for (const c of streetCrowds) c.remove(id); },
     // Choosing what to draw every few pictures is enough. all: choose everything now
-    update(seconds, eye, look, { detail, plants }, all) {
-      crowds.palms.distance = crowds.trees.distance = plants;
+    update(seconds, eye, look, { detail, palms, trees, lamps }, all) {
+      crowds.palms.distance = palms;
+      crowds.trees.distance = trees;
+      crowds.lamps.distance = lamps;
       time.value = seconds;
       if (all) for (let i = 0; i < list.length; i++) list[i].update(eye, look, detail);
       else for (let i = 0; i < 3; i++) list[turn++ % list.length].update(eye, look, detail);

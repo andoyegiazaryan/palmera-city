@@ -38,8 +38,23 @@ export function stepTraffic(state, input, world, dt) {
     else count++;
   }
   if (parked > c.parked && hidden(state, world, oldest.x, oldest.z)) oldest.on = false;
+  if (count >= input.cars) return;
+  findNear(world, x, z);
   // At the start all cars come at once.
   for (let i = 0; i < (state.time < 1 ? 60 : 8) && count < input.cars; i++) if (appear(state, input, world, x, z)) count++;
+}
+
+// The lanes where a new car could come, so a big city does not have emptier streets than a small one.
+const near = [];
+function findNear(world, x, z) {
+  const { edges } = world.roads;
+  const reach = config.traffic.far + 15;
+  near.length = 0;
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    const s = Math.max(0, Math.min(e.length, (x - e.x) * e.dx + (z - e.z) * e.dz));
+    if (Math.hypot(e.x + e.dx * s - x, e.z + e.dz * s - z) < reach) near.push(i);
+  }
 }
 
 // Only some types are loaded at the same time. A type that nobody drives can be changed for another one.
@@ -65,8 +80,8 @@ function chooseTypes(state, input, dt) {
 function appear(state, input, world, x, z) {
   const c = config.traffic;
   const { edges } = world.roads;
-  if (!edges.length) return false;
-  const number = Math.floor(random(state) * edges.length);
+  if (!near.length) return false;
+  const number = near[Math.floor(random(state) * near.length)];
   const e = edges[number];
   const s = e.half + 8 + random(state) * (e.length - e.half * 2 - 24);
   const px = e.x + e.dx * s - e.dz * e.lane;

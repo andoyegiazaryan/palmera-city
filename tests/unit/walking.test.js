@@ -72,14 +72,20 @@ test('jumps over a garden wall, but not over the city wall or the sea wall', () 
     run(state, input, 6, () => { input.jumps++; });
     return state.players[0];
   };
-  assert.ok(go(66, 107, Math.PI).z < 103, 'over the garden wall');
-  assert.ok(go(8, 244, 0).z < city.limits.z1, 'the city wall stops');
-  assert.ok(go(-252, -60, -Math.PI / 2).x > city.shore - 0.1, 'the sea wall stops');
+  const low = city.walls.filter((w) => !w.sea && !w.pier && w.height < 1 && Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]) > 12);
+  assert.ok(low.length > 3);
+  const over = low.filter(({ from, to }) => {
+    const [x, z] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    return from[0] === to[0] ? go(x + 3, z, -Math.PI / 2).x < x - 1 : go(x, z + 3, Math.PI).z < z - 1;
+  });
+  assert.ok(over.length > low.length / 2, `over ${over.length} of ${low.length} garden walls`);
+  assert.ok(go(8, city.size + 4, 0).z < city.limits.z1, 'the city wall stops');
+  assert.ok(go(-city.size - 12, -60, -Math.PI / 2).x > city.shore - 0.1, 'the sea wall stops');
 });
 
 test('the beach can be reached through the openings, and deep water stops the player', () => {
-  for (const z of [-210, -150, -90, 30, 90, 210]) {
-    const state = walking(-253, z, -Math.PI / 2);
+  for (const z of [-450, -210, -150, -90, 30, 90, 210, 390]) {
+    const state = walking(-city.size - 13, z, -Math.PI / 2);
     const [p] = state.players;
     const input = { ...createInput(), moveY: 1 };
     run(state, input, 14);
@@ -93,8 +99,9 @@ test('the beach can be reached through the openings, and deep water stops the pl
 });
 
 test('nobody walks around the end of the beach', () => {
-  for (const [z, view] of [[-245, Math.PI], [245, 0]]) {
-    for (const x of [-265, -275, -285, -291]) {
+  for (const [z, view] of [[-city.size - 5, Math.PI], [city.size + 5, 0]]) {
+    for (const out of [25, 35, 45, 51]) {
+      const x = -city.size - out;
       const state = walking(x, z, view);
       run(state, { ...createInput(), moveY: 1 }, 5, (p) => { state.players[0].rest = 0; void p; });
       assert.ok(Math.abs(state.players[0].z) < city.size + 14.4, `${x}: ${state.players[0].z}`);
@@ -189,10 +196,15 @@ test('the camera moves back 2 seconds after the last drag, on foot and in the ca
 });
 
 test('fences stop the player, small things roll away, and piles fall', () => {
-  const state = walking(60 - 23.8 - 2, 60, Math.PI / 2);
+  // The middle of a garden fence: two meters in front of it, and then straight towards it.
+  const homes = city.pieces.find((p) => p.id === 'homes-1');
+  const fence = homes.smash.filter((s) => s.kind === 'fence')[7];
+  const [dx, dz] = [Math.sin(fence.angle), Math.cos(fence.angle)];
+  const state = walking(fence.x - dx * 2, fence.z - dz * 2, fence.angle);
   const [p] = state.players;
   run(state, { ...createInput(), moveY: 1 }, 2);
-  assert.ok(p.x < 36.2, `${p.x}`);
+  const gone = (p.x - fence.x) * dx + (p.z - fence.z) * dz;
+  assert.ok(gone < -0.2 && gone > -0.8, `${gone}`);
   const place = { spawn: city.spawn, smash: [{ kind: 'box', x: 0, z: 2 }, { kind: 'box', x: 0, z: 2, y: 0.51 }], solids: [], blocks: [], roads: [] };
   const small = createState(place);
   Object.assign(small.players[0], { driving: false });
@@ -205,7 +217,7 @@ test('fences stop the player, small things roll away, and piles fall', () => {
 test('wild walking never leaves the city, a building stays closed, and nobody gets stuck', () => {
   let seed = 5;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (const [x, z] of [[40, -12], [-60, -40], [-60, 50], [58, 60], [-252, 10], [118, -118], [34, -50], [95, 70]]) {
+  for (const [x, z] of [[40, -12], [-60, -40], [-60, 50], [58, 60], [-city.size - 12, 10], [118, -118], [34, -50], [95, 70], [-430, 430], [380, -400], [300, 420]]) {
     const state = walking(x, z, rnd() * 6);
     const [p] = state.players;
     const input = createInput();
