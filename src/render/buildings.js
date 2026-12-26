@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { lightweight, packNormals, random } from './mesh.js';
+import { sidesOf } from './sides.js';
+import { church, container, fountain, gableRoof, glassTower, hall } from './special.js';
 
 const FLOOR = 3;
 const BASE = config.world.curb;
@@ -8,30 +10,21 @@ const FRAME_DARK = [0.05, 0.052, 0.055];
 const FRAME_WHITE = [0.72, 0.71, 0.68];
 const TRIM = [0.8, 0.775, 0.73];
 
-// Sides of a house: start corner, direction along the wall, and normal.
-export function sidesOf(b) {
-  const [x0, x1, z0, z1] = [b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2];
-  return {
-    s: { x: x0, z: z1, tx: 1, tz: 0, nx: 0, nz: 1, len: b.w },
-    e: { x: x1, z: z1, tx: 0, tz: -1, nx: 1, nz: 0, len: b.d },
-    n: { x: x1, z: z0, tx: -1, tz: 0, nx: 0, nz: -1, len: b.w },
-    w: { x: x0, z: z0, tx: 0, tz: 1, nx: -1, nz: 0, len: b.d },
-  };
-}
-
 // Plaster houses are modeled from real wall openings: reveals, frames, sills, balconies and roofs.
 function plasterHouse(b, index, out, extras) {
   const rnd = random(index * 977 + 5);
   const height = b.floors * FLOOR;
   const sides = sidesOf(b);
   const uvShift = rnd() * 7;
+  // wall: 'bricks' for red brick, otherwise plaster.
+  const skin = b.wall === 'bricks' ? out.bricks : out.plaster;
+  const s = b.wall === 'bricks' ? 1.5 : 3.2;
   for (const [name, side] of Object.entries(sides)) {
     const at = (u, y, depth = 0) => [side.x + side.tx * u + side.nx * depth, BASE + y, side.z + side.tz * u + side.nz * depth];
     const n = [side.nx, 0, side.nz];
     const wall = (u0, y0, u1, y1, shade, depth = 0) => {
       if (u1 - u0 < 0.005 || y1 - y0 < 0.005) return;
-      const s = 3.2;
-      out.plaster.quad(at(u0, y0, depth), at(u1, y0, depth), at(u1, y1, depth), at(u0, y1, depth), n,
+      skin.quad(at(u0, y0, depth), at(u1, y0, depth), at(u1, y1, depth), at(u0, y1, depth), n,
         [uvShift + u0 / s, y0 / s, uvShift + u1 / s, y0 / s, uvShift + u1 / s, y1 / s, uvShift + u0 / s, y1 / s], b.tint, shade);
     };
     // Box on the wall: from u0 to u1, y0 to y1, standing out by depth.
@@ -47,7 +40,7 @@ function plasterHouse(b, index, out, extras) {
     // Window or door opening set into the wall.
     const opening = (u0, y0, u1, y1, bars, frame, shop) => {
       const depth = shop ? -0.3 : -0.2;
-      const q = (p1, p2, p3, p4, normal, shade) => out.plaster.quad(p1, p2, p3, p4, normal, [0, 0, 0.1, 0, 0.1, 0.6, 0, 0.6], b.tint, shade);
+      const q = (p1, p2, p3, p4, normal, shade) => skin.quad(p1, p2, p3, p4, normal, [0, 0, 0.1, 0, 0.1, 0.6, 0, 0.6], b.tint, shade);
       q(at(u0, y0, 0), at(u0, y0, depth), at(u0, y1, depth), at(u0, y1, 0), [side.tx, 0, side.tz], [0.85, 0.5, 0.42, 0.75]);
       q(at(u1, y0, depth), at(u1, y0, 0), at(u1, y1, 0), at(u1, y1, depth), [-side.tx, 0, -side.tz], [0.5, 0.85, 0.75, 0.42]);
       q(at(u0, y1, depth), at(u1, y1, depth), at(u1, y1, 0), at(u0, y1, 0), [0, -1, 0], [0.35, 0.35, 0.6, 0.6]);
@@ -164,7 +157,8 @@ function plasterHouse(b, index, out, extras) {
     out.concrete.floor(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, top + 0.02, 4, [0.55, 0.53, 0.5]);
     out.plaster.box(b.x + b.w * 0.18, top, b.z - b.d * 0.15, 4.2, 2.6, 3.4, 0, 3, b.tint, 0.6);
     for (let k = 0; k < 3; k++) extras.push({ x: b.x - b.w * 0.28 + k * 1.4, y: top + 0.32, z: b.z + b.d * 0.1, angle: 0 });
-  } else tiledRoof(b, top, out);
+  } else if (b.roof === 'gable') gableRoof(b, top, out, { rise: 0.45, walls: b.wall === 'bricks' ? 'bricks' : 'plaster', alongX: b.ridge ? b.ridge === 'x' : b.w >= b.d });
+  else tiledRoof(b, top, out);
 }
 
 // Hip roof with an overhang.
@@ -324,9 +318,17 @@ export function* writeBuildings(piece, facade, out, bricks, aircons) {
   for (const b of piece.buildings) {
     const frame = out.frames[(b.x > piece.x ? 1 : 0) + (b.z > piece.z ? 2 : 0)];
     if (b.style === 'brick') brickHouse(b, facade, out, bricks);
+    else if (b.style === 'glass') glassTower(b, { ...out, frame });
+    else if (b.style === 'hall') hall(b, { ...out, frame });
+    else if (b.style === 'church') church(b, { ...out, frame });
     else plasterHouse(b, b.look, { ...out, frame }, aircons);
     yield;
   }
+  for (const c of piece.containers) {
+    container(c, { ...out, frame: out.frames[(c.x > piece.x ? 1 : 0) + (c.z > piece.z ? 2 : 0)] });
+    yield;
+  }
+  for (const f of piece.fountains) fountain(f, out);
   for (const w of piece.walls) {
     const [dx, dz] = [w.to[0] - w.from[0], w.to[1] - w.from[1]];
     const len = Math.hypot(dx, dz) + 0.22;

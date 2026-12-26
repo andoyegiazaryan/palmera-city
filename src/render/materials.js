@@ -36,6 +36,8 @@ export function createMaterials({ textures, paint }) {
     concrete: photo(t.concrete, { variation: 0.3, average: 0.41 }),
     grass: photo(t.grass, { variation: 0.6, average: 0.2 }),
     plaster: photo(t.plaster, { variation: 0.55, average: 0.57, normalScale: 0.8 }),
+    bricks: photo(t.bricks, { variation: 0.3, average: 0.13, normalScale: 0.9 }),
+    pavers: photo(t.pavers, { variation: 0.45, average: 0.17 }),
     tiles: photo(t.tiles, { variation: 0.35, average: 0.09 }),
     wood: photo(t.wood, { side: THREE.DoubleSide }),
     pool: new THREE.MeshStandardMaterial({ color: 0x2f9fb0, roughness: 0.07, normalMap: t.plaster.normal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1 }),

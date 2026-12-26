@@ -61,14 +61,46 @@ const palms = (places) => places.map(([x, z], i) => [x, z, 0.92 + ((i * 7) % 6) 
 //   blocks     raised sidewalks with a curb: { x, z, w, d, corner }
 //   ground     the piece of road surface that belongs to it, half of the streets around the block
 //   look       number that chooses the small random details
-//   areas      flat areas on the block. style: grass, path or parking
+//   areas      flat areas on the block. style: grass, path, pavers or parking
 //   buildings  style brick: made from the apartment facade parts, 3 m wide each. style plaster: see render/buildings.js
+//              style glass: office tower. style hall: warehouse with gates. style church: its tower stands at the front
+//   containers { x, z, angle, level, tint }. level 1 stands on level 0
+//   fountains  { x, z, r }
 //   ramps      wooden jumps. They rise towards their angle
 //   walls      sea: the low wall at the beach. Nobody can climb over it
 //   palms, trees [x, z, size, turn]   lamps [x, z, angle]
 // Houses stand 5 m from the curb, palms 2 m and lamps 1 m.
 const BLOCK = [{ x: 0, z: 0, w: 100, d: 100, corner: 5 }];
 const GROUND = { x0: -60, z0: -60, x1: 60, z1: 60 };
+
+// Palms and lamps along the four streets around a block.
+const streetPalms = [
+  ...row([-47.9, -40], [-47.9, 40], 6), ...row([-32, 47.9], [40, 47.9], 6), ...row([47.9, 40], [47.9, -40], 6), ...row([32, -47.9], [-40, -47.9], 6),
+];
+const streetLamps = [
+  ...lamps([-49.1, -33], [-49.1, 33], 4, W), ...lamps([-36, 49.1], [30, 49.1], 4, S), ...lamps([49.1, -31], [49.1, 35], 4, E), ...lamps([-33, -49.1], [36, -49.1], 4, N),
+];
+// Houses wall to wall. list: [width, floors, color, more]
+const houseRow = (from, z, d, list, common = {}) => {
+  let x = from;
+  return list.map(([w, floors, tint, more = {}]) => {
+    x += w;
+    return { style: 'plaster', x: x - w / 2, z, w, d, floors, tint, roof: 'flat', ...common, ...more };
+  });
+};
+const houseColumn = (from, x, w, list, common = {}) => {
+  let z = from;
+  return list.map(([d, floors, tint, more = {}]) => {
+    z += d;
+    return { style: 'plaster', x, z: z - d / 2, w, d, floors, tint, roof: 'flat', ...common, ...more };
+  });
+};
+const PLAZA = [1.42, 1.62, 1.66];                 // light gray stone, made from the brown photo
+const SHEET = [0.62, 0.68, 0.72];
+const BOX_TINTS = [[0.62, 0.22, 0.10], [0.12, 0.26, 0.42], [0.18, 0.36, 0.26], [0.60, 0.44, 0.14], [0.55, 0.56, 0.55], [0.42, 0.12, 0.10], [0.72, 0.72, 0.68]];
+// Rows of containers, one to three high.
+const stack = (x, z, high, first, angle = 0) => Array.from({ length: high }, (_, level) => ({ x, z, level, angle: angle + (level % 2) * 0.01, tint: BOX_TINTS[(first + level * 3) % 7] }));
+const barrels = (places) => places.map(([x, z], i) => ({ kind: 'barrel', x, z, angle: i * 1.3 }));
 
 const designs = {
   downtown: {
@@ -240,6 +272,311 @@ const designs = {
     ],
   },
 
+  // ---------- Downtown
+  offices: {
+    blocks: BLOCK, ground: GROUND, look: 100,
+    areas: [{ style: 'pavers', x: 0, z: 0, w: 90, d: 90, tint: PLAZA }, { style: 'grass', x: 1, z: -22, w: 9, d: 30 }, { style: 'grass', x: -26, z: -4, w: 26, d: 14 }],
+    buildings: [
+      { style: 'glass', x: -25, z: 25, w: 30, d: 30, floors: 14 },
+      { style: 'glass', x: 26, z: -24, w: 27, d: 33, floors: 10 },
+      { style: 'glass', x: 27, z: 28, w: 30, d: 21, floors: 4 },
+      { style: 'brick', x: -28, z: -29, w: 24, d: 21, floors: 6 },
+    ],
+    palms: palms(streetPalms),
+    trees: [[1, -34, 0.66, 0.2], [1, -24, 0.7, 2.1], [1, -14, 0.64, 4.4], [-35, -4, 0.68, 1.1], [-26, -4, 0.72, 3.0], [-17, -4, 0.66, 5.2], [2, 40, 0.6, 0.9]],
+    lamps: [...streetLamps, [6, 4, S], [2, 20, W], [-12, 4, S], [30, 9, S]],
+    props: [
+      { model: 'bench', x: -4.6, z: -30, angle: W }, { model: 'bench', x: -4.6, z: -18, angle: W }, { model: 'bench', x: 6.6, z: -24, angle: E },
+      { model: 'bench', x: -31, z: 4.4, angle: S }, { model: 'bench', x: -21, z: 4.4, angle: S },
+      { model: 'planter', x: 20, z: 15.6, angle: 0 }, { model: 'planter', x: 34, z: 15.6, angle: 0 }, { model: 'hydrant', x: -45, z: 48.8, angle: 1 }, { model: 'utility', x: -14.6, z: -30, angle: E },
+    ],
+    smash: [
+      ...row([16, 3], [38, 3], 5).map(([x, z], i) => ({ kind: 'cafe', x, z: z + (i % 2) * 3.4, angle: i * 1.9 })),
+      ...cones([26, 51.6], [42, 51.6], 6),
+      { kind: 'can', x: 8, z: 10, angle: 1 }, { kind: 'can', x: -7.6, z: 12, angle: 2 }, { kind: 'can', x: 44, z: 6, angle: 3 }, { kind: 'can', x: -44, z: -12, angle: 4 },
+    ],
+  },
+
+  // Shops on all four sides, with a car park and two jumps inside
+  shopping: {
+    blocks: BLOCK, ground: GROUND, look: 120,
+    areas: [{ style: 'parking', x: 0, z: 0, w: 59, d: 59 }],
+    buildings: [
+      ...houseRow(-45, 37.5, 15, [[18, 2, CREAM, { awning: RED }], [20, 3, WHITE, { awning: BLUE }], [16, 2, CLAY, { awning: GREEN }], [22, 4, STONE, { awning: RED, balconies: ['s'] }], [14, 2, SAND, { awning: BLUE }]], { shops: ['s'] }),
+      ...houseRow(-45, -37.5, 15, [[22, 3, ROSE, { awning: GREEN }], [14, 2, WHITE, { awning: RED }], [20, 4, CREAM, { awning: BLUE, balconies: ['n'] }], [16, 2, STONE, { awning: RED }], [18, 3, CLAY, { awning: GREEN }]], { shops: ['n'] }),
+      ...houseColumn(-30, -37.5, 15, [[22, 2, SAND, { awning: BLUE }]], { shops: ['w'] }), ...houseColumn(4, -37.5, 15, [[26, 3, STONE, { awning: RED }]], { shops: ['w'] }),
+      ...houseColumn(-30, 37.5, 15, [[26, 3, WHITE, { awning: GREEN }]], { shops: ['e'] }), ...houseColumn(8, 37.5, 15, [[22, 2, CLAY, { awning: RED }]], { shops: ['e'] }),
+    ],
+    ramps: [{ x: 5, z: -17, w: 5, d: 8, h: 1.45, angle: E }, { x: -5, z: 18, w: 5, d: 8, h: 1.45, angle: W }],
+    palms: palms(streetPalms),
+    lamps: [...streetLamps, [-12, 0, W], [12, 0, E]],
+    props: [
+      { model: 'hydrant', x: -44, z: 48.8, angle: 2 }, { model: 'hydrant', x: 44, z: -48.8, angle: 5 }, { model: 'covered_car', x: -26.6, z: -24, angle: E }, { model: 'covered_car', x: 26.4, z: 24.6, angle: W },
+      { model: 'planter', x: -20, z: 45.7, angle: 0 }, { model: 'planter', x: 14, z: 45.7, angle: 0 }, { model: 'planter', x: -8, z: -45.7, angle: 0 }, { model: 'utility', x: -28.6, z: 20, angle: E },
+    ],
+    smash: [
+      ...pile(20, -17, E), ...pile(-20, 18, E), ...cones([-20, -6], [-6, -6], 5), ...cones([6, 7], [20, 7], 5),
+      ...row([-24, -27], [-10, -27], 4).map(([x, z], i) => ({ kind: 'crate', x, z, angle: i })),
+      { kind: 'can', x: -4, z: 46, angle: 1 }, { kind: 'can', x: 26, z: 46, angle: 2 }, { kind: 'can', x: -30, z: -46, angle: 3 }, { kind: 'can', x: 46, z: -10, angle: 4 }, { kind: 'can', x: -46, z: 12, angle: 0 },
+    ],
+  },
+
+  // Open square with a large fountain
+  square: {
+    blocks: BLOCK, ground: GROUND, look: 140,
+    areas: [{ style: 'pavers', x: 0, z: 0, w: 92, d: 92, tint: PLAZA }],
+    fountains: [{ x: 8, z: 9, r: 6.5 }],
+    buildings: [
+      ...houseRow(-45, -38, 14, [[18, 5, STONE], [18, 4, CREAM], [18, 5, WHITE], [18, 4, ROSE], [18, 5, SAND]], { shops: ['s', 'n'], balconies: ['s'], awning: RED }),
+      ...houseColumn(-31, -38, 14, [[25, 4, WHITE], [26, 5, CLAY], [25, 4, STONE]], { shops: ['e', 'w'], balconies: ['e'], awning: GREEN }),
+    ],
+    palms: palms([...row([47.9, 40], [47.9, -40], 6), ...row([-32, 47.9], [40, 47.9], 6)]),
+    trees: [
+      ...row([-18, 39], [30, 39], 5).map(([x, z], i) => [x, z, 0.62 + (i % 2) * 0.05, i * 1.4]), ...row([39, 30], [39, -18], 5).map(([x, z], i) => [x, z, 0.62 + (i % 2) * 0.05, i * 2.2]),
+    ],
+    lamps: [...streetLamps, [-4, -3, S], [20, -3, S], [-4, 21, N], [20, 21, N], [-20, 10, E], [8, 31, N]],
+    props: [
+      { model: 'bench', x: 8, z: -3, angle: N }, { model: 'bench', x: 8, z: 21, angle: S }, { model: 'bench', x: -4, z: 9, angle: W }, { model: 'bench', x: 20, z: 9, angle: E },
+      ...row([-12, 35.6], [24, 35.6], 4).map(([x, z]) => ({ model: 'bench', x, z, angle: N })), { model: 'hydrant', x: 44, z: 48.8, angle: 0 },
+    ],
+    smash: [
+      ...row([-24, -24], [36, -24], 8).map(([x, z], i) => ({ kind: 'cafe', x, z: z + (i % 2) * 4, angle: i * 1.7 })),
+      ...row([-25, -10], [-25, 34], 6).map(([x, z], i) => ({ kind: 'cafe', x: x + (i % 2) * 3.4, z, angle: i * 2.3 })),
+      { kind: 'can', x: -8, z: 28, angle: 1 }, { kind: 'can', x: 28, z: 28, angle: 2 }, { kind: 'can', x: 30, z: -10, angle: 3 },
+    ],
+  },
+
+  // ---------- Beach. The sea is on the side of -x.
+  beachhotels: {
+    blocks: BLOCK, ground: GROUND, look: 160,
+    areas: [
+      { style: 'grass', x: -8, z: 0, w: 74, d: 90 }, { style: 'pavers', x: 0, z: -22, w: 26, d: 17, tint: PLAZA }, { style: 'pavers', x: 0, z: 22, w: 26, d: 21, tint: PLAZA },
+      { style: 'path', x: -14, z: 1.5, w: 62, d: 6 }, { style: 'parking', x: 35, z: -16, w: 19, d: 56 },
+    ],
+    buildings: [
+      { style: 'plaster', x: -30, z: -23, w: 17, d: 41, floors: 9, tint: WHITE, balconies: ['w', 'e'], roof: 'flat', solidRail: true },
+      { style: 'plaster', x: -30, z: 25, w: 17, d: 38, floors: 12, tint: [0.92, 0.88, 0.8], balconies: ['w', 'e'], roof: 'flat', solidRail: true },
+      { style: 'plaster', x: 34, z: 32, w: 21, d: 25, floors: 2, tint: CREAM, shops: ['s', 'w', 'e'], roof: 'tiles', awning: BLUE },
+    ],
+    pools: [{ x: 0, z: -22, w: 16, d: 8 }, { x: 0, z: 22, w: 14, d: 12 }],
+    hedges: [{ from: [20, -42], to: [20, -8], height: 1.2 }, { from: [-17, 42], to: [18, 42], height: 0.8 }, { from: [-17, -42], to: [16, -42], height: 0.8 }],
+    palms: palms([...streetPalms, [-14, -34], [-16, -10], [13, -35], [15.5, -8], [-15, 10], [-15, 34], [15.6, 9], [16.6, 36], [0, -36], [0, 37], [-6, 8.4], [6, -7], [17, 24]]),
+    lamps: [...streetLamps, [-14, -4, S], [12, 6.4, N], [-14, 22, E]],
+    props: [
+      { model: 'covered_car', x: 40.6, z: -30, angle: W }, { model: 'covered_car', x: 40.6, z: -8, angle: W }, { model: 'bench', x: -46.6, z: 0, angle: W }, { model: 'bench', x: -9, z: 5.4, angle: N }, { model: 'bench', x: 3, z: 5.4, angle: N },
+      { model: 'hydrant', x: 48.8, z: 16, angle: 0 }, { model: 'planter', x: 26, z: 44.9, angle: 0 }, { model: 'planter', x: 42, z: 44.9, angle: 0 },
+    ],
+    smash: [
+      ...row([-11, -28], [-11, -16], 3).map(([x, z], i) => ({ kind: 'cafe', x, z, angle: i })), ...row([11, -28], [11, -16], 3).map(([x, z], i) => ({ kind: 'cafe', x, z, angle: i * 2 })),
+      ...row([11, 15], [11, 29], 3).map(([x, z], i) => ({ kind: 'cafe', x, z, angle: i * 1.4 })), ...cones([30, 9], [40, 9], 4), ...pile(33, -38, 0),
+      { kind: 'can', x: -19, z: 1, angle: 1 }, { kind: 'can', x: 22, z: 16, angle: 2 }, { kind: 'can', x: -45.6, z: -4, angle: 3 },
+    ],
+  },
+
+  // Small cafes under palms, and a place to jump
+  cafes: {
+    blocks: BLOCK, ground: GROUND, look: 170,
+    areas: [
+      { style: 'grass', x: 0, z: 0, w: 91, d: 91 }, { style: 'pavers', x: -28, z: 0, w: 34, d: 91, tint: PLAZA }, { style: 'path', x: 17, z: 0, w: 56, d: 7 }, { style: 'pavers', x: 22, z: -26, w: 44, d: 30, tint: PLAZA },
+    ],
+    buildings: [
+      { style: 'plaster', x: -22, z: -32, w: 15, d: 11, floors: 1, tint: WHITE, shops: ['w', 's', 'n'], roof: 'tiles', awning: RED },
+      { style: 'plaster', x: -22, z: -10, w: 13, d: 13, floors: 2, tint: CREAM, shops: ['w', 's', 'n'], balconies: ['w'], roof: 'flat', awning: BLUE },
+      { style: 'plaster', x: -22, z: 13, w: 15, d: 11, floors: 1, tint: ROSE, shops: ['w', 's', 'n'], roof: 'tiles', awning: GREEN },
+      { style: 'plaster', x: -22, z: 34, w: 13, d: 12, floors: 2, tint: WHITE, shops: ['w', 's', 'n'], balconies: ['w'], roof: 'tiles', awning: RED },
+    ],
+    ramps: [{ x: 14, z: -32, w: 5, d: 8, h: 1.45, angle: E }, { x: 30, z: -21, w: 6, d: 9, h: 1.9, angle: W }],
+    palms: palms([
+      ...streetPalms, ...row([8, 10], [40, 10], 5), ...row([12, 22], [38, 22], 4), ...row([8, 34], [40, 34], 5), [-8, -22], [-8, 2], [-8, 24], [-36, -21], [-36, 1.5], [-36, 24],
+    ]),
+    lamps: [...streetLamps, [-32, -21, W], [-32, 24, W], [0, 5, S], [30, 5, S]],
+    props: [
+      ...row([-44, -36], [-44, 36], 5).map(([x, z]) => ({ model: 'bench', x, z, angle: W })), { model: 'bench', x: 16, z: 5, angle: N }, { model: 'bench', x: 24, z: 28, angle: S }, { model: 'hydrant', x: 48.8, z: 20, angle: 1 },
+    ],
+    smash: [
+      ...[-32, -10, 13, 34].flatMap((z, k) => [[-33, z - 3], [-33.6, z + 3], [-37.4, z + 1]].map(([x, zz], i) => ({ kind: 'cafe', x, z: zz, angle: i * 2 + k }))),
+      ...stand(8, -9.5, S), ...stand(36, -8.6, S), ...cones([4, -15], [4, -36], 6),
+      { kind: 'can', x: -30, z: 2, angle: 1 }, { kind: 'can', x: 3, z: 8, angle: 2 }, { kind: 'can', x: 42, z: -8, angle: 3 },
+    ],
+  },
+
+  // ---------- Villas
+  villas: {
+    blocks: BLOCK, ground: GROUND, look: 180,
+    areas: [
+      { style: 'grass', x: 0, z: 0, w: 90, d: 90 }, { style: 'path', x: -36, z: -37.6, w: 5, d: 14 }, { style: 'path', x: 38, z: -38, w: 5, d: 13 }, { style: 'path', x: -38, z: 39, w: 5, d: 12 }, { style: 'path', x: 36.5, z: 39.6, w: 5, d: 11 },
+      { style: 'pavers', x: -28, z: -7, w: 22, d: 14, tint: PLAZA }, { style: 'pavers', x: 26, z: -2, w: 24, d: 13, tint: PLAZA }, { style: 'pavers', x: -25, z: 14.5, w: 20, d: 12, tint: PLAZA }, { style: 'pavers', x: 24, z: 14, w: 18, d: 11, tint: PLAZA },
+    ],
+    buildings: [
+      { style: 'plaster', x: -28, z: -24.5, w: 22, d: 13, floors: 2, tint: WHITE, balconies: ['s', 'n'], roof: 'tiles', solidRail: true },
+      { style: 'plaster', x: -12.5, z: -23, w: 9, d: 9, floors: 1, tint: WHITE, balconies: [], roof: 'flat' },
+      { style: 'plaster', x: 26, z: -25, w: 24, d: 13, floors: 3, tint: [0.93, 0.92, 0.9], balconies: ['s', 'e', 'w'], roof: 'flat', solidRail: true },
+      { style: 'plaster', x: 20, z: -14, w: 10, d: 9, floors: 1, tint: [0.93, 0.92, 0.9], shops: ['s'], roof: 'flat', awning: SAND },
+      { style: 'plaster', x: -25, z: 28, w: 26, d: 13, floors: 2, tint: CREAM, balconies: ['n', 's'], roof: 'tiles' },
+      { style: 'plaster', x: 24, z: 28, w: 20, d: 14, floors: 3, tint: CLAY, balconies: ['n', 's'], roof: 'tiles', solidRail: true },
+    ],
+    pools: [{ x: -28, z: -7, w: 14, d: 6 }, { x: 27, z: -2, w: 15, d: 6 }, { x: -25, z: 14.5, w: 12, d: 5 }, { x: 24, z: 14, w: 11, d: 5 }],
+    walls: [
+      { from: [-44, -44], to: [-39, -44], height: 0.9 }, { from: [-33, -44], to: [35, -44], height: 0.9 }, { from: [41, -44], to: [44, -44], height: 0.9 },
+      { from: [-44, 44], to: [-41, 44], height: 0.9 }, { from: [-35, 44], to: [33.5, 44], height: 0.9 }, { from: [39.5, 44], to: [44, 44], height: 0.9 },
+      { from: [-44, -44], to: [-44, 44], height: 0.9 }, { from: [44, -44], to: [44, 44], height: 0.9 },
+    ],
+    hedges: [
+      { from: [0, -42.8], to: [0, -6], height: 1.35 }, { from: [0, 8], to: [0, 42.8], height: 1.35 }, { from: [-42.8, 3.5], to: [-8, 3.5], height: 1.2 }, { from: [8, 5.5], to: [42.8, 5.5], height: 1.2 },
+      { from: [-32, -42.6], to: [-4, -42.6], height: 1.2 }, { from: [4, 42.6], to: [32, 42.6], height: 1.2 },
+    ],
+    palms: palms([
+      ...streetPalms, [-41, -14], [-15, -13], [-12, -4], [-41, -2], [10, -8], [40.6, -9], [40.6, 2], [12, 2], [-40, 12], [-40, 20], [-11, 12], [-10, 20], [11, 12], [12, 20], [38, 12], [40, 21],
+    ]),
+    trees: [[-8, -34, 0.68, 1.0], [8, -36, 0.66, 2.7], [-6, 32, 0.7, 4.2], [7, 34, 0.68, 5.6], [40, 32, 0.6, 0.4]],
+    lamps: streetLamps,
+    props: [{ model: 'hydrant', x: -44, z: 48.8, angle: 1 }, { model: 'utility', x: 32, z: -45, angle: N }, { model: 'covered_car', x: 38, z: -39.4, angle: S }, { model: 'bench', x: -28, z: -1.4, angle: S }],
+    smash: [
+      { kind: 'cafe', x: -19.4, z: -6, angle: 1 }, { kind: 'cafe', x: 16.6, z: -2, angle: 2 }, { kind: 'cafe', x: -33.6, z: 15, angle: 3 }, { kind: 'cafe', x: 31.6, z: 14, angle: 4 },
+      { kind: 'can', x: -39.6, z: -46, angle: 1 }, { kind: 'can', x: 41.4, z: -46, angle: 2 }, { kind: 'can', x: -34.6, z: 46, angle: 3 }, { kind: 'can', x: 33, z: 46, angle: 0 },
+    ],
+  },
+
+  // Narrow town houses with long gardens
+  terraces: {
+    blocks: BLOCK, ground: GROUND, look: 200,
+    areas: [{ style: 'grass', x: 0, z: 0, w: 90, d: 61 }, { style: 'path', x: 0, z: 0, w: 90, d: 7 }],
+    buildings: [-1, 1].flatMap((k) => houseRow(-45, k * 36.5, 11,
+      Array.from({ length: 10 }, (_, i) => [9, 3 - ((i + (k > 0 ? 1 : 0)) % 4 === 3 ? 1 : 0), [WHITE, STONE, CREAM, WHITE, ROSE][(i * 2 + (k > 0 ? 1 : 0)) % 5], (i + (k > 0 ? 1 : 0)) % 3 === 0 ? { wall: 'bricks', tint: [1, 1, 1] } : {}]),
+      { roof: 'gable', ridge: 'x' })),
+    palms: palms([...row([-47.9, -24], [-47.9, 24], 4), ...row([47.9, 24], [47.9, -24], 4)]),
+    trees: [
+      ...row([-40, -20], [40, -20], 7).map(([x, z], i) => [x, z + (i % 3) * 3, 0.5 + (i % 3) * 0.07, i * 1.9]), ...row([-34, 18], [36, 18], 6).map(([x, z], i) => [x, z + (i % 3) * 3, 0.5 + (i % 3) * 0.06, i * 2.7]),
+      ...row([-36, 47.7], [36, 47.7], 6).map(([x, z], i) => [x, z, 0.5, i]), ...row([-36, -47.7], [36, -47.7], 6).map(([x, z], i) => [x, z, 0.5, i * 1.3]),
+    ],
+    lamps: [...streetLamps, [-30, 4.2, N], [0, 4.2, N], [30, 4.2, N]],
+    props: [{ model: 'hydrant', x: 44, z: 48.8, angle: 3 }, { model: 'utility', x: -45.2, z: 4.6, angle: W }, { model: 'bench', x: -14, z: 4.6, angle: N }, { model: 'bench', x: 14, z: -4.6, angle: S }],
+    smash: [
+      ...[-27, -9, 9, 27].flatMap((x) => [...fence([x, -30.6], [x, -6.4]), ...fence([x, 6.4], [x, 30.6])]),
+      ...[[-44, -28], [-26, -10], [-8, 8], [10, 26], [28, 44]].flatMap(([a, b]) => [...fence([a, -6], [b - 4, -6]), ...fence([a + 4, 6], [b, 6])]),
+      ...row([-36, 45.6], [40, 45.6], 6).map(([x, z], i) => ({ kind: 'can', x, z, angle: i })), ...row([-40, -45.6], [36, -45.6], 6).map(([x, z], i) => ({ kind: 'can', x, z, angle: i * 2 })),
+      { kind: 'table', x: -18, z: -14, angle: 1 }, { kind: 'cafe', x: 18, z: -12, angle: 2 }, { kind: 'cafe', x: 0, z: 14, angle: 0 }, { kind: 'table', x: 34, z: 12, angle: 2 },
+    ],
+  },
+
+  // ---------- Old town
+  alleys: {
+    blocks: BLOCK, ground: GROUND, look: 230,
+    areas: [{ style: 'pavers', x: 0, z: 0, w: 94, d: 94 }],
+    buildings: [
+      ...[
+        [-36, 18, [[-35, 20, 3], [-10, 20, 2], [14, 18, 4], [37, 16, 3]]], [-12, 20, [[-37, 16, 2], [-15, 18, 3], [10, 22, 2], [36, 18, 4]]],
+        [11, 16, [[-34, 22, 4], [-8, 20, 3], [17, 18, 3], [38, 14, 2]]], [35, 20, [[-36, 18, 3], [-12, 20, 4], [12, 18, 2], [36, 18, 3]]],
+      ].flatMap(([x, w, list], c) => list.map(([z, d, floors], r) => {
+        const i = c * 4 + r;
+        const street = [...(c === 0 ? ['w'] : []), ...(c === 3 ? ['e'] : []), ...(r === 0 ? ['n'] : []), ...(r === 3 ? ['s'] : [])];
+        return {
+          style: 'plaster', x, z, w, d, floors, tint: [SAND, CREAM, ROSE, CLAY, WHITE][(i * 3) % 5], roof: i % 3 === 0 ? 'tiles' : 'gable', shops: i % 2 ? street : i % 4 === 0 ? ['s'] : [],
+          balconies: i % 5 === 2 ? street : [], awning: [RED, GREEN, BLUE][i % 3],
+        };
+      })),
+    ],
+    lamps: [...streetLamps, [-26.2, -22.5, E], [-23, 2.6, W], [-1.2, -26.4, E], [-1.4, 4, E], [2.4, 28.6, W], [22, -22, E], [22, 25, W], [-24.6, 26, E]],
+    trees: [[22, 0.6, 0.55, 1.2], [-24.6, -45.6, 0.5, 2.2]],
+    props: [{ model: 'bench', x: -25.6, z: -5, angle: E }, { model: 'bench', x: 20.4, z: 14, angle: E }, { model: 'planter', x: 0.4, z: 14, angle: E }, { model: 'planter', x: -23, z: 34, angle: E }, { model: 'hydrant', x: 45, z: 48.8, angle: 2 }],
+    smash: [
+      ...stand(-24.4, -26, E), ...stand(22, 4, E), ...stand(0.6, 24.6, S),
+      ...barrels([[-26, 10], [-25.2, 10.6], [20, -14], [20.2, -13], [1.8, -32], [24, 34], [-0.8, 38]]),
+      ...row([-22.8, 10], [-22.8, 20], 4).map(([x, z], i) => ({ kind: 'crate', x, z, angle: i })), ...row([24, -30], [24, -40], 4).map(([x, z], i) => ({ kind: 'crate', x: x - (i % 2), z, angle: i * 2 })),
+      { kind: 'cafe', x: 0.6, z: -16, angle: 1 }, { kind: 'cafe', x: 0.4, z: -11, angle: 2 }, { kind: 'cafe', x: 22, z: 40, angle: 3 }, { kind: 'can', x: -26, z: -40, angle: 1 }, { kind: 'can', x: 2.2, z: 42, angle: 2 },
+    ],
+  },
+
+  church: {
+    blocks: BLOCK, ground: GROUND, look: 260,
+    areas: [
+      { style: 'pavers', x: 0, z: 0, w: 92, d: 92 }, { style: 'grass', x: 31, z: -15, w: 26, d: 58 }, { style: 'grass', x: -17, z: -20, w: 18, d: 46 },
+    ],
+    buildings: [
+      { style: 'church', x: 5, z: -14, w: 16, d: 36, floors: 3, tint: [0.95, 0.94, 0.9], roof: 'gable', front: 's' },
+      ...houseColumn(-45, -37, 16, [[24, 3, CREAM, { roof: 'gable', ridge: 'z' }], [22, 2, ROSE, { roof: 'gable', ridge: 'z' }]], { shops: ['w'], awning: GREEN }),
+      ...houseColumn(9, -37, 16, [[18, 3, SAND, { roof: 'tiles' }], [18, 4, CLAY, { roof: 'gable', ridge: 'z' }]], { shops: ['w', 'e'], awning: RED }),
+    ],
+    fountains: [{ x: 5, z: 31, r: 3.4 }],
+    hedges: [{ from: [19, 13.4], to: [43, 13.4], height: 0.8 }, { from: [19, -43], to: [43, -43], height: 0.8 }, { from: [-9, -42.6], to: [-25, -42.6], height: 0.8 }],
+    palms: palms([[-16, 6], [26, 20]]),
+    trees: [
+      [24, -36, 1.0, 0.3], [37, -30, 1.05, 1.7], [26, -20, 0.95, 3.3], [38, -13, 1.0, 5.0], [25, -4, 0.98, 2.2], [37, 5, 0.9, 4.1], [-17, -34, 0.8, 0.9], [-18, -20, 0.85, 2.8], [-16, -6, 0.75, 4.8],
+      [-14, 22, 0.6, 1.0], [-14, 38, 0.6, 2.0], [24, 26, 0.62, 3.0], [24, 38, 0.6, 4.0],
+    ],
+    lamps: [...streetLamps, [-3, 17, S], [13, 17, S], [-3, 40, N], [13, 40, N], [18, -14, E]],
+    props: [
+      { model: 'bench', x: -3.4, z: 26, angle: W }, { model: 'bench', x: -3.4, z: 35, angle: W }, { model: 'bench', x: 13.4, z: 26, angle: E }, { model: 'bench', x: 13.4, z: 35, angle: E }, { model: 'bench', x: 31, z: -8, angle: S },
+      { model: 'hydrant', x: 48.8, z: 30, angle: 1 },
+    ],
+    smash: [
+      ...stand(32, 24, W), ...stand(32, 33, W), ...stand(39, 28, E), ...row([-25, 14], [-25, 40], 5).map(([x, z], i) => ({ kind: 'cafe', x: x + (i % 2) * 3, z, angle: i * 1.6 })),
+      { kind: 'can', x: 17, z: 20, angle: 1 }, { kind: 'can', x: -8, z: 44, angle: 2 }, { kind: 'can', x: 40, z: 42, angle: 3 },
+    ],
+  },
+
+  // Brick market hall with stalls around it
+  coveredmarket: {
+    blocks: BLOCK, ground: GROUND, look: 280,
+    areas: [{ style: 'pavers', x: 0, z: 0, w: 93, d: 93 }],
+    buildings: [
+      { style: 'hall', wall: 'bricks', x: 0, z: 0, w: 48, d: 22, floors: 3, tint: [1, 1, 1], gates: ['n', 's'], gateTint: [0.09, 0.2, 0.14] },
+      ...houseRow(-45, -38, 14, [[16, 3, CREAM, { roof: 'gable', awning: RED }], [20, 2, CLAY, { roof: 'tiles', awning: GREEN }], [18, 4, WHITE, { roof: 'gable', awning: BLUE }], [20, 3, ROSE, { roof: 'tiles', awning: RED }], [16, 2, SAND, { roof: 'gable', awning: GREEN }]], { shops: ['n', 's'] }),
+    ],
+    palms: palms([...row([-32, 47.9], [40, 47.9], 6)]),
+    trees: [[-38, -20, 0.7, 1], [38, -20, 0.7, 2], [-38, 40, 0.66, 3], [38, 40, 0.66, 4], [-38, 4, 0.7, 5], [38, 4, 0.7, 0]],
+    lamps: [...streetLamps, [-28, 14.6, N], [28, 14.6, N], [-28, -14.6, S], [28, -14.6, S], [0, 37.6, N]],
+    props: [{ model: 'bench', x: -36, z: 12, angle: E }, { model: 'bench', x: 36, z: 12, angle: W }, { model: 'utility', x: -25, z: 7, angle: W }, { model: 'hydrant', x: -44, z: 48.8, angle: 4 }],
+    smash: [
+      ...row([-24, 21], [24, 21], 7).flatMap(([x, z]) => stand(x, z, S)), ...row([-27, 32], [27, 32], 8).flatMap(([x, z]) => stand(x, z, N)), ...row([-20, -21], [20, -21], 5).flatMap(([x, z]) => stand(x, z, S)),
+      ...row([-28, 26.5], [28, 26.5], 10).map(([x, z], i) => ({ kind: 'crate', x, z: z + (i % 2) * 1.2, angle: i })), ...barrels([[25.4, -6], [26.2, -5.2], [25.6, 5], [-25.6, -4], [-26.4, -4.8]]),
+      ...pile(-34, 24, E), ...pile(34, 26, E), { kind: 'can', x: -16, z: 14, angle: 1 }, { kind: 'can', x: 16, z: 14, angle: 2 }, { kind: 'can', x: 0, z: -14.6, angle: 3 },
+    ],
+  },
+
+  // ---------- Port and industry
+  warehouses: {
+    blocks: BLOCK, ground: GROUND, look: 300,
+    areas: [{ style: 'parking', plain: true, x: 0, z: 0, w: 95, d: 95 }],
+    buildings: [
+      { style: 'hall', x: -24, z: -27, w: 36, d: 26, floors: 3, tint: SHEET, gates: ['s', 'n'], gateTint: [0.16, 0.25, 0.36] },
+      { style: 'hall', wall: 'bricks', x: 24, z: -27, w: 34, d: 26, floors: 3, tint: [1, 1, 1], gates: ['s', 'n'], gateTint: [0.32, 0.12, 0.07] },
+      { style: 'hall', x: -26, z: 29, w: 34, d: 24, floors: 2, tint: [0.78, 0.74, 0.64], gates: ['n', 's'], gateTint: [0.17, 0.3, 0.2] },
+      { style: 'plaster', wall: 'bricks', x: 31, z: 33, w: 20, d: 14, floors: 2, tint: [1, 1, 1], roof: 'flat' },
+    ],
+    ramps: [{ x: 6, z: 2, w: 6, d: 9, h: 1.9, angle: E }, { x: 4, z: 30, w: 5, d: 8, h: 1.45, angle: N }],
+    lamps: [...streetLamps, [0, -12, S], [-44, 2, E], [44, 6, W], [16, 40, W]],
+    props: [
+      { model: 'barrier', x: -8, z: -6, angle: 0.1 }, { model: 'barrier', x: -10, z: -6.2, angle: -0.1 }, { model: 'barrier', x: 38, z: 12, angle: 0.4 }, { model: 'barrier', x: 40, z: 11.4, angle: 0.1 },
+      { model: 'covered_car', x: 24, z: 20, angle: E }, { model: 'covered_car', x: -42, z: 8, angle: S }, { model: 'utility', x: 0, z: -30, angle: S }, { model: 'hydrant', x: 44, z: 48.8, angle: 2 },
+    ],
+    smash: [
+      ...pile(20, 2, E), ...pile(28, 5, E), ...pile(-34, 12, 0), ...pile(-20, -10, 0),
+      ...barrels([[-4, -36], [-3.2, -36.6], [-2.4, -36], [-3.4, -35], [16, 24], [16.8, 24.6], [17.4, 23.8], [-6.6, 20], [-6.4, 21], [40, -10], [40.8, -9.2]]),
+      ...row([-14, 6], [-30, 6], 6).map(([x, z], i) => ({ kind: 'crate', x, z: z + (i % 3), angle: i })), ...cones([14, -8], [34, -8], 6), ...cones([-26, 44.6], [-8, 44.6], 5),
+      ...row([4, 14], [4, 18], 2).map(([x, z], i) => ({ kind: 'crate', x: x + i, z, angle: i })),
+    ],
+  },
+
+  containers: {
+    blocks: BLOCK, ground: GROUND, look: 320,
+    areas: [{ style: 'parking', plain: true, x: 0, z: 0, w: 95, d: 95 }],
+    buildings: [{ style: 'plaster', x: 37, z: 1, w: 14, d: 9, floors: 2, tint: [0.88, 0.88, 0.85], roof: 'flat' }],
+    containers: [-38, -14, 15, 38].flatMap((z, r) => [-38, -31, -24, -17, 10, 17, 24, 31, 38].flatMap((x, i) => ((i * 5 + r * 3) % 7 === 0 ? [] : stack(x, z, 1 + ((i * 3 + r * 5) % 3), i + r * 2))))
+      .concat(stack(-41, 0, 2, 3, E), stack(-36.6, 0, 1, 5, E), stack(-4, -36, 1, 1, E), stack(-4, 36, 2, 4, E)),
+    ramps: [{ x: 4, z: -26, w: 5, d: 8, h: 1.45, angle: E }, { x: -8, z: 26.5, w: 5, d: 8, h: 1.45, angle: W }],
+    lamps: [...streetLamps, [-3, -14, S], [-3, 15, S], [26, 0, W]],
+    props: [
+      { model: 'barrier', x: 3, z: 44, angle: 0 }, { model: 'barrier', x: 5, z: 44, angle: 0 }, { model: 'barrier', x: 28, z: 6, angle: E }, { model: 'barrier', x: 28, z: -4, angle: E }, { model: 'utility', x: 29.6, z: 2, angle: W }, { model: 'hydrant', x: -44, z: 48.8, angle: 1 },
+      { model: 'covered_car', x: 20, z: 3, angle: S },
+    ],
+    smash: [
+      ...barrels([[-10, -9], [-9.2, -9.6], [-10.4, -8], [6, 20], [6.8, 20.6], [30, -8.6], [-22, 32], [-21.2, 32.6], [40, 30]]),
+      ...pile(20, -26, E), ...pile(-24, 26.5, E), ...pile(-16, 2, 0.3), ...cones([-20, -3], [8, -3], 8),
+      ...row([-34, -26], [-18, -26], 5).map(([x, z], i) => ({ kind: 'crate', x, z: z + (i % 2), angle: i })), ...row([14, 26], [36, 26], 5).map(([x, z], i) => ({ kind: 'crate', x, z: z + (i % 2), angle: i * 2 })),
+    ],
+  },
+
   // The far side of the ring road. All of these look towards +z, or towards the corner at -x and +z.
   edge: {
     blocks: [{ x: 0, z: 0, w: 120, d: 34, corner: 0.05 }], ground: { x0: -60, z0: 17, x1: 60, z1: 27 }, look: 27,
@@ -267,18 +604,19 @@ const designs = {
 };
 
 // The city is a square of blocks, 120 m from middle to middle. size: from the middle of the city to the
-// middle of the ring road. A block is never next to its copy. Each copy is turned or mirrored and has other colors.
+// middle of the ring road. A copy is written as 'homes 2 1': quarter turns, and which other colors it gets. Odd colors are
+// mirrored too. A block is never next to its copy. West is the beach, south-west the old town, north-east the port.
 const size = 240;
 const plan = [
-  ['downtown 1 1', 'park 1 1', 'homes 1 1', 'market 1 1'],
-  ['homes 2 2', 'market 0 0', 'downtown 0 0', 'park 2 2'],
-  ['market 2 2', 'park 0 0', 'homes 0 0', 'downtown 2 2'],
-  ['park 3 3', 'downtown 3 3', 'market 3 3', 'homes 3 3'],
+  ['beachhotels', 'shopping', 'offices', 'warehouses'],
+  ['cafes', 'market', 'downtown', 'containers'],
+  ['church', 'park', 'homes', 'villas'],
+  ['coveredmarket', 'alleys', 'square', 'terraces'],
 ];
 const steps = plan.map((_, i) => -size + 60 + i * 120);
 const layout = [
   ...plan.flatMap((line, j) => line.map((text, i) => {
-    const [design, turn, colors] = text.split(' ');
+    const [design, turn = 0, colors = 0] = text.split(' ');
     return { id: `${design}-${Number(colors) + 1}`, design, x: steps[i], z: steps[j], turn: Number(turn), mirror: colors % 2 === 1, colors: Number(colors) };
   })),
   ...steps.flatMap((v, i) => [

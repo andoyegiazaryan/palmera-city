@@ -71,6 +71,7 @@ export const config = {
       crate: { r: 0.45, half: 0.2, mass: 0.018, lift: 3, tall: 0.5 },
       fruit: { r: 0.42, half: 0.15, mass: 0.012, lift: 4, tall: 0.3 },
       can: { r: 0.4, half: 0.28, mass: 0.02, lift: 3.2, tall: 0.9 },
+      barrel: { r: 0.42, half: 0.28, mass: 0.026, lift: 3, tall: 0.95 },
       fence: { r: 0.85, half: 0.08, mass: 0.022, lift: 2.6, tall: 1.08, solid: [2.02, 0.1] },
       table: { r: 0.9, half: 0.2, mass: 0.03, lift: 2.4, tall: 0.95, solid: [2, 0.9] },
       cafe: { r: 0.8, half: 0.3, mass: 0.03, lift: 2.8, tall: 0.9, solid: [0.8, 0.8] },

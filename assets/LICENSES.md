@@ -21,6 +21,8 @@
 | `models/box-1.glb` | [Cardboard Box 01](https://polyhaven.com/a/cardboard_box_01), simplified | Poly Haven | CC0 |
 | `models/table-1.glb` | [Painted Wooden Table](https://polyhaven.com/a/painted_wooden_table), simplified | Poly Haven | CC0 |
 | `models/cafe-1.glb` | [Outdoor Table Chair Set 01](https://polyhaven.com/a/outdoor_table_chair_set_01), simplified | Poly Haven | CC0 |
+| `models/barrel-1.glb` | [Barrel 01](https://polyhaven.com/a/Barrel_01), simplified | Poly Haven | CC0 |
+| `models/barrier-1.glb` | [Concrete Road Barrier 02](https://polyhaven.com/a/concrete_road_barrier_02), simplified | Poly Haven | CC0 |
 | `models/covered_car-1.glb` | [Covered Car](https://polyhaven.com/a/covered_car), simplified | Poly Haven | CC0 |
 | `models/fruit-1.glb` | [Plastic Crate 02](https://polyhaven.com/a/plastic_crate_02), [Apple 01](https://polyhaven.com/a/food_apple_01), [Lime 01](https://polyhaven.com/a/food_lime_01), simplified and combined | Poly Haven | CC0 |
 | `textures/asphalt-*` | [Asphalt 02](https://polyhaven.com/a/asphalt_02) | Poly Haven | CC0 |
@@ -29,6 +31,8 @@
 | `textures/concrete-*` | [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001) | Poly Haven | CC0 |
 | `textures/plaster-*` | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) | Poly Haven | CC0 |
 | `textures/tiles-*` | [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02) | Poly Haven | CC0 |
+| `textures/bricks-*` | [Red Brick](https://polyhaven.com/a/red_brick) | Poly Haven | CC0 |
+| `textures/pavers-*` | [Square Concrete Pavers](https://polyhaven.com/a/square_concrete_pavers) | Poly Haven | CC0 |
 | `textures/grass-*` | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Poly Haven | CC0 |
 | `textures/wood-*` | [Wood Planks Grey](https://polyhaven.com/a/wood_planks_grey) | Poly Haven | CC0 |
 | `sky/*` | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Poly Haven | CC0 |

@@ -35,6 +35,7 @@ export function* writeGround(piece, streets, out) {
   for (const g of piece.areas) {
     const [x0, z0, x1, z1] = [g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2];
     if (g.style === 'grass') out.grass.floor(x0, z0, x1, z1, curb + 0.02, 3.4, [0.5, 0.68, 0.36]);
+    else if (g.style === 'pavers') out.pavers.floor(x0, z0, x1, z1, curb + 0.024, 2.4, g.tint ?? [1, 0.97, 0.92]);
     else if (g.style === 'path') out.sidewalk.floor(x0, z0, x1, z1, curb + 0.032, 3, [0.72, 0.69, 0.62]);
     else out.asphalt.floor(x0, z0, x1, z1, curb + 0.02, 2.7, [0.86, 0.86, 0.87]);
   }
@@ -149,7 +150,7 @@ function writePaint(piece, streets, b) {
   }
   // Parking bays along the two long sides.
   for (const p of piece.areas) {
-    if (p.style !== 'parking') continue;
+    if (p.style !== 'parking' || p.plain) continue;
     for (let z = p.z - p.d / 2 + 1.5; z < p.z + p.d / 2; z += 2.75) {
       b.floor(p.x - p.w / 2 + 0.2, z - 0.05, p.x - p.w / 2 + 5, z + 0.05, curb + 0.034, S, WHITE);
       b.floor(p.x + p.w / 2 - 5, z - 0.05, p.x + p.w / 2 - 0.2, z + 0.05, curb + 0.034, S, WHITE);

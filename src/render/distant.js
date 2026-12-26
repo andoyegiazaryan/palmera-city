@@ -2,8 +2,9 @@
 // roofs and ground. Its windows are painted by the shader, so a house needs about 20 triangles.
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { sidesOf } from './buildings.js';
+import { churchTower } from '../data/place.js';
 import { MeshBuilder, Numbers, random } from './mesh.js';
+import { sidesOf } from './sides.js';
 
 const FLOOR = 3;
 const { curb } = config.world;
@@ -24,6 +25,9 @@ const WINDOWS = 1;
 const DOORS = 2;               // glass doors to balconies
 const SHOP = 3;
 const TALL = 4;                // the larger windows of brick houses
+const OFFICE = 5;              // all glass
+const RED = [0.25, 0.1, 0.06];
+const PAVERS = [0.21, 0.15, 0.1];
 
 export function createDistantMaterial() {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
@@ -37,7 +41,7 @@ export function createDistantMaterial() {
       .replace('#include <color_fragment>', `#include <color_fragment>
         if ( vKind > 0.5 ) {
           // half: half width of a window, low and high: its edges, as parts of one bay and one floor
-          vec3 size = vKind < 1.5 ? vec3( 0.206, 0.317, 0.767 ) : vKind < 2.5 ? vec3( 0.3, 0.013, 0.75 ) : vKind < 3.5 ? vec3( 0.4, 0.117, 0.883 ) : vec3( 0.31, 0.2, 0.88 );
+          vec3 size = vKind < 1.5 ? vec3( 0.206, 0.317, 0.767 ) : vKind < 2.5 ? vec3( 0.3, 0.013, 0.75 ) : vKind < 3.5 ? vec3( 0.4, 0.117, 0.883 ) : vKind < 4.5 ? vec3( 0.31, 0.2, 0.88 ) : vec3( 0.475, 0.22, 0.985 );
           vec2 wide = max( fwidth( vCell ), 1e-4 );
           vec2 at = fract( vCell );
           float x = clamp( ( size.x - abs( at.x - 0.5 ) ) / wide.x + 0.5, 0.0, 1.0 );
@@ -46,9 +50,9 @@ export function createDistantMaterial() {
           float blur = smoothstep( 0.35, 0.9, max( wide.x, wide.y ) );
           glass = mix( x * y, size.x * 2.0 * ( size.z - size.y ), blur );
           float room = fract( sin( dot( floor( vCell ), vec2( 12.99, 78.23 ) ) ) * 437.5 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.225, 0.24 ) * ( room < 0.25 ? 1.7 : 1.0 ), glass );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vKind > 4.5 ? vec3( 0.155, 0.225, 0.262 ) * ( 0.94 + room * 0.14 ) : vec3( 0.2, 0.225, 0.24 ) * ( room < 0.25 ? 1.7 : 1.0 ), glass );
           // Brick houses have wide dark window frames.
-          if ( vKind > 3.5 ) { diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.055 ), glass * 0.75 ); glass *= 0.45; }
+          if ( vKind > 3.5 && vKind < 4.5 ) { diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.055 ), glass * 0.75 ); glass *= 0.45; }
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, 0.12, glass );')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix( metalnessFactor, 0.9, glass );');
@@ -94,8 +98,10 @@ class DistantBuilder extends MeshBuilder {
   // inset: smaller than the real house, so it hides inside when both are there.
   // rich: with balconies and shops, for the middle distance
   house(b, { inset = 0, rich = false } = {}) {
+    if (b.style === 'glass') { this.office(b, inset); return; }
+    if (b.style === 'hall' || b.style === 'church') { this.shed(b, inset); return; }
     const brick = b.style === 'brick';
-    const color = brick ? BRICK : scale(b.tint, PLASTER);
+    const color = brick ? BRICK : b.wall === 'bricks' ? RED : scale(b.tint, PLASTER);
     const small = { ...b, w: b.w - inset * 2, d: b.d - inset * 2 };
     const height = b.floors * FLOOR;
     const flat = brick || b.roof === 'flat';
@@ -139,7 +145,84 @@ class DistantBuilder extends MeshBuilder {
     if (flat) {
       this.flat(x0, z0, x1, z1, rich && !brick ? top - 0.7 : top, scale(CONCRETE, 0.53));
       if (!brick) this.block(b.x + b.w * 0.18, b.z - b.d * 0.15, 4.2 - inset, 3.4 - inset, curb + height, curb + height + 2.6 - inset, color);
-    } else this.hip(b, curb + height - inset, 0.65 - inset);
+    } else if (b.roof === 'gable') this.gable(b, curb + height - inset, { rise: 0.45, over: 0.5 - inset, color, roof: TILES, alongX: b.ridge ? b.ridge === 'x' : b.w >= b.d });
+    else this.hip(b, curb + height - inset, 0.65 - inset);
+  }
+
+  office(b, inset) {
+    const small = { ...b, w: b.w - inset * 2, d: b.d - inset * 2 };
+    const top = curb + b.floors * FLOOR + 2 - inset;
+    for (const side of Object.values(sidesOf(small))) {
+      const at = (u, y) => [side.x + side.tx * u, y, side.z + side.tz * u];
+      this.face(at(0, curb), at(side.len, curb), at(side.len, top), at(0, top), [side.nx, 0, side.nz], [0.07, 0.085, 0.095], OFFICE, 0, -0.5, Math.round(side.len / 3) * 2, (top - curb) / FLOOR - 0.5);
+    }
+    this.flat(b.x - small.w / 2, b.z - small.d / 2, b.x + small.w / 2, b.z + small.d / 2, top, scale(CONCRETE, 0.53));
+    this.block(b.x, b.z, b.w * 0.4 - inset, b.d * 0.35 - inset, top, top + 2.6 - inset, scale(CONCRETE, 0.7));
+  }
+
+  // Warehouses and the church.
+  shed(b, inset) {
+    const church = b.style === 'church';
+    const color = b.wall === 'bricks' ? RED : scale(b.tint, PLASTER);
+    const height = b.floors * FLOOR;
+    const small = { ...b, w: b.w - inset * 2, d: b.d - inset * 2 };
+    for (const [name, side] of Object.entries(sidesOf(small))) {
+      const at = (u, y, out = 0) => [side.x + side.tx * u + side.nx * out, y, side.z + side.tz * u + side.nz * out];
+      const n = [side.nx, 0, side.nz];
+      this.face(at(0, curb), at(side.len, curb), at(side.len, curb + height), at(0, curb + height), n, color);
+      const gates = b.gates?.includes(name) ? Math.max(1, Math.round(side.len / 11)) : 0;
+      for (let i = 0; i < gates; i++) {
+        const c = ((i + 0.5) * side.len) / gates;
+        this.face(at(c - 2.3, curb, 0.04), at(c + 2.3, curb, 0.04), at(c + 2.3, curb + 4.4, 0.04), at(c - 2.3, curb + 4.4, 0.04), n, scale(b.gateTint ?? [0.2, 0.3, 0.4], 0.85));
+      }
+      if (church && side.len > 14) {
+        const count = Math.floor(side.len / 5);
+        for (let i = 0; i < count; i++) {
+          const c = ((i + 0.5) * side.len) / count;
+          this.face(at(c - 0.65, curb + 2.4, 0.06), at(c + 0.65, curb + 2.4, 0.06), at(c + 0.65, curb + 6, 0.06), at(c - 0.65, curb + 6, 0.06), n, [0.12, 0.14, 0.17]);
+        }
+      } else if (!church && height > 6.2) {
+        const y = curb + height - 1.5;
+        this.face(at(1, y, 0.06), at(side.len - 1, y, 0.06), at(side.len - 1, y + 0.95, 0.06), at(1, y + 0.95, 0.06), n, color, SHOP, 0, 0.12, Math.floor(side.len / 2), 0.88);
+      }
+    }
+    const alongX = church ? b.front === 'e' || b.front === 'w' : b.w >= b.d;
+    this.gable(b, curb + height - inset, { rise: church ? 0.55 : 0.16, over: 0.45 - inset, color, roof: church ? TILES : scale(CONCRETE, b.wall === 'bricks' ? 0.43 : 0.64), alongX });
+    if (!church) return;
+    const t = churchTower(b);
+    const high = curb + height + 11;
+    this.block(t.x, t.z, t.w - inset * 2, t.d - inset * 2, curb, high - inset, color);
+    for (const side of Object.values(sidesOf({ ...t, w: t.w - inset * 2, d: t.d - inset * 2 }))) {
+      const at = (u, y) => [side.x + side.tx * u + side.nx * 0.05, y, side.z + side.tz * u + side.nz * 0.05];
+      const m = side.len / 2;
+      this.face(at(m - 0.85, high - 4.4), at(m + 0.85, high - 4.4), at(m + 0.85, high - 1.8), at(m - 0.85, high - 1.8), [side.nx, 0, side.nz], [0.12, 0.14, 0.17]);
+      this.face(at(m - 1, high - 8.6), at(m + 1, high - 8.6), at(m + 1, high - 6.6), at(m - 1, high - 6.6), [side.nx, 0, side.nz], [0.43, 0.42, 0.39]);
+    }
+    const o = t.w / 2 + 0.4 - inset;
+    const y = high - inset;
+    const c = [[-o, o], [o, o], [o, -o], [-o, -o]].map(([x, z]) => [t.x + x, y, t.z + z]);
+    const len = Math.hypot(o, 6);
+    [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([nx, nz], i) => this.face(c[i], c[(i + 1) % 4], [t.x, y + 6, t.z], [t.x, y + 6, t.z], [(nx * 6) / len, o / len, (nz * 6) / len], TILES));
+  }
+
+  // Roof with two slopes, the same shape as in render/special.js.
+  gable(b, y, { rise, over, color, roof, alongX }) {
+    const half = (alongX ? b.d : b.w) / 2;
+    const len = (alongX ? b.w : b.d) / 2;
+    const h = half * rise * 2;
+    const drop = over * rise * 2;
+    const at = (p, up, q) => (alongX ? [b.x + p, y + up, b.z + q] : [b.x + q, y + up, b.z - p]);
+    const way = (p, up, q) => (alongX ? [p, up, q] : [q, up, -p]);
+    const [e, f] = [len + over, half + over];
+    const slope = Math.hypot(f, h + drop);
+    const [k, m] = [f / slope, (h + drop) / slope];
+    this.face(at(-e, -drop, f), at(e, -drop, f), at(e, h, 0), at(-e, h, 0), way(0, k, m), roof);
+    this.face(at(e, -drop, -f), at(-e, -drop, -f), at(-e, h, 0), at(e, h, 0), way(0, k, -m), roof);
+    const inside = len - 0.4 + Math.max(0, over);
+    for (const d of [-1, 1]) {
+      const [a, c] = d > 0 ? [half - 0.4, -half + 0.4] : [-half + 0.4, half - 0.4];
+      this.face(at(inside * d, 0, a), at(inside * d, 0, c), at(inside * d, h - 0.4, 0), at(inside * d, h - 0.4, 0), way(d, 0, 0), color);
+    }
   }
 
   block(x, z, w, d, y0, y1, color, kind = PLAIN, floors = 0) {
@@ -148,6 +231,19 @@ class DistantBuilder extends MeshBuilder {
       this.face(at(0, y0), at(side.len, y0), at(side.len, y1), at(0, y1), [side.nx, 0, side.nz], color, kind, 0, 0, Math.round(side.len / 3.4), floors);
     }
     this.flat(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y1, scale(CONCRETE, 0.53));
+  }
+
+  crate(c, inset) {
+    const [cos, sin] = [Math.cos(c.angle ?? 0), Math.sin(c.angle ?? 0)];
+    const [w, d] = [3.03 - inset, 1.22 - inset];
+    const y = curb + (c.level ?? 0) * 2.59;
+    const at = (x, up, z) => [c.x + x * cos + z * sin, y + up, c.z - x * sin + z * cos];
+    const color = scale(c.tint, PLASTER);
+    const h = 2.59 - inset;
+    for (const [x, z, p, q] of [[0, 1, [-w, d], [w, d]], [1, 0, [w, d], [w, -d]], [0, -1, [w, -d], [-w, -d]], [-1, 0, [-w, -d], [-w, d]]]) {
+      this.face(at(p[0], 0, p[1]), at(q[0], 0, q[1]), at(q[0], h, q[1]), at(p[0], h, p[1]), [x * cos + z * sin, 0, -x * sin + z * cos], scale(color, 0.9));
+    }
+    this.face(at(-w, h, d), at(w, h, d), at(w, h, -d), at(-w, h, -d), [0, 1, 0], scale(color, 0.85));
   }
 
   // Tiled roof, the same shape as in render/buildings.js.
@@ -189,6 +285,11 @@ export function buildMiddle(piece) {
     b.block(p.x, p.z, p.w + 0.8, p.d + 0.8, curb, curb + 0.42, scale(CONCRETE, 0.8));
     b.flat(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, curb + 0.44, [0.03, 0.34, 0.43]);
   }
+  for (const c of piece.containers) b.crate(c, 0);
+  for (const f of piece.fountains) {
+    b.block(f.x, f.z, f.r * 1.7, f.r * 1.7, curb, curb + 0.6, scale(CONCRETE, 0.85));
+    b.block(f.x, f.z, f.r * 0.7, f.r * 0.7, curb, curb + 2.1, scale(CONCRETE, 0.85));
+  }
   for (const r of piece.ramps) {
     const [cos, sin] = [Math.cos(r.angle), Math.sin(r.angle)];
     const at = (across, along, y) => [r.x + cos * across + sin * along, curb + 0.02 + y, r.z - sin * across + cos * along];
@@ -210,9 +311,10 @@ export function buildFar(city) {
   for (const piece of city.pieces) {
     for (const k of piece.blocks) b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, SIDEWALK);
     piece.areas.forEach((a, i) => {
-      b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, curb - 0.03 + i * 0.004, { grass: GRASS, path: PATH }[a.style] ?? ASPHALT);
+      b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, curb - 0.03 + i * 0.004, a.style === 'pavers' ? PAVERS.map((v, k) => v * (a.tint?.[k] ?? 1)) : { grass: GRASS, path: PATH }[a.style] ?? ASPHALT);
     });
     for (const house of piece.buildings) b.house(house, { inset: 0.4 });
+    for (const c of piece.containers) b.crate(c, 0.15);
     for (const w of piece.walls) b.bar(w.from, w.to, 0.1, 0, curb + w.height - 0.05, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   }
   addSkyline(b, size);

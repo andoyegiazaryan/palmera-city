@@ -17,6 +17,8 @@ const SETS = {
   plaster: { from: 'painted_plaster_wall', size: 1024, color: (i) => i.modulate({ saturation: 0.35, brightness: 1.22 }) },
   wood: { from: 'wood_planks_grey', size: 512, color: (i) => i.modulate({ saturation: 0.7, brightness: 1.35 }) },
   tiles: { from: 'clay_roof_tiles_02', size: 1024, color: (i) => i.modulate({ saturation: 0.62, brightness: 1.0 }) },
+  bricks: { from: 'red_brick', size: 1024, color: (i) => i.modulate({ saturation: 0.88, brightness: 0.82 }), normalSize: 512 },
+  pavers: { from: 'square_concrete_pavers', size: 1024, color: (i) => i.modulate({ saturation: 0.6, brightness: 1.15 }), normalSize: 512 },
   grass: { from: 'leafy_grass', size: 1024, color: (i) => i.modulate({ saturation: 0.9, brightness: 0.95, hue: 8 }) },
 };
 

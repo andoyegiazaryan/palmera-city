@@ -7,11 +7,11 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // A changed file gets a new number, because phones keep old files.
 const MODELS = {
   car: 1, palm: 2, tree: 2, facade: 2, bench: 1, lamp: 1, hydrant: 1, can: 1, utility: 1, aircon: 1, planter: 1, shrub: 1,
-  cone: 1, crate: 1, box: 1, fruit: 1, table: 1, cafe: 1, covered_car: 1,
+  cone: 1, crate: 1, box: 1, fruit: 1, table: 1, cafe: 1, covered_car: 1, barrel: 1, barrier: 1,
 };
 const PEOPLE = { man: 1, boy: 1 };
 const MOVES = 'assets/models/moves-1.glb';
-const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood'];
+const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood', 'bricks', 'pavers'];
 
 // person: only the chosen one is loaded. loadPerson gets another one later.
 export async function loadAssets(renderer, person, onProgress) {

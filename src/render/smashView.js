@@ -45,7 +45,7 @@ export function createSmashView(state, models, materials) {
   const cloth = materials.plaster.clone();
   Object.assign(cloth, { side: THREE.DoubleSide, name: 'cloth', onBeforeCompile() {}, customProgramCacheKey: () => 'cloth' });
   const sources = {
-    ...Object.fromEntries(['cone', 'box', 'crate', 'fruit', 'can', 'table', 'cafe'].map((name) => [name, models[name]])),
+    ...Object.fromEntries(['cone', 'box', 'crate', 'fruit', 'can', 'table', 'cafe', 'barrel'].map((name) => [name, models[name]])),
     fence: fenceModel(materials.wood), canopy: canopyModel(materials.wood, cloth),
   };
   const kinds = new Map();

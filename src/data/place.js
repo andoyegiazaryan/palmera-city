@@ -1,7 +1,7 @@
 // Turns designs and a layout into pieces with positions in the city.
 import { config } from '../config.js';
 
-const LISTS = ['blocks', 'areas', 'buildings', 'ramps', 'walls', 'hedges', 'pools', 'palms', 'trees', 'lamps', 'props', 'smash'];
+const LISTS = ['blocks', 'areas', 'buildings', 'containers', 'fountains', 'ramps', 'walls', 'hedges', 'pools', 'palms', 'trees', 'lamps', 'props', 'smash'];
 
 // Other wall and awning colors for copies of a design.
 const TINTS = [[0.93, 0.80, 0.62], [0.95, 0.94, 0.91], [0.84, 0.66, 0.54], [0.90, 0.87, 0.80], [0.80, 0.60, 0.50], [0.86, 0.72, 0.55], [0.82, 0.83, 0.80], [0.90, 0.76, 0.58]];
@@ -35,6 +35,8 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
     pools: all('pools', box),
     ramps: all('ramps', turned),
     props: all('props', turned),
+    containers: all('containers', turned),
+    fountains: all('fountains', spot),
     walls: all('walls', line),
     hedges: all('hedges', line),
     palms: all('palms', ([px, pz, ...rest]) => [...at(px, pz), ...rest]),
@@ -43,8 +45,10 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
     // look: chooses the small random details of the house
     buildings: all('buildings', (h, i) => {
       const out = { ...box(h), look: look + i };
-      for (const list of ['detail', 'balconies', 'shops']) if (h[list]) out[list] = h[list].map(side);
-      if (colors && h.tint) out.tint = TINTS[(i * 3 + colors * 2) % TINTS.length];
+      for (const list of ['detail', 'balconies', 'shops', 'gates']) if (h[list]) out[list] = h[list].map(side);
+      if (h.front) out.front = side(h.front);
+      if (h.ridge && turn % 2) out.ridge = h.ridge === 'x' ? 'z' : 'x';
+      if (colors && h.tint && h.style === 'plaster' && h.wall !== 'bricks') out.tint = TINTS[(i * 3 + colors * 2) % TINTS.length];
       if (colors && h.awning) out.awning = AWNINGS[(i + colors) % AWNINGS.length];
       return out;
     }),
@@ -60,6 +64,13 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
   piece.smash = all('smash', turned).map((s) => ({ ...s, piece: id, y: (s.y ?? 0) + (raised(s) ? config.world.curb : 0) }));
   piece.solids = solidsOf(piece);
   return piece;
+}
+
+// The clock tower stands in front of the church.
+export function churchTower({ x, z, w, d, front = 's' }) {
+  const size = 6.4;
+  const [dx, dz] = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[front];
+  return { x: x + dx * (w / 2 + size / 2), z: z + dz * (d / 2 + size / 2), w: size, d: size };
 }
 
 export function place({ designs, layout, ...rest }) {
@@ -80,7 +91,7 @@ function solidsOf(piece) {
     return { x: (from[0] + to[0]) / 2, z: (from[1] + to[1]) / 2, w: Math.hypot(dx, dz) + d, d, angle: -Math.atan2(dz, dx) };
   };
   const size = {
-    hydrant: { r: 0.25 }, utility: { w: 0.95, d: 0.45 }, bench: { w: 2.4, d: 0.7 }, planter: { w: 0.92, d: 0.42 }, covered_car: { w: 1.9, d: 4.5 },
+    hydrant: { r: 0.25 }, utility: { w: 0.95, d: 0.45 }, bench: { w: 2.4, d: 0.7 }, planter: { w: 0.92, d: 0.42 }, covered_car: { w: 1.9, d: 4.5 }, barrier: { w: 1.6, d: 0.46 },
   };
   // Sides and back of a ramp. Cars on the ramp pass over them.
   const rampSides = (r) => {
@@ -92,6 +103,9 @@ function solidsOf(piece) {
   };
   return [
     ...piece.buildings.map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, angle: 0, tall: true })),
+    ...piece.buildings.filter((b) => b.style === 'church').map((b) => ({ ...churchTower(b), angle: 0, tall: true })),
+    ...piece.containers.filter((c) => !c.level).map((c) => ({ x: c.x, z: c.z, w: 6.06, d: 2.44, angle: c.angle, tall: true })),
+    ...piece.fountains.map((f) => ({ x: f.x, z: f.z, r: f.r + 0.12 })),
     // rise: height of the top edge. The player can jump over low ones.
     ...piece.walls.map((w) => (w.sea ? line(w.from, w.to, 0.4) : { ...line(w.from, w.to, 0.25), rise: config.world.curb + w.height })),
     ...piece.hedges.map((h) => ({ ...line(h.from, h.to, 0.8), rise: config.world.curb + h.height })),

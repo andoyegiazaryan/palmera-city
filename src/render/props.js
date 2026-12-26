@@ -23,7 +23,7 @@ function leaves(material, time, strength, lift = 0.45) {
   };
 }
 
-const STREET = ['hydrant', 'utility', 'bench', 'planter', 'covered_car'];
+const STREET = ['hydrant', 'utility', 'bench', 'planter', 'covered_car', 'barrier'];
 
 // The shared models of all blocks. Blocks add their plants and things, and take them out again.
 export function createProps(assets, city) {

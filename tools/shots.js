@@ -1,4 +1,5 @@
 // Takes review pictures: node tools/shots.js [name...]. Saved in screenshots/.
+// node tools/shots.js blocks [design...]: every block design from above and from the street, on one sheet each.
 import { mkdirSync } from 'node:fs';
 import { webkit } from 'playwright';
 import { serve } from './serve.js';
@@ -18,6 +19,17 @@ const VIEWS = {
   ring: { car: [234.6, 40, Math.PI] },
   meadow: { car: [-20, 58, -Math.PI / 2] },
   street: { car: [5.4, 200, Math.PI] },
+  alley: { car: [-86, 150, Math.PI / 2], from: [-85, 1.9, 151], to: [-81, 2.6, 170], fov: 65 },
+  chapel: { car: [-166, 104, Math.PI], from: [-168, 1.9, 104], to: [-176, 8, 70], fov: 65 },
+  stalls: { car: [-156, 206.5, -Math.PI / 2] },
+  fountain: { car: [84, 206, -2.4], from: [84, 2.2, 208], to: [66, 3, 186], fov: 62 },
+  offices: { car: [61, -150, Math.PI], from: [66, 2, -152], to: [48, 9, -180], fov: 68 },
+  yard2: { car: [170, -178, Math.PI / 2] },
+  lanes: { car: [184, -86, -Math.PI / 2] },
+  villa: { car: [203, 70, Math.PI], from: [196, 2, 72], to: [208, 3, 40], fov: 62 },
+  gardens: { car: [160, 180, Math.PI / 2], from: [150, 2.4, 180], to: [180, 3, 172], fov: 62 },
+  beach: { car: [-234.6, -180, Math.PI], from: [-238, 2.4, -168], to: [-215, 9, -205], fov: 66 },
+  cafe: { car: [-222, -52, Math.PI], from: [-219, 1.9, -78], to: [-203, 2.4, -92], fov: 62 },
   above: { car: [20, -5.4, -Math.PI / 2], from: [330, 210, 330], to: [0, 0, 0], fov: 50 },
   car: { car: [14, -5.4, -Math.PI / 2], from: [9.2, 1.15, -1.4], to: [14, 0.62, -5.4], fov: 40 },
   rear: { car: [14, -5.4, -Math.PI / 2], from: [18.6, 1.5, -8.1], to: [13.8, 0.6, -5.2], fov: 40 },
@@ -32,7 +44,22 @@ page.on('pageerror', (e) => console.log('pageerror', e.stack?.slice(0, 600)));
 await page.goto(`${url}?test=1&lang=en`);
 await page.waitForFunction(() => window.__game?.view || !document.getElementById('load-error').hidden, null, { timeout: 45000 });
 console.log(await page.evaluate(() => window.__game.view ? 'loaded' : 'LOAD FAILED'));
-const names = process.argv.slice(2);
+let names = process.argv.slice(2);
+if (names[0] === 'blocks') {
+  const { city } = await import('../src/data/city.js');
+  const wanted = names.slice(1);
+  names = [];
+  for (const key of Object.keys(VIEWS)) delete VIEWS[key];
+  const seen = new Set();
+  for (const p of city.pieces) {
+    const design = p.id.replace(/-\d+$/, '');
+    if (p.ground.x1 - p.ground.x0 < 119 || p.ground.z1 - p.ground.z0 < 119 || seen.has(design) || (wanted.length && !wanted.includes(design))) continue;
+    seen.add(design);
+    const { x, z } = p;
+    VIEWS[`block-${design}-1`] = { car: [x + 54.6, z + 20, Math.PI], from: [x + 62, 62, z + 78], to: [x, -4, z + 4], fov: 60 };
+    VIEWS[`block-${design}-2`] = { car: [x + 30, z + 54.6, -Math.PI / 2], from: [x + 49, 3.2, z + 57], to: [x - 6, 5.5, z + 22], fov: 62 };
+  }
+}
 for (const [name, v] of Object.entries(VIEWS)) {
   if (names.length && !names.includes(name)) continue;
   const stats = await page.evaluate((shot) => {

@@ -13,7 +13,7 @@ import { createProps, writeHedgeCores, writeHedges } from './props.js';
 import { createSmashView } from './smashView.js';
 
 const ORDER = { decal: 1, paint: 2 };
-const CASTS = ['plaster', 'concrete', 'wood'];               // the rest is flat, thin, or has a caster next to it
+const CASTS = ['plaster', 'bricks', 'concrete', 'wood'];               // the rest is flat, thin, or has a caster next to it
 const STAGES = ['base', 'close'];
 
 // Distance on the ground to the outline of something: 0 inside.
@@ -38,8 +38,8 @@ export function createBlocks(city, state, assets, materials, light) {
 
   // Only one stage is built at a time, so all blocks share the same builders.
   const makeBuilders = (names) => Object.fromEntries(names.map((name) => [name, new MeshBuilder({ alpha: name === 'decal' })]));
-  const baseBuilders = makeBuilders(['asphalt', 'sidewalk', 'grass', 'paint']);
-  const closeBuilders = makeBuilders(['concrete', 'plaster', 'glass', 'tiles', 'pool', 'wood', 'decal', 'coat']);
+  const baseBuilders = makeBuilders(['asphalt', 'sidewalk', 'grass', 'pavers', 'paint']);
+  const closeBuilders = makeBuilders(['concrete', 'plaster', 'bricks', 'glass', 'tiles', 'pool', 'wood', 'decal', 'coat']);
   closeBuilders.frames = [0, 1, 2, 3].map(() => new MeshBuilder());
   const emptied = (out) => {
     for (const builder of Object.values(out).flat()) builder.reset();

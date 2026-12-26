@@ -439,6 +439,8 @@ const PROPS = {
   cafe: ['outdoor_table_chair_set_01', /./, 1100, 512],
   covered_car: ['covered_car', /./, 1500, 512],
   shrub: ['shrub_04', /./, 420, 512],
+  barrel: ['Barrel_01', /./, 420, 512],
+  barrier: ['concrete_road_barrier_02', /./, 260, 512],
 };
 
 async function prop(key) {

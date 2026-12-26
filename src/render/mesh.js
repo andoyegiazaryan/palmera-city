@@ -128,6 +128,16 @@ export class MeshBuilder {
     this.triangle(at, at + 2, at + 3);
   }
 
+  // Any flat shape without dents. uvs: one pair per corner
+  polygon(points, normal, uvs, tint = WHITE) {
+    let first = 0;
+    points.forEach((p, k) => {
+      const at = this.corner(p[0], p[1], p[2], normal, uvs[k][0], uvs[k][1], tint[0], tint[1], tint[2]);
+      if (k === 0) first = at;
+      if (k > 1) this.triangle(first, at - 1, at);
+    });
+  }
+
   // Flat shape around a middle. points: [x, z] pairs. scale: meters per texture tile
   fan(x, z, points, y, scale, tint) {
     const at = this.corner(x, y, z, UP, x / scale, -z / scale, tint[0], tint[1], tint[2]);
