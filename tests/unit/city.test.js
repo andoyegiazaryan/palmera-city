@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { config } from '../../src/config.js';
 import { city } from '../../src/data/city.js';
+import { place } from '../../src/data/place.js';
 import { findDeepest } from '../../src/sim/collision.js';
 import { createWorld, rampHeight, stepWorld } from '../../src/sim/world.js';
 import { createInput, createState } from '../../src/state.js';
@@ -83,4 +84,49 @@ test('wild driving never leaves the city and never ends inside a building', () =
     }
     assert.ok(moved > 200, `only ${moved.toFixed(0)} m in run ${run}`);
   }
+});
+
+test('a design gives the same block wherever it stands', () => {
+  const designs = {
+    a: {
+      block: { w: 100, d: 100, corner: 5 }, ground: { x0: -60, z0: -60, x1: 60, z1: 60 }, look: 3,
+      buildings: [{ style: 'plaster', x: 10, z: -20, w: 10, d: 12, floors: 2 }], walls: [{ from: [0, 0], to: [10, 0], height: 1 }],
+      palms: [[-40, 5, 1, 2]], smash: [{ kind: 'cone', x: 0, z: 30 }, { kind: 'cone', x: 0, z: 55 }],
+    },
+  };
+  const two = place({ spawn: city.spawn, roads: [], designs, layout: [{ id: 'one', design: 'a', x: 0, z: 0 }, { id: 'two', design: 'a', x: 120, z: 240 }] });
+  const [one, other] = two.pieces;
+  assert.deepEqual([other.buildings[0].x, other.buildings[0].z, other.buildings[0].look], [130, 220, one.buildings[0].look]);
+  assert.deepEqual(other.walls[0], { from: [120, 240], to: [130, 240], height: 1 });
+  assert.deepEqual(other.palms[0], [80, 245, 1, 2]);
+  assert.deepEqual(two.smash.map((s) => s.y), [config.world.curb, 0, config.world.curb, 0]);
+  assert.equal(two.solids.length, one.solids.length * 2);
+  assert.deepEqual(designs.a.buildings[0].x, 10, 'the design itself is not changed');
+  const state = createState(two);
+  assert.deepEqual(state.smashGroups.map((g) => [g.piece, g.from, g.to]), [['one', 0, 2], ['two', 2, 4]]);
+});
+
+test('no two pieces of ground overlap, and every road lies on one', () => {
+  for (const { from, to } of city.roads) {
+    for (let t = 0.02; t < 1; t += 0.02) {
+      const [x, z] = [from[0] + (to[0] - from[0]) * t + 1, from[1] + (to[1] - from[1]) * t + 1];
+      const under = city.pieces.filter(({ ground: g }) => x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1);
+      assert.equal(under.length, 1, `${x}, ${z}: ${under.map((p) => p.id)}`);
+    }
+  }
+});
+
+test('nothing solid stands on a road', () => {
+  for (const { from, to } of city.roads) {
+    for (let i = 0; i <= 240; i++) {
+      const [x, z] = [from[0] + ((to[0] - from[0]) * i) / 240, from[1] + ((to[1] - from[1]) * i) / 240];
+      assert.ok(!findDeepest(world.grid, x, z, 5, {}), `${x}, ${z}`);
+    }
+  }
+});
+
+test('grass is grass, but not on its paths', () => {
+  assert.equal(world.onGrass(-30, 30), true);
+  assert.equal(world.onGrass(-60, 30), false);
+  assert.equal(world.onGrass(0, 0), false);
 });

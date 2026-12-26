@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { createGrid, findDeepest } from './collision.js';
+import { createGrid, createLookup, findDeepest } from './collision.js';
 import { stepCar } from './car.js';
 import { stepSmash } from './smash.js';
 
@@ -27,14 +27,18 @@ export function rampHeight(ramp, x, z) {
 export function createWorld(city) {
   const grid = createGrid(city.solids, config.world.gridCell);
   const tall = createGrid(city.solids.filter((s) => s.tall), config.world.gridCell);
-  const ramps = city.ramps ?? [];
+  const blocksAt = createLookup(city.blocks, config.world.lookupCell);
+  const rampsAt = createLookup(city.ramps ?? [], config.world.gridCell);
+  const areasAt = createLookup(city.areas ?? [], config.world.lookupCell);
   const spot = { nx: 0, nz: 0, depth: 0 };
 
   const flat = (x, z) => {
-    for (let i = 0; i < city.blocks.length; i++) if (blockDistance(city.blocks[i], x, z) < 0) return config.world.curb;
+    const blocks = blocksAt(x, z);
+    for (let i = 0; i < blocks.length; i++) if (blockDistance(blocks[i], x, z) < 0) return config.world.curb;
     return 0;
   };
   const ramp = (x, z) => {
+    const ramps = rampsAt(x, z);
     let top = -1;
     for (let i = 0; i < ramps.length; i++) top = Math.max(top, rampHeight(ramps[i], x, z));
     return top;
@@ -44,6 +48,18 @@ export function createWorld(city) {
     grid,
     groundHeight: (x, z) => flat(x, z) + Math.max(0, ramp(x, z)),
     onRamp: (x, z) => ramp(x, z) >= 0,
+    // True on grass that has no path or parking on top of it.
+    onGrass(x, z) {
+      const areas = areasAt(x, z);
+      let grass = false;
+      for (let i = 0; i < areas.length; i++) {
+        const a = areas[i];
+        if (Math.abs(x - a.x) >= a.w / 2 || Math.abs(z - a.z) >= a.d / 2) continue;
+        if (a.style !== 'grass') return false;
+        grass = true;
+      }
+      return grass;
+    },
     blocked: (x, z) => findDeepest(grid, x, z, 0.15, spot, 0),
     // True when a building is at this point. Used by the camera.
     inBuilding: (x, z, radius) => findDeepest(tall, x, z, radius, spot, 0),

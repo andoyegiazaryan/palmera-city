@@ -1,6 +1,5 @@
-import * as THREE from 'three';
 import { config } from '../config.js';
-import { MeshBuilder, random } from './mesh.js';
+import { random } from './mesh.js';
 
 const WHITE = [0.74, 0.73, 0.69];
 const YELLOW = [0.78, 0.47, 0.05];
@@ -23,72 +22,53 @@ function outline(block, inset) {
   return points;
 }
 
-export function createGround(city, materials) {
-  const group = new THREE.Group();
-  const add = (builder, material, { receive = true, order = 0 } = {}) => {
-    const mesh = new THREE.Mesh(builder.build(), material);
-    mesh.receiveShadow = receive;
-    mesh.renderOrder = order;
-    mesh.castShadow = material === materials.wood;
-    group.add(mesh);
-  };
+// Writes the ground of one piece of the city into the builders of its materials.
+export function* writeGround(piece, streets, out) {
+  const g0 = piece.ground;
+  out.asphalt.floor(g0.x0, g0.z0, g0.x1, g0.z1, 0, 2.7);
 
-  const road = new MeshBuilder();
-  const g0 = city.ground;
-  road.floor(g0.x0 - 1, g0.z0 - 1, g0.x1 + 1, g0.z1 + 1, 0, 2.7);
-  add(road, materials.asphalt);
-
-  const walk = new MeshBuilder();
-  const curbs = new MeshBuilder();
-  for (const block of city.blocks) {
-    const outer = outline(block, 0);
-    const inner = outline(block, CURB);
-    let along = 0;
-    for (let i = 0; i < outer.length; i++) {
-      const j = (i + 1) % outer.length;
-      const [a, b, c, d] = [outer[i], outer[j], inner[j], inner[i]];
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (len < 1e-4) continue;
-      const n = [(b[1] - a[1]) / len, 0, -(b[0] - a[0]) / len];
-      const u0 = along / 1.6;
-      const u1 = (along + len) / 1.6;
-      const tint = [0.72, 0.7, 0.66];
-      curbs.quad([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], curb, a[1]], [b[0], curb, b[1]], n, [u1, 0, u0, 0, u0, 0.1, u1, 0.1], tint, [0.45, 0.45, 0.9, 0.9]);
-      curbs.quad([b[0], curb, b[1]], [a[0], curb, a[1]], [d[0], curb, d[1]], [c[0], curb, c[1]], [0, 1, 0], [u1, 0.1, u0, 0.1, u0, 0.3, u1, 0.3], tint);
-      along += len;
-    }
-    // Sidewalk surface: a fan around the center.
-    const at = walk.p.length / 3;
-    const push = (x, z) => { walk.p.push(x, curb, z); walk.n.push(0, 1, 0); walk.t.push(x / 3, -z / 3); walk.c.push(0.66, 0.645, 0.61); };
-    push(block.x, block.z);
-    inner.forEach(([x, z]) => push(x, z));
-    for (let i = 0; i < inner.length; i++) walk.i.push(at, at + 1 + ((i + 1) % inner.length), at + 1 + i);
+  const walk = out.sidewalk;
+  const curbs = out.concrete;
+  const { block } = piece;
+  const outer = outline(block, 0);
+  const inner = outline(block, CURB);
+  let along = 0;
+  for (let i = 0; i < outer.length; i++) {
+    const j = (i + 1) % outer.length;
+    const [a, b, c, d] = [outer[i], outer[j], inner[j], inner[i]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 1e-4) continue;
+    const n = [(b[1] - a[1]) / len, 0, -(b[0] - a[0]) / len];
+    const u0 = along / 1.6;
+    const u1 = (along + len) / 1.6;
+    const tint = [0.72, 0.7, 0.66];
+    curbs.quad([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], curb, a[1]], [b[0], curb, b[1]], n, [u1, 0, u0, 0, u0, 0.1, u1, 0.1], tint, [0.45, 0.45, 0.9, 0.9]);
+    curbs.quad([b[0], curb, b[1]], [a[0], curb, a[1]], [d[0], curb, d[1]], [c[0], curb, c[1]], [0, 1, 0], [u1, 0.1, u0, 0.1, u0, 0.3, u1, 0.3], tint);
+    along += len;
   }
-  add(walk, materials.sidewalk);
-  add(curbs, materials.concrete);
+  // Sidewalk surface: a fan around the center.
+  const at = walk.p.length / 3;
+  const push = (x, z) => { walk.p.push(x, curb, z); walk.n.push(0, 1, 0); walk.t.push(x / 3, -z / 3); walk.c.push(0.66, 0.645, 0.61); };
+  push(block.x, block.z);
+  inner.forEach(([x, z]) => push(x, z));
+  for (let i = 0; i < inner.length; i++) walk.i.push(at, at + 1 + ((i + 1) % inner.length), at + 1 + i);
 
-  const grass = new MeshBuilder();
-  const paths = new MeshBuilder();
-  const parking = new MeshBuilder();
-  for (const g of city.areas) {
+  for (const g of piece.areas) {
     const [x0, z0, x1, z1] = [g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2];
-    if (g.style === 'grass') grass.floor(x0, z0, x1, z1, curb + 0.02, 3.4, [0.5, 0.68, 0.36]);
-    else if (g.style === 'path') paths.floor(x0, z0, x1, z1, curb + 0.032, 3, [0.72, 0.69, 0.62]);
-    else parking.floor(x0, z0, x1, z1, curb + 0.02, 2.7, [0.86, 0.86, 0.87]);
+    if (g.style === 'grass') out.grass.floor(x0, z0, x1, z1, curb + 0.02, 3.4, [0.5, 0.68, 0.36]);
+    else if (g.style === 'path') out.sidewalk.floor(x0, z0, x1, z1, curb + 0.032, 3, [0.72, 0.69, 0.62]);
+    else out.asphalt.floor(x0, z0, x1, z1, curb + 0.02, 2.7, [0.86, 0.86, 0.87]);
   }
-  add(grass, materials.grass);
-  add(paths, materials.sidewalk);
-  add(parking, materials.asphalt);
-  addWater(city, materials, add);
-  addRamps(city, materials, add);
-
-  add(roadWear(city), materials.decal, { order: 1 });
-  add(roadPaint(city), materials.paint, { order: 2 });
-  return group;
+  writePools(piece, out);
+  writeRamps(piece, out.wood);
+  yield;
+  writeWear(piece, streets, out.decal);
+  yield;
+  writePaint(piece, streets, out.paint);
 }
 
 // Places where two roads meet, with the directions that have a road.
-export function junctions(roads) {
+function junctions(roads) {
   const list = [];
   for (const h of roads.filter((r) => r.from[1] === r.to[1])) {
     for (const v of roads.filter((r) => r.from[0] === r.to[0])) {
@@ -100,29 +80,41 @@ export function junctions(roads) {
   return list;
 }
 
-// Lane lines, crossings and stop lines.
-function roadPaint(city) {
-  const b = new MeshBuilder();
-  const S = 3.1;
-  const y = 0.012;
+// Cuts the roads at their junctions. Every part belongs to the first piece that it touches.
+export function splitStreets(city) {
+  const streets = new Map(city.pieces.map((p) => [p.id, { sections: [], junctions: [] }]));
+  const ownerOf = (x, z) => streets.get(city.pieces.find(({ ground: g }) => x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1).id);
   const cross = junctions(city.roads);
+  for (const j of cross) ownerOf(j.x, j.z).junctions.push(j);
   for (const road of city.roads) {
     const vertical = road.from[0] === road.to[0];
     const c = vertical ? road.from[0] : road.from[1];
-    const cuts = cross.filter((j) => (vertical ? j.x : j.z) === c).map((j) => (vertical ? j.z : j.x)).sort((p, q) => p - q);
+    const cuts = cross.filter((j) => (vertical ? j.x : j.z) === c).map((j) => (vertical ? j.z : j.x))
+      .filter((v) => v >= road.from[vertical ? 1 : 0] && v <= road.to[vertical ? 1 : 0]).sort((p, q) => p - q);
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const mid = (cuts[i] + cuts[i + 1]) / 2;
+      ownerOf(vertical ? c : mid, vertical ? mid : c).sections.push({ vertical, c, from: cuts[i], to: cuts[i + 1], width: road.width });
+    }
+  }
+  return streets;
+}
+
+// Lane lines, crossings and stop lines.
+function writePaint(piece, streets, b) {
+  const S = 3.1;
+  const y = 0.012;
+  for (const { vertical, c, from: start, to: end, width: roadWidth } of streets.sections) {
     const strip = (side, from, to, width, color) => {
       if (vertical) b.floor(c + side - width / 2, from, c + side + width / 2, to, y, S, color);
       else b.floor(from, c + side - width / 2, to, c + side + width / 2, y, S, color);
     };
-    for (let i = 0; i + 1 < cuts.length; i++) {
-      const [from, to] = [cuts[i] + 11.6, cuts[i + 1] - 11.6];
-      strip(-0.16, from, to, 0.12, YELLOW);
-      strip(0.16, from, to, 0.12, YELLOW);
-      strip(-road.width / 2 + 0.55, from, to, 0.11, WHITE);
-      strip(road.width / 2 - 0.55, from, to, 0.11, WHITE);
-    }
+    const [from, to] = [start + 11.6, end - 11.6];
+    strip(-0.16, from, to, 0.12, YELLOW);
+    strip(0.16, from, to, 0.12, YELLOW);
+    strip(-roadWidth / 2 + 0.55, from, to, 0.11, WHITE);
+    strip(roadWidth / 2 - 0.55, from, to, 0.11, WHITE);
   }
-  for (const j of cross) {
+  for (const j of streets.junctions) {
     if (j.e + j.w + j.s + j.n < 3) continue;            // no crossing at the city's corners
     for (const [open, dx, dz] of [[j.e, 1, 0], [j.w, -1, 0], [j.s, 0, 1], [j.n, 0, -1]]) {
       if (!open) continue;
@@ -138,7 +130,7 @@ function roadPaint(city) {
     }
   }
   // Parking bays along the two long sides.
-  for (const p of city.areas) {
+  for (const p of piece.areas) {
     if (p.style !== 'parking') continue;
     for (let z = p.z - p.d / 2 + 1.5; z < p.z + p.d / 2; z += 2.75) {
       b.floor(p.x - p.w / 2 + 0.2, z - 0.05, p.x - p.w / 2 + 5, z + 0.05, curb + 0.034, S, WHITE);
@@ -149,27 +141,21 @@ function roadPaint(city) {
       b.floor(x - 0.05, p.z - p.d * 0.3, x + 0.05, p.z + p.d * 0.3, curb + 0.034, S, WHITE);
     }
   }
-  return b;
 }
 
-function addWater(city, materials, add) {
-  const rim = new MeshBuilder();
-  const water = new MeshBuilder();
+function writePools(piece, out) {
   const tint = [0.8, 0.77, 0.7];
-  for (const p of city.pools) {
+  for (const p of piece.pools) {
     for (const [dx, dz, w, d] of [[0, 1, p.w + 0.8, 0.4], [0, -1, p.w + 0.8, 0.4], [1, 0, 0.4, p.d], [-1, 0, 0.4, p.d]]) {
-      rim.box(p.x + dx * (p.w / 2 + 0.2), curb, p.z + dz * (p.d / 2 + 0.2), w, 0.42, d, 0, 1.4, tint, 0.65);
+      out.concrete.box(p.x + dx * (p.w / 2 + 0.2), curb, p.z + dz * (p.d / 2 + 0.2), w, 0.42, d, 0, 1.4, tint, 0.65);
     }
-    water.floor(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, curb + 0.3, 2.2);
+    out.pool.floor(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, curb + 0.3, 2.2);
   }
-  add(rim, materials.concrete);
-  add(water, materials.pool);
 }
 
 // Wooden jumps: planks on top, dark boards on the sides.
-function addRamps(city, materials, add) {
-  const b = new MeshBuilder();
-  for (const r of city.ramps) {
+function writeRamps(piece, b) {
+  for (const r of piece.ramps) {
     const [cos, sin] = [Math.cos(r.angle), Math.sin(r.angle)];
     const base = curb + 0.02;
     const at = (across, along, y) => [r.x + cos * across + sin * along, base + y, r.z - sin * across + cos * along];
@@ -188,19 +174,13 @@ function addRamps(city, materials, add) {
     // Yellow edge at the top, so the end of the jump is easy to see.
     b.quad(at(-w, d, h + 0.012), at(w, d, h + 0.012), at(w, d - 0.35, h * (1 - 0.35 / r.d) + 0.012), at(-w, d - 0.35, h * (1 - 0.35 / r.d) + 0.012), up, [0, 0, 1, 0, 1, 0.1, 0, 0.1], [1.7, 1.05, 0.12]);
   }
-  add(b, materials.wood);
 }
 
 // Repair patches, dark tyre tracks, dirt along the curbs and soft shade where walls meet the ground.
-function roadWear(city) {
-  const b = new MeshBuilder({ alpha: true });
-  const rnd = random(11);
+function writeWear(piece, streets, b) {
+  const rnd = random(11 + piece.look);
   const soft = (x0, z0, x1, z1, y, tint, alpha) => b.floor(x0, z0, x1, z1, y, 2.5, tint, [1, 1, 1, 1], alpha);
-  for (const road of city.roads) {
-    const vertical = road.from[0] === road.to[0];
-    const at = vertical ? 1 : 0;
-    const c = vertical ? road.from[0] : road.from[1];
-    const [start, end] = [road.from[at], road.to[at]];
+  for (const { vertical, c, from: start, to: end } of streets.sections) {
     const band = (side, half, dark, y) => {
       for (const s of [-1, 1]) {
         const p = c + side;
@@ -216,7 +196,7 @@ function roadWear(city) {
       band(lane * 3.8, 0.45, 0.32, 0.004);
       band(lane * 6, 0.9, 0.55, 0.005);
     }
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < Math.round((end - start) / 26); i++) {
       const v = start + rnd() * (end - start);
       const side = c + (rnd() - 0.5) * 9;
       const w = 0.6 + rnd() * 1.6;
@@ -229,7 +209,7 @@ function roadWear(city) {
   }
   const y = curb + 0.045;
   const dark = 0.62;
-  for (const h of city.buildings) {
+  for (const h of piece.buildings) {
     const [x0, x1, z0, z1] = [h.x - h.w / 2, h.x + h.w / 2, h.z - h.d / 2, h.z + h.d / 2];
     const r = 1.1;
     const k = [0.1, 0.1, 0.1];
@@ -238,5 +218,4 @@ function roadWear(city) {
     soft(x1, z0, x1 + r, z1, y, k, [dark, 0, 0, dark]);
     soft(x0 - r, z0, x0, z1, y, k, [0, dark, dark, 0]);
   }
-  return b;
 }

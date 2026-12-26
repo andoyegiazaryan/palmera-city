@@ -1,5 +1,15 @@
 import * as THREE from 'three';
 
+function forget() { this.array = null; }
+
+// Drops the numbers in normal memory as soon as the graphics chip has its own copy.
+export function lightweight(geometry) {
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
+  for (const attribute of [...Object.values(geometry.attributes), geometry.index]) attribute.onUpload(forget);
+  return geometry;
+}
+
 // Collects quads and triangles for one merged mesh. Color holds the tint and the baked shade.
 export class MeshBuilder {
   constructor({ alpha = false } = {}) {
@@ -52,7 +62,7 @@ export class MeshBuilder {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, this.size));
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
-    return g;
+    return lightweight(g);
   }
 }
 

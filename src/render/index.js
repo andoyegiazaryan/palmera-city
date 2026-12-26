@@ -1,14 +1,11 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { loadAssets } from './assets.js';
-import { createBuildings } from './buildings.js';
+import { createBlocks } from './blocks.js';
 import { createFollowCamera } from './camera.js';
 import { createCarView } from './carView.js';
 import { createEffects } from './effects.js';
-import { createGround } from './ground.js';
 import { createMaterials, photo } from './materials.js';
-import { createProps } from './props.js';
-import { createSmashView } from './smashView.js';
 import { HAZE, createLight, createSky, createSurroundings } from './surroundings.js';
 
 export async function createView({ canvas, city, world, state, quality, onProgress }) {
@@ -30,14 +27,15 @@ export async function createView({ canvas, city, world, state, quality, onProgre
   scene.fog = new THREE.FogExp2(HAZE, 0.0019);
   const sky = createSky(assets);
   const light = createLight(scene, renderer, assets, level);
-  const buildings = createBuildings(city, assets, materials);
   const surroundings = createSurroundings(city, assets, materials);
-  const props = createProps(city, assets, buildings.aircons, materials);
-  const smash = createSmashView(state.smash, assets.models, materials);
-  const effects = createEffects(city);
+  const blocks = createBlocks(city, state, assets, materials, light);
+  const effects = createEffects(world);
   const car = createCarView(assets.models.car);
-  scene.add(sky, createGround(city, materials), buildings.group, surroundings.group, props.group, smash.group, effects.group, car.object);
+  scene.add(sky, surroundings.group, blocks.group, effects.group, car.object);
   scene.traverse((o) => { if (o !== car.object && !car.object.getObjectById(o.id)) { o.updateMatrix(); o.matrixAutoUpdate = o === scene || o.isLight || o === sky; } });
+  // The city is still small enough to stay loaded as a whole.
+  for (const piece of city.pieces) blocks.load(piece.id);
+  blocks.work(Infinity);
 
   const follow = createFollowCamera(world);
   const { camera } = follow;
@@ -82,7 +80,7 @@ export async function createView({ canvas, city, world, state, quality, onProgre
   applyQuality();
 
   return {
-    renderer, scene, free, applyQuality,
+    renderer, scene, free, blocks, applyQuality,
     draw(current, alpha, dt) {
       const player = current.cars[current.players[0].car];
       car.update(player, alpha, dt);
@@ -102,9 +100,8 @@ export async function createView({ canvas, city, world, state, quality, onProgre
       sky.updateMatrix();
       light.follow(car.object.position.x + Math.sin(player.heading) * 14, car.object.position.z + Math.cos(player.heading) * 14);
       surroundings.update(current.time);
-      buildings.update(camera.position, level.detail);
-      props.update(current.time, camera.position, look, level.detail, all || free.on);
-      smash.update(camera.position, look);
+      if (blocks.work(config.blocks.workTime)) all = true;
+      blocks.update(current.time, camera.position, look, level.detail, all || free.on);
       effects.update(current, dt, level.dust);
       all = false;
       renderer.info.reset();
@@ -114,6 +111,7 @@ export async function createView({ canvas, city, world, state, quality, onProgre
     stats: () => ({
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       textures: renderer.info.memory.textures, pixelRatio: renderer.getPixelRatio(), quality: quality.level,
+      blocks: blocks.count(),
     }),
   };
 }

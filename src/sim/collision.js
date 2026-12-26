@@ -15,6 +15,27 @@ export function createGrid(solids, cell) {
   return { cell, cells };
 }
 
+const NOTHING = [];
+
+// Finds the boxes {x, z, w, d, angle} around a point, without looking at the whole city.
+export function createLookup(boxes, cell) {
+  const cells = new Map();
+  for (const box of boxes) {
+    const cos = Math.abs(Math.cos(box.angle ?? 0));
+    const sin = Math.abs(Math.sin(box.angle ?? 0));
+    const hw = (box.w * cos + box.d * sin) / 2;
+    const hd = (box.w * sin + box.d * cos) / 2;
+    for (let i = Math.floor((box.x - hw) / cell); i <= Math.floor((box.x + hw) / cell); i++) {
+      for (let j = Math.floor((box.z - hd) / cell); j <= Math.floor((box.z + hd) / cell); j++) {
+        const key = i * 4096 + j;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(box);
+      }
+    }
+  }
+  return (x, z) => cells.get(Math.floor(x / cell) * 4096 + Math.floor(z / cell)) ?? NOTHING;
+}
+
 // Writes the push that moves a circle out of one solid. Returns false when they do not touch.
 export function pushOut(solid, x, z, radius, out) {
   if (solid.r !== undefined) {

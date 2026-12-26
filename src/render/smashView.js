@@ -1,6 +1,6 @@
 // Draws the things that can be smashed, wherever they are at the moment.
 import * as THREE from 'three';
-import { config } from '../config.js';
+import { createPool } from './crowd.js';
 import { MeshBuilder } from './mesh.js';
 
 const DISTANCE = { fruit: 45, cafe: 65, cone: 80, fence: 100, canopy: 170 };
@@ -39,7 +39,8 @@ function canopyModel(wood, cloth) {
   return group;
 }
 
-export function createSmashView(list, models, materials) {
+// Blocks add their things, and take them out again.
+export function createSmashView(state, models, materials) {
   const group = new THREE.Group();
   const cloth = materials.plaster.clone();
   Object.assign(cloth, { side: THREE.DoubleSide, name: 'cloth', onBeforeCompile() {}, customProgramCacheKey: () => 'cloth' });
@@ -49,22 +50,17 @@ export function createSmashView(list, models, materials) {
   };
   const kinds = new Map();
   for (const [kind, model] of Object.entries(sources)) {
-    const items = list.filter((s) => s.kind === kind);
-    if (!items.length) continue;
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
     const meshes = [];
     model.traverse((child) => {
       if (!child.isMesh) return;
-      const mesh = new THREE.InstancedMesh(child.geometry, child.material, items.length);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      group.add(mesh);
-      meshes.push({ mesh, own: child.matrixWorld.clone() });
+      const pool = createPool(child, (mesh) => { mesh.castShadow = mesh.receiveShadow = true; });
+      group.add(pool.group);
+      meshes.push({ pool, own: child.matrixWorld.clone() });
     });
     // Boxes and crates are drawn larger than the scanned originals.
-    kinds.set(kind, { items, meshes, scale: kind === 'box' ? 1.5 : 1, middle: (box.max.y - box.min.y) / 2 });
+    kinds.set(kind, { parts: new Map(), meshes, scale: kind === 'box' ? 1.5 : 1, middle: (box.max.y - box.min.y) / 2 });
   }
 
   const place = new THREE.Matrix4();
@@ -76,12 +72,25 @@ export function createSmashView(list, models, materials) {
   const offset = new THREE.Vector3();
   return {
     group,
+    add(id) {
+      const g = state.smashGroups.find((one) => one.piece === id);
+      if (!g) return;
+      for (const [kind, { parts, meshes }] of kinds) {
+        const items = state.smash.slice(g.from, g.to).filter((s) => s.kind === kind);
+        if (!items.length) continue;
+        parts.set(id, items);
+        let total = 0;
+        for (const part of parts.values()) total += part.length;
+        for (const { pool } of meshes) pool.reserve(total);
+      }
+    },
+    remove(id) { for (const { parts } of kinds.values()) parts.delete(id); },
     update(eye, look) {
       for (const [kind, k] of kinds) {
         const far = DISTANCE[kind] ?? 80;
         let n = 0;
-        for (let i = 0; i < k.items.length; i++) {
-          const s = k.items[i];
+        for (const items of k.parts.values()) for (let i = 0; i < items.length; i++) {
+          const s = items[i];
           const dx = s.x - eye.x;
           const dz = s.z - eye.z;
           const d = Math.hypot(dx, dz);
@@ -93,11 +102,12 @@ export function createSmashView(list, models, materials) {
           offset.set(0, -middle, 0).applyQuaternion(q);
           p.set(s.x + offset.x, s.y + middle * (1 - fallen) + offset.y, s.z + offset.z);
           place.compose(p, q, size.setScalar(k.scale));
-          for (let j = 0; j < k.meshes.length; j++) k.meshes[j].mesh.setMatrixAt(n, m.multiplyMatrices(place, k.meshes[j].own));
+          for (let j = 0; j < k.meshes.length; j++) k.meshes[j].pool.mesh.setMatrixAt(n, m.multiplyMatrices(place, k.meshes[j].own));
           n++;
         }
         for (let j = 0; j < k.meshes.length; j++) {
-          const { mesh } = k.meshes[j];
+          const { mesh } = k.meshes[j].pool;
+          if (!mesh) continue;
           mesh.count = n;
           mesh.visible = n > 0;
           mesh.instanceMatrix.needsUpdate = true;

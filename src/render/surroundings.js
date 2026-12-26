@@ -59,6 +59,7 @@ export function createLight(scene, renderer, assets, quality) {
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.93, 0.82), 5.0);
   sun.castShadow = true;
   let texel = 1;
+  let half = 0;
   const setQuality = ({ shadowMap, shadowRange: range }) => {
     sun.shadow.mapSize.setScalar(shadowMap);
     sun.shadow.map?.dispose();
@@ -66,6 +67,7 @@ export function createLight(scene, renderer, assets, quality) {
     Object.assign(sun.shadow.camera, { left: -range, right: range, top: range, bottom: -range, near: 10, far: 260 });
     sun.shadow.camera.updateProjectionMatrix();
     texel = (range * 2) / shadowMap;
+    half = range;
   };
   setQuality(quality);
   sun.shadow.bias = -0.0004;
@@ -77,8 +79,15 @@ export function createLight(scene, renderer, assets, quality) {
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize();
   const up = new THREE.Vector3().crossVectors(direction, right);
   const center = new THREE.Vector3();
+  // True when the shadow of a box can fall into the lit square around the player, seen along one of its sides.
+  const overlaps = ({ min, max }, axis) => {
+    const middle = ((min.x + max.x) * axis.x + (min.y + max.y) * axis.y + (min.z + max.z) * axis.z) / 2;
+    const size = ((max.x - min.x) * Math.abs(axis.x) + (max.y - min.y) * Math.abs(axis.y) + (max.z - min.z) * Math.abs(axis.z)) / 2;
+    return Math.abs(middle - center.dot(axis)) < size + half;
+  };
   return {
     setQuality,
+    reaches: (box) => overlaps(box, right) && overlaps(box, up),
     // Follows the player in whole shadow pixels, so shadow edges do not shimmer.
     follow(x, z) {
       center.set(x, 0, z);
@@ -104,7 +113,7 @@ export function createSurroundings(city, assets, materials) {
 
   // Land around the city.
   const land = new MeshBuilder();
-  const shore = city.seaWall.x;
+  const shore = city.shore;
   const move = shore + 71.6;
   land.floor(160, -900, 1400, 900, -0.05, 9, [0.42, 0.5, 0.33]);
   land.floor(shore, -900, 160, -160, -0.05, 9, [0.42, 0.5, 0.33]);

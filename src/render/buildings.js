@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
-import { MeshBuilder, random } from './mesh.js';
+import { lightweight, random } from './mesh.js';
 
 const FLOOR = 3;
 const BASE = config.world.curb;
@@ -202,112 +201,133 @@ function tiledRoof(b, y, out) {
   }
 }
 
-// The model files store small whole numbers. Merging needs normal floats.
-function plainGeometry(source) {
+// The apartment facade, cut into parts with plain numbers: { name: [{ material, position, normal, uv, index }] }
+export function readFacade(model) {
+  const parts = {};
+  for (const node of model.children) {
+    const list = parts[node.name] = [];
+    node.traverse((child) => {
+      if (!child.isMesh) return;
+      const { material } = child;
+      if (material.transparent) {
+        Object.assign(material, { transparent: false, depthWrite: true, roughness: 0.06, metalness: 0.92, roughnessMap: null, metalnessMap: null, map: null });
+        material.color.setRGB(0.2, 0.225, 0.24);
+      }
+      list.push({ material, ...plainNumbers(child) });
+    });
+  }
+  return parts;
+}
+
+// The model files store small whole numbers. Copying parts needs normal ones.
+function plainNumbers(child) {
   const g = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'uv']) {
-    const from = source.attributes[name];
+    const from = child.geometry.attributes[name];
     const array = new Float32Array(from.count * from.itemSize);
     for (let i = 0; i < from.count; i++) {
       for (let k = 0; k < from.itemSize; k++) array[i * from.itemSize + k] = from.getComponent(i, k);
     }
     g.setAttribute(name, new THREE.BufferAttribute(array, from.itemSize));
   }
-  g.setIndex(source.index.clone());
-  return g;
+  g.applyMatrix4(child.matrixWorld);
+  return { position: g.attributes.position.array, normal: g.attributes.normal.array, uv: g.attributes.uv.array, index: child.geometry.index.array };
 }
 
-// Brick house from the modular apartment facade.
-function brickHouse(b, model, out, plain, simple) {
-  // Windows and doors have a second, simple version for far away.
-  const place = (name, side, u, y) => {
-    put(name, side, u, y, out);
-    if (model.getObjectByName(`${name}_far`)) put(`${name}_far`, side, u, y, simple);
-  };
-  const put = (name, side, u, y, target) => {
-    const source = model.getObjectByName(name);
-    const m = new THREE.Matrix4().makeRotationY(Math.atan2(side.nx, side.nz));
-    m.setPosition(side.x + side.tx * u, BASE + y, side.z + side.tz * u);
-    source.traverse((child) => {
-      if (!child.isMesh) return;
-      const g = plainGeometry(child.geometry).applyMatrix4(m.clone().multiply(child.matrixWorld));
-      if (!target.has(child.material)) target.set(child.material, []);
-      target.get(child.material).push(g);
-    });
-  };
+// Many copies of facade parts in one mesh.
+class PartBuilder {
+  constructor() { this.copies = []; this.points = 0; this.corners = 0; }
+
+  put(part, side, u, y) {
+    this.copies.push({ part, sin: side.nx, cos: side.nz, x: side.x + side.tx * u, y: BASE + y, z: side.z + side.tz * u });
+    this.points += part.position.length / 3;
+    this.corners += part.index.length;
+  }
+
+  * build() {
+    const position = new Float32Array(this.points * 3);
+    const normal = new Float32Array(this.points * 3);
+    const uv = new Float32Array(this.points * 2);
+    const index = this.points > 65535 ? new Uint32Array(this.corners) : new Uint16Array(this.corners);
+    let at = 0;
+    let corner = 0;
+    let work = 0;
+    for (const { part: p, sin, cos, x, y, z } of this.copies) {
+      const count = p.position.length / 3;
+      for (let i = 0; i < count; i++) {
+        const [k, t] = [i * 3, (at + i) * 3];
+        position[t] = cos * p.position[k] + sin * p.position[k + 2] + x;
+        position[t + 1] = p.position[k + 1] + y;
+        position[t + 2] = cos * p.position[k + 2] - sin * p.position[k] + z;
+        normal[t] = cos * p.normal[k] + sin * p.normal[k + 2];
+        normal[t + 1] = p.normal[k + 1];
+        normal[t + 2] = cos * p.normal[k + 2] - sin * p.normal[k];
+      }
+      uv.set(p.uv, at * 2);
+      for (let i = 0; i < p.index.length; i++) index[corner++] = p.index[i] + at;
+      at += count;
+      work += count;
+      if (work > 6000) { work = 0; yield; }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    return lightweight(g);
+  }
+}
+
+// Brick house from the modular apartment facade. Its windows have many small parts. They are kept
+// per side, because the sides that look away from the camera are not drawn.
+function brickHouse(b, facade, out, bricks) {
+  const windows = { x: b.x, z: b.z, reach: Math.hypot(b.w, b.d) / 2, sides: [], far: new PartBuilder(), material: null };
   for (const side of Object.values(sidesOf(b))) {
+    const near = new PartBuilder();
+    windows.sides.push({ x: side.x, z: side.z, nx: side.nx, nz: side.nz, near });
+    const put = (name, u, y) => {
+      const simple = facade[`${name}_far`]?.find((p) => p.material.name.endsWith('_objects'));
+      for (const part of facade[name]) {
+        if (simple && part.material === simple.material) {
+          windows.material = part.material;
+          near.put(part, side, u, y);
+          windows.far.put(simple, side, u, y);
+          continue;
+        }
+        if (!bricks.walls.has(part.material)) bricks.walls.set(part.material, new PartBuilder());
+        bricks.walls.get(part.material).put(part, side, u, y);
+      }
+    };
     const bays = Math.round(side.len / 3);
     for (let i = 0; i < bays; i++) {
       const door = i === Math.floor(bays / 2);
       const u = i * 3;
-      place(door ? 'door_large' : i % 2 ? 'window_large' : 'window_small', side, u, 0);
-      place(door ? 'dado_door_large' : 'dado', side, u, 0);
+      put(door ? 'door_large' : i % 2 ? 'window_large' : 'window_small', u, 0);
+      put(door ? 'dado_door_large' : 'dado', u, 0);
       for (let f = 1; f < b.floors; f++) {
         const last = f === b.floors - 1;
-        place(last ? 'top_double' : i % 2 ? 'window_double' : 'window_small', side, u, f * 3);
-        if (f === 1 || last) place('cornice', side, u, f * 3 - 0.1);
+        put(last ? 'top_double' : i % 2 ? 'window_double' : 'window_small', u, f * 3);
+        if (f === 1 || last) put('cornice', u, f * 3 - 0.1);
       }
-      place('crown', side, u, b.floors * 3 - 0.15);
+      put('crown', u, b.floors * 3 - 0.15);
     }
   }
+  bricks.windows.push(windows);
   const top = BASE + b.floors * 3;
-  plain.concrete.floor(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, top + 0.1, 4, [0.5, 0.49, 0.47]);
+  out.concrete.floor(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, top + 0.1, 4, [0.5, 0.49, 0.47]);
 }
 
-export function createBuildings(city, assets, materials) {
-  const group = new THREE.Group();
-  const aircons = [];
-  const fine = [];
-  const add = (geometry, material) => {
-    geometry.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geometry, material);
-    // Tiled roofs have a flat underside that already casts the same shadow.
-    mesh.castShadow = ![materials.glass, materials.frame, materials.tiles].includes(material) && !/_objects|_trim_01/.test(material.name);
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    // Window frames and railings are too thin to see from far away.
-    if (material === materials.frame) fine.push({ mesh });
-    return mesh;
-  };
-  // Merged per area of 60 m: few draw calls, and areas behind the camera are skipped.
-  const blocks = Map.groupBy(city.buildings.map((b, i) => [b, i]), ([b]) => (b.detail ? `${b.detail[0]}${(b.detail[0] === 'w' ? b.z : b.x) > 0}` : `${Math.floor(b.x / 60)},${Math.floor(b.z / 60)}`));
-
-  let first = true;
-  for (const list of blocks.values()) {
-    const out = { plaster: new MeshBuilder(), concrete: new MeshBuilder(), frame: new MeshBuilder(), glass: new MeshBuilder(), tiles: new MeshBuilder() };
-    const brick = new Map();
-    const simple = new Map();
-    for (const [b, i] of list) {
-      if (b.style === 'brick') brickHouse(b, assets.models.facade, brick, out, simple);
-      else plasterHouse(b, i, out, aircons);
-    }
-    if (first) streetWalls(city, out);
-    first = false;
-    for (const [name, builder] of Object.entries(out)) if (builder.i.length) add(builder.build(), materials[name]);
-    for (const [material, geometries] of brick) {
-      if (material.transparent) {
-        Object.assign(material, { transparent: false, depthWrite: true, roughness: 0.06, metalness: 0.92, roughnessMap: null, metalnessMap: null, map: null });
-        material.color.setRGB(0.2, 0.225, 0.24);
-      }
-      const mesh = add(mergeGeometries(geometries), material);
-      if (simple.has(material) && material.name.endsWith('_objects')) fine.push({ mesh, far: add(mergeGeometries(simple.get(material)), material) });
-    }
+// Writes the houses and walls of one piece of the city into the builders of its materials.
+// bricks: { walls: Map of PartBuilders, windows: [] }. aircons: places for the air conditioners.
+// Frames and railings are kept per quarter, because they are only drawn close to the camera.
+export function* writeBuildings(piece, facade, out, bricks, aircons) {
+  for (const b of piece.buildings) {
+    const frame = out.frames[(b.x > piece.x ? 1 : 0) + (b.z > piece.z ? 2 : 0)];
+    if (b.style === 'brick') brickHouse(b, facade, out, bricks);
+    else plasterHouse(b, b.look, { ...out, frame }, aircons);
+    yield;
   }
-  return {
-    group, aircons,
-    update(camera, distance) {
-      for (const { mesh, far } of fine) {
-        const { center, radius } = mesh.geometry.boundingSphere;
-        mesh.visible = Math.hypot(center.x - camera.x, center.z - camera.z) < distance + radius;
-        if (far) far.visible = !mesh.visible;
-      }
-    },
-  };
-}
-
-// Garden walls and the sea wall.
-function streetWalls(city, out) {
-  for (const w of city.walls) {
+  for (const w of piece.walls) {
     const [dx, dz] = [w.to[0] - w.from[0], w.to[1] - w.from[1]];
     const len = Math.hypot(dx, dz) + 0.22;
     const angle = -Math.atan2(dz, dx);
@@ -315,7 +335,8 @@ function streetWalls(city, out) {
     out.plaster.box(x, BASE, z, len, w.height, 0.22, angle, 3, [0.92, 0.88, 0.8], 0.55);
     out.concrete.box(x, BASE + w.height, z, len + 0.08, 0.07, 0.32, angle, 2, TRIM);
   }
-  const s = city.seaWall;
+  const s = piece.seaWall;
+  if (!s) return;
   out.plaster.box(s.x, BASE, (s.from + s.to) / 2, 0.3, 0.7, s.to - s.from, 0, 3, [0.95, 0.93, 0.88], 0.6);
   out.concrete.box(s.x, BASE + 0.7, (s.from + s.to) / 2, 0.5, 0.1, s.to - s.from, 0, 2, TRIM);
 }

@@ -117,15 +117,11 @@ function createDust() {
   };
 }
 
-export function createEffects(city) {
+export function createEffects(world) {
   const group = new THREE.Group();
   const marks = createMarks();
   const dust = createDust();
   group.add(marks.mesh, dust.points);
-  const grass = city.areas.filter((a) => a.style === 'grass');
-  const paved = city.areas.filter((a) => a.style !== 'grass');
-  const inside = (a, x, z) => Math.abs(x - a.x) < a.w / 2 && Math.abs(z - a.z) < a.d / 2;
-  const onGrass = (x, z) => grass.some((a) => inside(a, x, z)) && !paved.some((a) => inside(a, x, z));
   let wait = 0;
   let smashed = 0;
   let landed = 0;
@@ -135,7 +131,7 @@ export function createEffects(city) {
     update(state, dt, amount) {
       const car = state.cars[state.players[0].car];
       const speed = Math.hypot(car.vx, car.vz);
-      const soft = !car.air && onGrass(car.x, car.z);
+      const soft = !car.air && world.onGrass(car.x, car.z);
       const sliding = car.slip > config.effects.slipForMarks;
       const strength = car.air || soft ? 0 : car.braking && speed > 7 ? 0.55 : sliding ? Math.min(0.75, car.slip * 0.13) : 0;
       if (dt > 0) marks.update(car, strength);

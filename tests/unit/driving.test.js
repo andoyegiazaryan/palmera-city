@@ -9,7 +9,7 @@ import { createCar, createInput, createState } from '../../src/state.js';
 const dt = config.step;
 const road = { from: [0, -200], to: [0, 200], width: 12 };
 const worldOf = (solids = [], more = {}) => createWorld({ solids, blocks: [], roads: [road], ...more });
-const emptyState = (more = {}) => ({ time: 0, smashed: 0, smash: [], players: [{ car: 0 }], cars: [createCar(spawn)], ...more });
+const emptyState = () => createState({ spawn, smash: [] });
 const spawn = { x: 0, z: 0, heading: 0 };
 function drive(car, input, world, seconds, check) {
   for (let i = 0; i < seconds / dt; i++) { stepCar(car, input, world, dt); check?.(car); }

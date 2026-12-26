@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { createCrowd } from './crowd.js';
-import { MeshBuilder, random } from './mesh.js';
+import { random } from './mesh.js';
 
 const { curb } = config.world;
 // Leaves move a little in the wind. Leaf light is softened, because real leaves let light through.
@@ -23,44 +23,73 @@ function leaves(material, time, strength, lift = 0.45) {
   };
 }
 
-export function createProps(city, assets, aircons, materials) {
+const STREET = ['hydrant', 'utility', 'bench', 'planter', 'covered_car'];
+
+// The shared models of all blocks. Blocks add their plants and things, and take them out again.
+export function createProps(assets) {
   const group = new THREE.Group();
   const time = { value: 0 };
-  const rnd = random(77);
   const { models } = assets;
-
-  const crowds = [];
-  const crowd = (options) => { const c = createCrowd(options); crowds.push(c); group.add(c.group); };
+  const crowds = {};
+  const crowd = (name, options) => { crowds[name] = createCrowd(options); group.add(crowds[name].group); };
 
   const palmMaterial = models.palm.getObjectByName('palm').material;
   leaves(palmMaterial, time, 1);
   palmMaterial.alphaToCoverage = true;
   models.palm.getObjectByName('palm_far').material = palmMaterial;
-  crowd({
-    near: models.palm.getObjectByName('palm'), far: models.palm.getObjectByName('palm_far'), distance: 330,
-    items: city.palms.map(([x, z, size, angle]) => ({
-      x, z, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
-      tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
-    })),
-  });
+  crowd('palms', { near: models.palm.getObjectByName('palm'), far: models.palm.getObjectByName('palm_far'), distance: 330, tinted: true });
 
   let leafMaterial;
   models.tree.traverse((o) => { if (o.isMesh && o.material.name === 'leaves') { leaves(o.material, time, 0.35, 0.12); leafMaterial = o.material; o.material.envMapIntensity = 0.55; o.material.color.setScalar(1.45); o.material.alphaToCoverage = true; } });
-  crowd({
-    near: models.tree.getObjectByName('tree'), far: models.tree.getObjectByName('tree_far'), distance: 300,
-    items: city.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })),
-  });
-  crowd({ near: models.lamp, items: city.lamps.map(([x, z, angle]) => ({ x, z, angle, size: 1.15 })), distance: 130 });
-  for (const name of ['hydrant', 'utility', 'bench', 'planter', 'covered_car']) {
-    crowd({ near: models[name], items: city.props.filter((p) => p.model === name), distance: 90 });
-  }
-  crowd({ near: models.aircon, items: aircons, distance: 75, shadow: false });
+  crowd('trees', { near: models.tree.getObjectByName('tree'), far: models.tree.getObjectByName('tree_far'), distance: 300 });
+  crowd('lamps', { near: models.lamp, distance: 130 });
+  for (const name of STREET) crowd(name, { near: models[name], distance: 90 });
+  crowd('aircons', { near: models.aircon, distance: 75, shadow: false });
+  const shrubMaterial = models.shrub.getObjectByProperty('isMesh', true).material;
+  shrubMaterial.side = THREE.DoubleSide;
+  leaves(shrubMaterial, time, 0.6);
+  crowd('shrubs', { near: models.shrub, distance: 60, shadow: false });
 
-  // Hedges: a dark core inside a thick coat of the same leaf cards as the trees.
-  const shrubs = [];
-  const core = new MeshBuilder();
-  const coat = new MeshBuilder();
-  for (const h of city.hedges) {
+  const hedge = leafMaterial.clone();
+  // The tree file shifts its texture. The hedge uses plain coordinates.
+  hedge.map = leafMaterial.map.clone();
+  hedge.map.repeat.set(1, 1);
+  hedge.map.offset.set(0, 0);
+  hedge.vertexColors = true;
+  hedge.onBeforeCompile = () => {};
+  hedge.customProgramCacheKey = () => 'hedge';
+
+  const list = Object.values(crowds);
+  let turn = 0;
+  return {
+    group, hedge,
+    add(piece, aircons) {
+      const rnd = random(77 + piece.look);
+      crowds.palms.add(piece.id, piece.palms.map(([x, z, size, angle]) => ({
+        x, z, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
+        tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
+      })));
+      crowds.trees.add(piece.id, piece.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })));
+      crowds.lamps.add(piece.id, piece.lamps.map(([x, z, angle]) => ({ x, z, angle, size: 1.15 })));
+      for (const name of STREET) crowds[name].add(piece.id, piece.props.filter((p) => p.model === name));
+      crowds.aircons.add(piece.id, aircons);
+      crowds.shrubs.add(piece.id, piece.props.filter((p) => p.model === 'planter').flatMap((p) => Array.from({ length: 6 }, (_, i) => (
+        { x: p.x - 0.32 + i * 0.13, z: p.z + (rnd() - 0.5) * 0.12, y: curb + 0.34, angle: rnd() * 6.3, size: 2.2 + rnd() }))));
+    },
+    remove(id) { for (const c of list) c.remove(id); },
+    // Choosing what to draw every few pictures is enough. all: choose everything now
+    update(seconds, eye, look, detail, all) {
+      time.value = seconds;
+      if (all) for (let i = 0; i < list.length; i++) list[i].update(eye, look, detail);
+      else for (let i = 0; i < 3; i++) list[turn++ % list.length].update(eye, look, detail);
+    },
+  };
+}
+
+// Hedges: a dark core inside a thick coat of the same leaf cards as the trees.
+export function* writeHedges(piece, core, coat) {
+  const rnd = random(177 + piece.look);
+  for (const h of piece.hedges) {
     const [dx, dz] = [h.to[0] - h.from[0], h.to[1] - h.from[1]];
     const len = Math.hypot(dx, dz);
     const [tx, tz] = [dx / len, dz / len];
@@ -101,37 +130,6 @@ export function createProps(city, assets, aircons, materials) {
       const p = (x, y) => c.map((v, i) => v + (r[i] * x + u[i] * y) * half);
       coat.quad(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), [0, 1, 0], crop());
     }
+    yield;
   }
-  const coatMaterial = leafMaterial.clone();
-  // The tree file shifts its texture. The hedge uses plain coordinates.
-  coatMaterial.map = leafMaterial.map.clone();
-  coatMaterial.map.repeat.set(1, 1);
-  coatMaterial.map.offset.set(0, 0);
-  coatMaterial.vertexColors = true;
-  coatMaterial.onBeforeCompile = () => {};
-  coatMaterial.customProgramCacheKey = () => 'hedge';
-  for (const [builder, material] of [[core, materials.grass], [coat, coatMaterial]]) {
-    const mesh = new THREE.Mesh(builder.build(), material);
-    mesh.castShadow = builder === core;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  for (const p of city.props) {
-    if (p.model !== 'planter') continue;
-    for (let i = 0; i < 6; i++) shrubs.push({ x: p.x - 0.32 + i * 0.13, z: p.z + (rnd() - 0.5) * 0.12, y: curb + 0.34, angle: rnd() * 6.3, size: 2.2 + rnd() });
-  }
-  const shrubMaterial = models.shrub.getObjectByProperty('isMesh', true).material;
-  shrubMaterial.side = THREE.DoubleSide;
-  leaves(shrubMaterial, time, 0.6);
-  crowd({ near: models.shrub, items: shrubs, distance: 60, shadow: false });
-  let turn = 0;
-  return {
-    group,
-    // Choosing what to draw every few pictures is enough. all: choose everything now
-    update(seconds, eye, look, detail, all) {
-      time.value = seconds;
-      if (all) crowds.forEach((c) => c.update(eye, look, detail));
-      else for (let i = 0; i < 3; i++) crowds[turn++ % crowds.length].update(eye, look, detail);
-    },
-  };
 }

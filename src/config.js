@@ -29,7 +29,9 @@ export const config = {
     stuckSpeed: 0.5,
   },
 
-  world: { curb: 0.14, gridCell: 10 },
+  world: { curb: 0.14, gridCell: 10, lookupCell: 40 },
+
+  blocks: { workTime: 3 },    // milliseconds per picture for building new blocks
 
   smash: {
     minSpeed: 2.5,
