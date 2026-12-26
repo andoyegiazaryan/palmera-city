@@ -10,6 +10,7 @@ import { advance, createWorld } from './sim/world.js';
 import { createInput, createState } from './state.js';
 import { createControls } from './ui/controls.js';
 import { createDebugPanel } from './ui/debug.js';
+import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
 import { createScreens } from './ui/screens.js';
 import { checkForUpdate } from './update.js';
@@ -35,9 +36,11 @@ const world = createWorld(city);
 const controls = createControls(input);
 const sound = createSound();
 const map = createMap(city);
-// For tests: ?traffic=0&people=0
+const hud = createHud();
+// For tests: ?traffic=0&people=0&drones=0
 const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
 const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
+const drones = params.get('test') === '1' && params.has('drones') ? Number(params.get('drones')) : 1;
 const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
 const savedPerson = load('person');
@@ -137,6 +140,7 @@ function frame(now) {
   controls.setMode(state.players[0]);
   view.draw(state, left / config.step, Math.min(passed, 0.1));
   map.update(state, passed);
+  hud.update(state, view);
   sound.update(state, input);
   if (quality.frame(passed)) view.applyQuality();
 }
@@ -149,6 +153,7 @@ function useLevel() {
   input.models = view.fleet.ready;
   input.people = people ?? level.people;
   input.looks = view.crowd.ready;
+  input.drones = view.drones.ready ? drones : 0;
 }
 
 function pauseIfPlaying() {

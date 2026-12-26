@@ -13,6 +13,8 @@ const CARS = { sports: 1, sedan: 1, limo: 1, classic: 1, hatch: 1, wagon: 1, suv
 const PEOPLE = { man: 1, boy: 1 };
 const WALKERS = { a: 1, b: 1, c: 1, d: 1, man: 1, boy: 1 };
 const MOVES = 'assets/models/moves-2.glb';
+// Weapons and drones. They load while the player already drives.
+const ACTION = { 'gun-paint': 1, drone: 1 };
 const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood', 'bricks', 'pavers'];
 
 // person: only the chosen one is loaded. loadPerson gets another one later.
@@ -43,6 +45,13 @@ export async function loadAssets(renderer, person, onProgress) {
   }
   assets.loadPerson = async (name) => (await gltf.loadAsync(`assets/models/${name}-${PEOPLE[name]}.glb`)).scene;
   assets.loadWalker = async (look) => (await gltf.loadAsync(`assets/models/walker-${look}-${WALKERS[look]}.glb`)).scene;
+  assets.loadAction = async (name) => {
+    for (;;) {
+      const model = await gltf.loadAsync(`assets/models/${name}-${ACTION[name]}.glb`).catch(() => null);
+      if (model) return model.scene;
+      await new Promise((done) => { setTimeout(done, 5000); });
+    }
+  };
   jobs.push(assets.loadPerson(person).then((scene) => { assets.person = scene; }));
   jobs.push(gltf.loadAsync(MOVES).then(({ animations }) => { assets.moves = animations; }));
   for (const name of TEXTURES) {

@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 
-const PEDALS = ['gas', 'brake'];             // held down
+const PEDALS = ['gas', 'brake', 'fire'];     // held down
 const TAPS = { exit: 'actions', action: 'actions', jump: 'jumps' };      // counted, so a short tap is never lost
 
 // Writes to the input object. Every finger is followed by its pointerId, so no button gets stuck.
@@ -50,6 +50,7 @@ export function createControls(input) {
     knob.style.transform = finger === null ? '' : `translate(${knobX}px, ${knobY}px)`;
     input.gas = mode === 'drive' && (held.gas.size > 0 || up > 0);
     input.brake = mode === 'drive' && (held.brake.size > 0 || up < 0 || key('Space'));
+    input.fire = mode === 'walk' && (held.fire.size > 0 || key('KeyF'));
     for (const [name, button] of Object.entries(buttons)) button.classList.toggle('held', held[name].size > 0 || (PEDALS.includes(name) && input[name]));
   };
 
@@ -93,6 +94,15 @@ export function createControls(input) {
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     view.addEventListener(type, (e) => { if (e.pointerId === looking) looking = null; });
   }
+
+  // Dragging from the shoot button turns the camera too, so one thumb can do both.
+  let fireX = 0;
+  buttons.fire.addEventListener('pointerdown', (e) => { if (held.fire.size === 0) fireX = e.clientX; input.fires++; });
+  buttons.fire.addEventListener('pointermove', (e) => {
+    if (!held.fire.has(e.pointerId) || held.fire.values().next().value !== e.pointerId) return;
+    input.turned += e.clientX - fireX;
+    fireX = e.clientX;
+  });
 
   for (const [name, el] of Object.entries(buttons)) {
     el.addEventListener('pointerdown', (e) => {

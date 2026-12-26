@@ -5,10 +5,13 @@ import { loadAssets } from './assets.js';
 import { createBlocks } from './blocks.js';
 import { createFollowCamera } from './camera.js';
 import { createCrowdView } from './crowdView.js';
+import { createDroneView } from './droneView.js';
 import { createEffects } from './effects.js';
 import { createFleet } from './fleet.js';
+import { createGunView } from './gunView.js';
 import { createPersonView } from './personView.js';
 import { createMaterials, photo } from './materials.js';
+import { createShots } from './shots.js';
 import { HAZE, createLight, createSky, createSurroundings } from './surroundings.js';
 
 export async function createView({ canvas, city, world, state, quality, person: personName, onProgress }) {
@@ -40,6 +43,11 @@ export async function createView({ canvas, city, world, state, quality, person: 
   scene.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = o === scene || o.isLight || o === sky; });
   const person = createPersonView(assets.person, assets.moves);
   scene.add(fleet.group, crowd.group, person.object);
+  const drones = createDroneView(assets.loadAction('drone'), world);
+  const gun = createGunView(person, { paint: assets.loadAction('gun-paint') });
+  const shots = createShots(fleet.group, drones.group);
+  scene.add(drones.group, gun.group, shots.group);
+  const seen = new THREE.Vector3();
   let wantedPerson = personName;
   // Where the player is, and where he goes. Blocks load around this place.
   const place = { x: Infinity, z: Infinity, dx: 0, dz: 0 };
@@ -70,6 +78,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
     bloom?.setPixelRatio(ratio);
     bloom?.setSize(window.innerWidth, window.innerHeight);
     effects.setHeight(window.innerHeight * ratio * 0.87);
+    shots.setHeight(window.innerHeight * ratio * 0.87);
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
   }
@@ -97,7 +106,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   applyQuality();
 
   return {
-    renderer, scene, free, blocks, applyQuality, fleet, crowd,
+    renderer, scene, free, blocks, applyQuality, fleet, crowd, drones, gun, shots,
     draw(current, alpha, dt) {
       const player = current.players[0];
       const vehicle = current.cars[player.car];
@@ -113,6 +122,9 @@ export async function createView({ canvas, city, world, state, quality, person: 
         follow.drive(fleet.screen.position, fleet.screen.heading, prev.look + (player.look - prev.look) * alpha, vehicle, speed, dt);
       } else follow.walk(person.object.position, prev.view + (player.view - prev.view) * alpha, dt);
       person.object.visible = !driving && (free.on || follow.room > 0.7);
+      gun.update(player, dt);
+      drones.update(current, alpha);
+      shots.update(current, alpha, dt, level.dust);
       if (free.on) {
         camera.position.copy(free.position);
         camera.lookAt(free.target);
@@ -135,6 +147,16 @@ export async function createView({ canvas, city, world, state, quality, person: 
       renderer.info.reset();
       if (bloom) bloom.render();
       else renderer.render(scene, camera);
+    },
+    // Where something is on the screen, in CSS pixels. wide: its width in meters
+    locate(thing, wide, out) {
+      const far = seen.set(thing.x, thing.y, thing.z).distanceTo(camera.position);
+      seen.project(camera);
+      out.seen = seen.z < 1 && Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1;
+      out.x = ((seen.x + 1) / 2) * window.innerWidth;
+      out.y = ((1 - seen.y) / 2) * window.innerHeight;
+      out.size = (wide / far) * camera.projectionMatrix.elements[5] * window.innerHeight * 0.5;
+      return out;
     },
     // Changes the person on foot. Resolves when the new one can be seen.
     async setPerson(name) {
