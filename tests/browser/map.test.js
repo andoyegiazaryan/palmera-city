@@ -20,11 +20,11 @@ describe('map', { concurrency: 2 }, () => {
       assert.ok(box.x >= 24 && box.y >= 0, 'away from the edge');
       const steer = await page.locator('#steer').boundingBox();
       assert.ok(box.y + box.height < steer.y);
-      // On the beach road the sea is in the west. Looking west it is ahead, looking north it is on the left.
+      // On the ring road at the beach the sea is in the west. Looking west it is ahead, looking north it is on the left.
       const look = async (heading) => {
         const before = await page.evaluate((heading) => {
           const { state, city } = window.__game;
-          Object.assign(state.cars[0], { x: 5.4 - city.size, z: 0, heading, vx: 0, vz: 0 });
+          Object.assign(state.cars[0], { x: city.shore + 23, z: 0, heading, vx: 0, vz: 0 });
           return state.time;
         }, heading);
         await until(page, (t) => window.__game.state.time > t + 0.3, before);
@@ -60,10 +60,14 @@ describe('map', { concurrency: 2 }, () => {
           const { data, width } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
           let [x, y, n] = [0, 0, 0];
           for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 197 && data[i + 2] === 46) { x += (i / 4) % width; y += Math.floor(i / 4 / width); n++; }
-          return { x: x / n / width, y: y / n / canvas.height, n };
+          // Where it should be: the picture is a square around the city.
+          const { limits } = window.__game.city;
+          const side = Math.max(limits.x1 - limits.x0, limits.z1 - limits.z0) + 60;
+          const place = (v, a, b) => (v - (a + b - side) / 2) / side;
+          return { x: x / n / width - place(240, limits.x0, limits.x1), y: y / n / canvas.height - place(240, limits.z0, limits.z1), n };
         });
         assert.ok(yellow.n > 30);
-        assert.ok(Math.abs(yellow.x - 0.74) < 0.03 && Math.abs(yellow.y - 0.72) < 0.03, JSON.stringify(yellow));
+        assert.ok(Math.abs(yellow.x) < 0.02 && Math.abs(yellow.y) < 0.02, JSON.stringify(yellow));
         assert.deepEqual(errors, []);
       } finally { await close(); }
     }

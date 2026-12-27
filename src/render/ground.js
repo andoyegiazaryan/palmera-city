@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { random } from './mesh.js';
+import { writeRing, writeRingWear } from './ring.js';
 
 const WHITE = [0.74, 0.73, 0.69];
 const YELLOW = [0.78, 0.47, 0.05];
@@ -8,12 +9,13 @@ const { curb } = config.world;
 
 // Outline of a block with round corners, moved inwards by inset.
 function outline(block, inset) {
-  const r = Math.max(0.05, block.corner - inset);
   const hw = block.w / 2 - inset;
   const hd = block.d / 2 - inset;
-  const steps = block.corner > 1 ? 8 : 1;
   const points = [];
   for (const [sx, sz, start] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
+    const corner = block.corner[start] ?? block.corner;
+    const r = Math.max(0.05, corner - inset);
+    const steps = corner > 1 ? 8 : 1;
     for (let i = 0; i <= steps; i++) {
       const a = (start + i / steps) * (Math.PI / 2);
       points.push([block.x + sx * (hw - r) + Math.cos(a) * r, block.z + sz * (hd - r) + Math.sin(a) * r]);
@@ -25,7 +27,8 @@ function outline(block, inset) {
 // The flat parts of one piece of the city, which can be seen from far away.
 export function* writeGround(piece, streets, out) {
   const g0 = piece.ground;
-  out.asphalt.floor(g0.x0, g0.z0, g0.x1, g0.z1, 0, 2.7);
+  if (g0) out.asphalt.floor(g0.x0, g0.z0, g0.x1, g0.z1, 0, 2.7);
+  if (piece.track) writeRing(piece, out);
 
   const walk = out.sidewalk;
   for (const block of piece.blocks) {
@@ -49,6 +52,7 @@ export function* writeGroundDetails(piece, streets, out) {
   writePools(piece, out);
   writeRamps(piece, out.wood);
   yield;
+  if (piece.track) writeRingWear(piece, out.decal);
   writeWear(piece, streets, out.decal);
 }
 
@@ -87,10 +91,11 @@ function junctions(roads) {
 // Cuts the roads at their junctions. Every part belongs to the first piece that it touches.
 export function splitStreets(city) {
   const streets = new Map(city.pieces.map((p) => [p.id, { sections: [], junctions: [] }]));
-  const ownerOf = (x, z) => streets.get(city.pieces.find(({ ground: g }) => x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1).id);
-  const cross = junctions(city.roads);
+  const ownerOf = (x, z) => streets.get(city.pieces.find(({ ground: g }) => g && x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1).id);
+  const roads = city.roads.filter((r) => r.kind === 'street');
+  const cross = junctions(roads);
   for (const j of cross) ownerOf(j.x, j.z).junctions.push(j);
-  for (const road of city.roads) {
+  for (const road of roads) {
     const vertical = road.from[0] === road.to[0];
     const c = vertical ? road.from[0] : road.from[1];
     const cuts = cross.filter((j) => (vertical ? j.x : j.z) === c).map((j) => (vertical ? j.z : j.x))

@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { bodyOf } from '../state.js';
 
 const COLORS = {
-  sea: '#79b4cb', shallow: '#a5cfd6', sand: '#e7d6a9', land: '#c6c1b2', road: '#64676a', line: '#d9b64a', block: '#ddd8cb',
+  sea: '#79b4cb', shallow: '#a5cfd6', sand: '#e7d6a9', land: '#a9bd84', road: '#64676a', line: '#d9b64a', block: '#ddd8cb',
   grass: '#9dbb78', pavers: '#cfc3b0', path: '#d9cfba', parking: '#a5a6a5', pool: '#62b9d2', tree: '#6f9a55', hedge: '#7da35f',
   plaster: '#c49f80', brick: '#b0765c', glass: '#8ea5b5', hall: '#a39c92', church: '#c98f5f', container: '#7f8f98', edge: '#00000038',
 };
@@ -37,7 +37,20 @@ function drawCity(city, scale) {
     const dry = near[0] + ((far[0] - near[0]) * (beach.sea - near[1])) / (far[1] - near[1]);
     fill(COLORS.sand, shore - dry / 2, z0 + side / 2, dry, side);
   }
-  g.lineCap = 'square';
+  if (city.harbor) {
+    const { corner, quay, east, other } = city.harbor;
+    fill(COLORS.sea, (corner.x + east) / 2, (quay + other) / 2, east - corner.x, other - quay);
+    // Water around the round corner of the harbor
+    g.fillStyle = COLORS.sea;
+    g.beginPath();
+    g.moveTo(corner.x, quay);
+    g.arc(corner.x, corner.z, corner.r, Math.PI / 2, Math.PI);
+    g.lineTo(x0, corner.z);
+    g.lineTo(x0, z0 + side);
+    g.lineTo(corner.x, z0 + side);
+    g.fill();
+  }
+  g.lineCap = 'round';
   const roads = (color, width) => {
     g.strokeStyle = color;
     for (const r of city.roads) {
@@ -53,7 +66,7 @@ function drawCity(city, scale) {
   g.fillStyle = COLORS.block;
   for (const b of city.blocks) {
     g.beginPath();
-    g.roundRect ? g.roundRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, b.corner) : g.rect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+    g.roundRect ? g.roundRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, typeof b.corner === 'number' ? b.corner : [2, 3, 0, 1].map((i) => b.corner[i])) : g.rect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
     g.fill();
   }
   for (const a of city.areas) fill(COLORS[a.style] ?? COLORS.path, a.x, a.z, a.w, a.d);
@@ -140,6 +153,7 @@ export function createMap(city) {
       if (city.beach) {
         g.fillStyle = COLORS.sea;
         g.fillRect(city.shore - city.beach.width - 400 - body.x, -400, 400, 800);
+        if (city.harbor) g.fillRect(city.shore - 400 - body.x, city.harbor.quay - body.z, 400 + city.harbor.east - city.shore, 400);
       }
       // Only the part around the player is copied.
       const reach = c.radius * 1.75;

@@ -31,7 +31,10 @@ const result = await page.evaluate(async ([part, parts]) => {
   for (let x = -city.size; x <= city.size; x += 120) {
     for (let z = -city.size; z <= city.size; z += 120) places.push([x, z], [x + 5, z + 60], [x + 60, z - 5]);
   }
-  for (const [x, z] of places.filter(([x, z], i) => i % parts === part && x <= city.size && z <= city.size)) {
+  // Every 100 m of the ring road, in the lane next to the city.
+  const { points } = city.ring;
+  for (let i = 0; i < points.length; i += 50) places.push([points[i].x + points[i].rx * 5.4, points[i].z + points[i].rz * 5.4]);
+  for (const [x, z] of places.filter(([x, z], i) => i % parts === part && Math.abs(x) <= city.limits.x1 && z <= city.limits.z1 && !(x > city.size && Math.abs(z % 120) === 5) && !(z > city.size && x % 120 === 5))) {
     for (let a = 0; a < 16; a++) {
       // The second round is on foot, next to the car.
       const player = state.players[0];

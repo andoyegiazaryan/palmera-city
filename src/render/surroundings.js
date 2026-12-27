@@ -5,6 +5,7 @@ import { sky } from '../data/sky.js';
 import { MeshBuilder, random } from './mesh.js';
 
 export const HAZE = new THREE.Color(0.47, 0.56, 0.68);
+const LAND = -0.03;             // a little lower than the roads on it
 
 export function createSky(assets) {
   const group = new THREE.Group();
@@ -109,18 +110,46 @@ function noise(x, z, seed) {
   return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
 }
 
+// Grass that does not mirror the sky. On wide flat land it would shine like ice towards the sun.
+function dull(source, name) {
+  const material = source.clone();
+  material.onBeforeCompile = (shader, renderer) => {
+    source.onBeforeCompile(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = 0.1; material.specularColor *= 0.3;');
+  };
+  material.customProgramCacheKey = () => name;
+  return material;
+}
+
 export function createSurroundings(city, assets, materials) {
   const group = new THREE.Group();
 
-  // Land around the city.
-  const land = new MeshBuilder();
-  const shore = city.shore;
+  // Land around the city: one flat shape with the city as a hole, and the other side of the harbor.
+  const { shore, harbor } = city;
   const move = shore + 71.6;
-  const edge = city.size + 40;
-  land.floor(edge, -900, 1400, 900, -0.05, 9, [0.42, 0.5, 0.33]);
-  land.floor(shore, -900, edge, -edge, -0.05, 9, [0.42, 0.5, 0.33]);
-  land.floor(shore, edge, edge, 900, -0.05, 9, [0.42, 0.5, 0.33]);
-  const landMesh = new THREE.Mesh(land.build(), materials.grass);
+  const inner = city.size + 10;
+  const FAR = 1400;
+  const { corner, quay, east, other } = harbor;
+  const round = Array.from({ length: 13 }, (_, i) => {
+    const a = Math.PI - (i / 12) * (Math.PI / 2);
+    return [corner.x + Math.cos(a) * corner.r, corner.z + Math.sin(a) * corner.r];
+  });
+  const land = new MeshBuilder();
+  const flat = (points, hole = []) => {
+    const all = [...points, ...hole];
+    const first = all.map(([x, z]) => land.corner(x, LAND, z, [0, 1, 0], x / 9, -z / 9, 0.42, 0.5, 0.33));
+    const vectors = (list) => list.map(([x, z]) => new THREE.Vector2(x, z));
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(vectors(points), hole.length ? [vectors(hole)] : [])) {
+      // All triangles have to look up.
+      const [p, q, r] = [all[i], all[j], all[k]];
+      const up = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) < 0;
+      land.triangle(first[i], first[up ? j : k], first[up ? k : j]);
+    }
+  };
+  flat([[shore, -FAR], [FAR, -FAR], [FAR, FAR], [east, FAR], [east, quay], ...round.toReversed()], [[-inner, -inner], [inner, -inner], [inner, inner], [-inner, inner]]);
+  flat([[-city.size * 0.62, other], [east, other], [east, FAR], [-city.size * 0.62, FAR]]);
+  const landMesh = new THREE.Mesh(land.build(), dull(materials.grass, 'land'));
+  landMesh.receiveShadow = true;
   group.add(landMesh);
 
   // Beach, sloping into the sea.
@@ -132,7 +161,9 @@ export function createSurroundings(city, assets, materials) {
     const [x1, x0] = [shore - d1, shore - d0];
     const [y1, y0] = [beachHeight(city, x1 - 1e-6), beachHeight(city, x0)];
     // Several pieces along the shore, so the photo is not stretched.
-    for (let z = -900; z < 900; z += 300) {
+    // In the south it ends at the stone wall of the harbor.
+    const end = city.size + 0.4;
+    for (let z = end - 1800; z < end; z += 300) {
       sand.quad([x0, y0, z + 300], [x1, y1, z + 300], [x1, y1, z], [x0, y0, z], [0, 1, 0],
         [x0 / 3.4, -(z + 300) / 3.4, x1 / 3.4, -(z + 300) / 3.4, x1 / 3.4, -z / 3.4, x0 / 3.4, -z / 3.4], [0.9, 0.735, 0.5], [k0, k1, k1, k0]);
     }
@@ -143,7 +174,12 @@ export function createSurroundings(city, assets, materials) {
 
   // Sea with two moving layers of small waves.
   const time = { value: 0 };
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(3400, 3600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({
+  // The open sea in the west, and the water of the harbor.
+  const [y, start] = [city.beach.sea, shore - 24.4];
+  const water = new MeshBuilder();
+  water.floor(start - 3400, -1800, start, 1800, y, 9);
+  water.floor(start, city.size + 0.4, east + 2, FAR, y, 9);
+  const sea = new THREE.Mesh(water.build(), new THREE.MeshStandardMaterial({
     color: 0x0b4a5c, roughness: 0.12, metalness: 0, normalMap: assets.textures.plaster.normal, normalScale: new THREE.Vector2(0.9, 0.9), envMapIntensity: 1.1,
   }));
   sea.material.onBeforeCompile = (shader) => {
@@ -162,11 +198,15 @@ export function createSurroundings(city, assets, materials) {
         }`)
       .replace('#include <map_fragment>', `
         float shore = smoothstep( -118.0, -94.0, vSea.x - ${move.toFixed(2)} + sin( vSea.y * 0.09 + time * 0.35 ) * 1.6 );
+        // The water of the harbor is deep up to the wall.
+        float beach = 1.0 - smoothstep( ${(city.size - 6).toFixed(1)}, ${(city.size + 6).toFixed(1)}, vSea.y );
+        shore *= beach;
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.10, 0.42, 0.42 ), shore * 0.8 );
         float foam = smoothstep( 0.94, 1.0, sin( ( vSea.x - ${move.toFixed(2)} ) * 0.62 + sin( vSea.y * 0.07 ) * 1.4 - time * 0.55 ) ) * smoothstep( -122.0, -98.0, vSea.x - ${move.toFixed(2)} );
-        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8 ), foam * 0.75 );`);
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8 ), foam * beach * 0.75 );`)
+      // The harbor lies towards the sun. Without this it would mirror so much bright sky that it looks white.
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 = mix( 0.45, 1.0, beach );');
   };
-  sea.position.set(-1796 + move, city.beach.sea, 0);
   group.add(sea);
 
   // Hills: a bent strip of land behind the city, blue with distance.
@@ -196,10 +236,8 @@ export function createSurroundings(city, assets, materials) {
   hills.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
   hills.setIndex(index);
   hills.computeVertexNormals();
-  const hillMaterial = materials.grass.clone();
+  const hillMaterial = dull({ clone: () => materials.grass.clone(), onBeforeCompile() {} }, 'hills');
   hillMaterial.side = THREE.DoubleSide;
-  hillMaterial.onBeforeCompile = () => {};
-  hillMaterial.customProgramCacheKey = () => 'hills';
   group.add(new THREE.Mesh(hills, hillMaterial));
 
   return { group, update(seconds) { time.value = seconds; } };

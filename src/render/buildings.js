@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { lightweight, packNormals, random } from './mesh.js';
+import { writeRails } from './ring.js';
 import { sidesOf } from './sides.js';
 import { church, container, fountain, gableRoof, glassTower, hall } from './special.js';
 
@@ -329,6 +330,7 @@ export function* writeBuildings(piece, facade, out, bricks, aircons) {
     yield;
   }
   for (const f of piece.fountains) fountain(f, out);
+  writeRails(piece, out.frames[0]);
   for (const w of piece.walls) {
     const [dx, dz] = [w.to[0] - w.from[0], w.to[1] - w.from[1]];
     const len = Math.hypot(dx, dz) + 0.22;

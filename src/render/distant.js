@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { churchTower } from '../data/place.js';
 import { MeshBuilder, Numbers, random } from './mesh.js';
+import { strip } from './ring.js';
 import { sidesOf } from './sides.js';
 
 const FLOOR = 3;
@@ -28,6 +29,7 @@ const TALL = 4;                // the larger windows of brick houses
 const OFFICE = 5;              // all glass
 const RED = [0.25, 0.1, 0.06];
 const PAVERS = [0.21, 0.15, 0.1];
+const RAIL = [0.3, 0.31, 0.32];
 
 export function createDistantMaterial() {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
@@ -288,6 +290,7 @@ const middle = new DistantBuilder();
 export function buildMiddle(piece) {
   const b = middle;
   b.reset();
+  for (const r of piece.rails) b.bar(r.from, r.to, 0.1, 0.42, 0.75, RAIL);
   for (const house of piece.buildings) b.house(house, { rich: true });
   for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.7 : w.sea ? 0.3 : 0.24, w.pier ? -2.6 : curb, curb + w.height + 0.08, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   for (const p of piece.pools) {
@@ -322,6 +325,17 @@ export function buildFar(city) {
   for (const x of [-half, half]) for (const z of [-half, half]) quarterAt(x, z).flat(x - half, z - half, x + half, z + half, -0.05, ASPHALT);
   for (const piece of city.pieces) {
     const b = quarterAt(piece.x, piece.z);
+    if (piece.track) {
+      const { line, width, doors, paved } = piece.track;
+      const paint = (color) => (p, q, r, s) => b.face(p, q, r, s, [0, 1, 0], color);
+      strip(line, -width / 2, width / 2, -0.012, paint(ASPHALT));
+      for (const part of paved) strip(part, -17.6, -width / 2, -0.012, paint(PAVERS.map((v, k) => v * [1.42, 1.62, 1.66][k])));
+      for (const d of doors) {
+        const [x, z] = [d.x + d.dx * d.length, d.z + d.dz * d.length];
+        b.flat(Math.min(d.x, x) - Math.abs(d.dz) * 10, Math.min(d.z, z) - Math.abs(d.dx) * 10, Math.max(d.x, x) + Math.abs(d.dz) * 10, Math.max(d.z, z) + Math.abs(d.dx) * 10, -0.016, ASPHALT);
+      }
+      for (const r of piece.rails) b.bar(r.from, r.to, 0.06, 0.45, 0.72, RAIL);
+    }
     for (const k of piece.blocks) b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, SIDEWALK);
     piece.areas.forEach((a, i) => {
       b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, curb - 0.03 + i * 0.004, a.style === 'pavers' ? PAVERS.map((v, k) => v * (a.tint?.[k] ?? 1)) : { grass: GRASS, path: PATH }[a.style] ?? ASPHALT);
@@ -330,7 +344,7 @@ export function buildFar(city) {
     for (const c of piece.containers) b.crate(c, 0.15);
     for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.4 : 0.1, w.pier ? -2.6 : 0, curb + w.height - 0.05, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   }
-  addSkyline(quarterAt, size);
+  addSkyline(quarterAt, city);
   const material = createDistantMaterial();
   const meshes = quarters.map((b) => {
     const mesh = new THREE.Mesh(b.build(), material);
@@ -340,8 +354,8 @@ export function buildFar(city) {
   return { meshes, material };
 }
 
-// Houses behind the ring road, and towers in the haze.
-function addSkyline(quarterAt, size) {
+// Houses on the other side of the harbor, and towers in the haze.
+function addSkyline(quarterAt, { size, harbor }) {
   const rnd = random(42);
   const tints = [[0.9, 0.87, 0.8], [0.8, 0.66, 0.54], [0.86, 0.8, 0.68], [0.76, 0.76, 0.76], [0.92, 0.9, 0.87]];
   const house = (x, z, w, d, floors) => {
@@ -349,15 +363,12 @@ function addSkyline(quarterAt, size) {
     b.block(x, z, w, d, 0, floors * 3.1, scale(tints[Math.floor(rnd() * tints.length)], PLASTER), floors > 14 && rnd() < 0.5 ? SHOP : WINDOWS, floors);
     b.block(x + w * 0.1, z, w * 0.3, d * 0.3, floors * 3.1, floors * 3.1 + 3, scale(tints[0], PLASTER * 0.8));
   };
-  const edge = size + 44;
-  for (let at = -size + 2; at < size + 40; at += 21) {
-    house(at, -edge - 12 - rnd() * 14, 18, 16, 5 + Math.floor(rnd() * 9));
-    house(at, edge + 12 + rnd() * 14, 18, 16, 5 + Math.floor(rnd() * 8));
-    house(edge + 14 + rnd() * 14, at - 28, 16, 18, 5 + Math.floor(rnd() * 9));
-  }
+  for (let at = -size * 0.55; at < size + 40; at += 24) house(at, harbor.other + 22 + rnd() * 16, 18, 16, 4 + Math.floor(rnd() * 9));
   for (let i = 0; i < 44; i++) {
     const a = -1.45 + (i / 43) * 2.9 + (rnd() - 0.5) * 0.05;
     const r = size * 1.42 + 70 + rnd() * 210;
-    house(Math.cos(a) * r + 20, Math.sin(a) * r, 18 + rnd() * 14, 18 + rnd() * 12, 9 + Math.floor(rnd() ** 2 * 30));
+    const [x, z] = [Math.cos(a) * r + 20, Math.sin(a) * r];
+    // Not in the water.
+    house(x, z > size && x < harbor.east + 40 ? harbor.other + 60 + rnd() * 150 : z, 18 + rnd() * 14, 18 + rnd() * 12, 9 + Math.floor(rnd() ** 2 * 30));
   }
 }

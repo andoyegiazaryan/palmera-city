@@ -1,7 +1,7 @@
 // Turns designs and a layout into pieces with positions in the city.
 import { config } from '../config.js';
 
-const LISTS = ['blocks', 'areas', 'buildings', 'containers', 'fountains', 'ramps', 'walls', 'hedges', 'pools', 'palms', 'trees', 'lamps', 'props', 'smash'];
+const LISTS = ['blocks', 'areas', 'buildings', 'containers', 'fountains', 'ramps', 'walls', 'rails', 'hedges', 'pools', 'palms', 'trees', 'lamps', 'props', 'smash'];
 
 // Other wall and awning colors for copies of a design.
 const TINTS = [[0.93, 0.80, 0.62], [0.95, 0.94, 0.91], [0.84, 0.66, 0.54], [0.90, 0.87, 0.80], [0.80, 0.60, 0.50], [0.86, 0.72, 0.55], [0.82, 0.83, 0.80], [0.90, 0.76, 0.58]];
@@ -22,15 +22,23 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
   const turned = (thing) => ({ ...spot(thing), angle: angle(thing.angle) });
   const box = (thing) => (turn % 2 ? { ...spot(thing), w: thing.d, d: thing.w } : spot(thing));
   const line = (thing) => ({ ...thing, from: at(...thing.from), to: at(...thing.to) });
+  // Different corners move to their new places: [south-east, south-west, north-west, north-east].
+  const corners = (list) => {
+    let c = mirror ? [list[1], list[0], list[3], list[2]] : list;
+    for (let i = 0; i < turn; i++) c = [c[1], c[2], c[3], c[0]];
+    return c;
+  };
   const all = (name, change) => (design[name] ?? []).map(change);
 
   const look = design.look + colors * 97;
   const g = design.ground;
-  const [a, b] = [at(g.x0, g.z0), at(g.x1, g.z1)];
+  const [a, b] = g ? [at(g.x0, g.z0), at(g.x1, g.z1)] : [];
   const piece = {
     id, x, z, look,
-    ground: { x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]) },
-    blocks: all('blocks', box),
+    // Pieces outside the city have no part of its streets.
+    ground: g ? { x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]) } : null,
+    track: design.track ?? null,
+    blocks: all('blocks', (k) => (Array.isArray(k.corner) ? { ...box(k), corner: corners(k.corner) } : box(k))),
     areas: all('areas', box),
     pools: all('pools', box),
     ramps: all('ramps', turned),
@@ -39,6 +47,7 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
     fountains: all('fountains', spot),
     walls: all('walls', line),
     hedges: all('hedges', line),
+    rails: all('rails', line),
     palms: all('palms', ([px, pz, ...rest]) => [...at(px, pz), ...rest]),
     trees: all('trees', ([px, pz, ...rest]) => [...at(px, pz), ...rest]),
     lamps: all('lamps', ([px, pz, a0]) => [...at(px, pz), angle(a0)]),
@@ -54,7 +63,10 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
     }),
   };
   // Everything of this piece lies in here. Used to measure how far away it is.
-  const all4 = piece.blocks.map((k) => ({ x0: k.x - k.w / 2, x1: k.x + k.w / 2, z0: k.z - k.d / 2, z1: k.z + k.d / 2 })).concat(piece.ground);
+  const all4 = piece.blocks.map((k) => ({ x0: k.x - k.w / 2, x1: k.x + k.w / 2, z0: k.z - k.d / 2, z1: k.z + k.d / 2 }));
+  if (piece.ground) all4.push(piece.ground);
+  for (const { from, to } of piece.walls) all4.push({ x0: Math.min(from[0], to[0]), x1: Math.max(from[0], to[0]), z0: Math.min(from[1], to[1]), z1: Math.max(from[1], to[1]) });
+  if (piece.track) for (const p of piece.track.line) all4.push({ x0: p.x - 10, x1: p.x + 10, z0: p.z - 10, z1: p.z + 10 });
   piece.bounds = {
     x0: Math.min(...all4.map((k) => k.x0)), x1: Math.max(...all4.map((k) => k.x1)),
     z0: Math.min(...all4.map((k) => k.z0)), z1: Math.max(...all4.map((k) => k.z1)),
@@ -86,7 +98,8 @@ export function churchTower({ x, z, w, d, front = 's' }) {
 }
 
 export function place({ designs, layout, ...rest }) {
-  const pieces = layout.map((spot) => placePiece(designs[spot.design], spot));
+  // middle: for designs whose places are already places in the city
+  const pieces = layout.map((spot) => Object.assign(placePiece(designs[spot.design], spot), spot.middle && { x: spot.middle.x, z: spot.middle.z }));
   // Things on the beach stand on the sand.
   if (rest.beach) for (const s of pieces.flatMap((p) => p.smash)) if (s.x < rest.shore - 0.5) s.y += beachHeight(rest, s.x);
   const all = (name) => pieces.flatMap((p) => p[name]);
@@ -124,6 +137,7 @@ function solidsOf(piece) {
     ...piece.fountains.map((f) => ({ x: f.x, z: f.z, r: f.r + 0.12 })),
     // rise: height of the top edge. The player can jump over low ones.
     ...piece.walls.map((w) => (w.sea || w.pier ? line(w.from, w.to, w.pier ? 1.8 : 0.4) : { ...line(w.from, w.to, 0.25), rise: config.world.curb + w.height })),
+    ...piece.rails.map((r) => line(r.from, r.to, 0.3)),
     ...piece.hedges.map((h) => ({ ...line(h.from, h.to, 0.8), rise: config.world.curb + h.height })),
     ...piece.pools.map((p) => ({ x: p.x, z: p.z, w: p.w + 0.8, d: p.d + 0.8, angle: 0 })),
     ...piece.ramps.flatMap(rampSides),

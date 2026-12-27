@@ -4,11 +4,12 @@ import { config } from '../config.js';
 import { TYPES, paintsOf } from '../data/cars.js';
 import { bodyOf, createCar } from '../state.js';
 import { random } from './random.js';
+import { point } from './roads.js';
 import { hidden } from './sight.js';
 import { typeOf } from './types.js';
 
 const pedals = { steer: 0, gas: 0, brake: 0, stop: 0 };
-const spot = { x: 0, z: 0 };
+const spot = { x: 0, z: 0, heading: 0 };
 const any = (state, list) => list[Math.floor(random(state) * list.length)];
 
 // Adds and removes cars, and changes the types that can come. limits: from input, set by the quality level
@@ -83,9 +84,9 @@ function appear(state, input, world, x, z) {
   if (!near.length) return false;
   const number = near[Math.floor(random(state) * near.length)];
   const e = edges[number];
-  const s = e.half + 8 + random(state) * (e.length - e.half * 2 - 24);
-  const px = e.x + e.dx * s - e.dz * e.lane;
-  const pz = e.z + e.dz * s + e.dx * e.lane;
+  // Not on a crossing. On the short edges of a curve everywhere.
+  const s = e.length > e.half * 2 + 24 ? e.half + 8 + random(state) * (e.length - e.half * 2 - 24) : (0.2 + random(state) * 0.6) * e.length;
+  const { x: px, z: pz, heading } = point(e, s, e.lane, spot);
   const d = Math.hypot(px - x, pz - z);
   if (state.time < 1 ? d < 28 || d > c.leave : d < c.appear[0] || d > c.far + 15) return false;
   if (state.time >= 1 && d < c.far && (d > c.appear[1] || !hidden(state, world, px, pz))) return false;
@@ -101,7 +102,6 @@ function appear(state, input, world, x, z) {
   // Types that already drive around come less often.
   let type = any(state, ready);
   if (state.cars.some((car) => car.on && car.type === type)) type = any(state, ready);
-  const heading = Math.atan2(e.dx, e.dz);
   let slot = state.cars.findIndex((car) => !car.on && !state.players.some((p) => state.cars[p.car] === car));
   if (slot < 0) slot = state.cars.push(null) - 1;
   const car = createCar({ x: px, z: pz, heading }, type, any(state, paintsOf(type)));
@@ -144,7 +144,8 @@ export function driveTraffic(state, index, world, dt) {
 
   // The lane: normally next to the curb. Around something that stands there, on the inner lane.
   car.passing = Math.max(0, car.passing - dt);
-  const lane = car.passing > 0 && way && s < way.at - 16 ? e.inner : e.lane;
+  const passing = car.passing > 0 && way && (e.joint || s < way.at - 16);
+  const lane = passing ? e.inner : e.lane;
   car.lane += Math.max(-3 * dt, Math.min(3 * dt, lane - car.lane));
 
   const look = c.look[0] + Math.max(0, speed) * c.look[1];
@@ -194,13 +195,13 @@ export function driveTraffic(state, index, world, dt) {
 // A point on the way, measured along the edge and then along the next one.
 function place(edges, e, way, at, lane) {
   let d = at;
+  const was = e;
   if (way && at > way.at) {
     d = way.begin + at - way.at;
     e = edges[way.edge];
-    lane = e.lane;
+    if (!was.joint) lane = e.lane;
   }
-  spot.x = e.x + e.dx * d - e.dz * lane;
-  spot.z = e.z + e.dz * d + e.dx * lane;
+  point(e, d, lane, spot);
 }
 
 // One car at a time on a crossing, and the one that came first goes first. state.traffic.crossings: which car has it, or -1

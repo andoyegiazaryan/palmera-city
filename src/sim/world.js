@@ -12,11 +12,12 @@ import { driveTraffic, stepTraffic } from './traffic.js';
 
 // Distance to a block's outline: negative inside. The corners are rounded.
 export function blockDistance(block, x, z) {
-  const hw = block.w / 2 - block.corner;
-  const hd = block.d / 2 - block.corner;
+  const corner = typeof block.corner === 'number' ? block.corner : block.corner[z > block.z ? (x > block.x ? 0 : 1) : x > block.x ? 3 : 2];
+  const hw = block.w / 2 - corner;
+  const hd = block.d / 2 - corner;
   const dx = Math.abs(x - block.x) - hw;
   const dz = Math.abs(z - block.z) - hd;
-  return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - block.corner;
+  return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - corner;
 }
 
 // Height of a ramp under a point, or -1 when the point is next to it. It rises along its local z.
@@ -31,12 +32,32 @@ export function rampHeight(ramp, x, z) {
   return (along / ramp.d + 0.5) * ramp.h;
 }
 
+// True when a point is in a turned box {x, z, w, d, angle}.
+function inBox(box, x, z) {
+  const cos = Math.cos(box.angle);
+  const sin = Math.sin(box.angle);
+  const dx = x - box.x;
+  const dz = z - box.z;
+  return Math.abs(dx * cos - dz * sin) < box.w / 2 && Math.abs(dx * sin + dz * cos) < box.d / 2;
+}
+
 export function createWorld(city) {
   const grid = createGrid(city.solids, config.world.gridCell);
   const tall = createGrid(city.solids.filter((s) => s.tall), config.world.gridCell);
   const blocksAt = createLookup(city.blocks, config.world.lookupCell);
   const rampsAt = createLookup(city.ramps ?? [], config.world.gridCell);
   const areasAt = createLookup(city.areas ?? [], config.world.lookupCell);
+  // The roads outside the outer streets of the city. Next to them is grass.
+  const inner = city.size + 10;
+  const outside = (x, z) => Math.abs(x) > inner || Math.abs(z) > inner;
+  const roadsAt = createLookup((city.ring ? city.roads : []).map(({ from, to, width }) => ({
+    x: (from[0] + to[0]) / 2, z: (from[1] + to[1]) / 2, w: width, d: Math.hypot(to[0] - from[0], to[1] - from[1]) + 4, angle: Math.atan2(to[0] - from[0], to[1] - from[1]),
+  })).filter((r) => outside(r.x, r.z) || r.d > inner * 2), config.world.lookupCell);
+  const onRoad = (x, z) => {
+    const list = roadsAt(x, z);
+    for (let i = 0; i < list.length; i++) if (inBox(list[i], x, z)) return true;
+    return false;
+  };
   const spot = { nx: 0, nz: 0, depth: 0 };
   const push = { nx: 0, nz: 0, depth: 0 };
 
@@ -77,7 +98,8 @@ export function createWorld(city) {
         if (a.style !== 'grass') return false;
         grass = true;
       }
-      return grass;
+      if (grass || !city.ring || !outside(x, z) || onBeach(x)) return grass;
+      return z < city.harbor.quay - 10 && flat(x, z) === 0 && !onRoad(x, z);
     },
     blocked: (x, z) => findDeepest(grid, x, z, 0.15, spot, 0),
     // Writes the push that frees somebody on foot, or returns null. feet: height of the feet
@@ -92,7 +114,9 @@ export function createWorld(city) {
         const dx = road.to[0] - road.from[0];
         const dz = road.to[1] - road.from[1];
         const len = Math.hypot(dx, dz);
-        const at = Math.max(road.width / 2 + 2, Math.min(len - road.width / 2 - 2, ((x - road.from[0]) * dx + (z - road.from[1]) * dz) / len));
+        // Not on a crossing. The short pieces of the ring road have none.
+        const free = Math.min(len / 2, road.width / 2 + 2);
+        const at = Math.max(free, Math.min(len - free, ((x - road.from[0]) * dx + (z - road.from[1]) * dz) / len));
         const cx = road.from[0] + (dx / len) * at;
         const cz = road.from[1] + (dz / len) * at;
         const distance = Math.hypot(x - cx, z - cz);
@@ -103,6 +127,7 @@ export function createWorld(city) {
         const lane = road.width >= 16 ? 5.4 : 2.9;
         best = { distance, x: cx - Math.cos(direction) * lane, z: cz + Math.sin(direction) * lane, heading: direction };
       }
+      if (best) best.y = flat(best.x, best.z);
       return best;
     },
   };

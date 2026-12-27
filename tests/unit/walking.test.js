@@ -79,13 +79,13 @@ test('jumps over a garden wall, but not over the city wall or the sea wall', () 
     return from[0] === to[0] ? go(x + 3, z, -Math.PI / 2).x < x - 1 : go(x, z + 3, Math.PI).z < z - 1;
   });
   assert.ok(over.length > low.length / 2, `over ${over.length} of ${low.length} garden walls`);
-  assert.ok(go(8, city.size + 4, 0).z < city.limits.z1, 'the city wall stops');
-  assert.ok(go(-city.size - 12, -60, -Math.PI / 2).x > city.shore - 0.1, 'the sea wall stops');
+  assert.ok(go(8, city.harbor.quay - 6, 0).z < city.limits.z1, 'the harbor wall stops');
+  assert.ok(go(city.shore + 7, -60, -Math.PI / 2).x > city.shore - 0.1, 'the sea wall stops');
 });
 
 test('the beach can be reached through the openings, and deep water stops the player', () => {
   for (const z of [-450, -210, -150, -90, 30, 90, 210, 390]) {
-    const state = walking(-city.size - 13, z, -Math.PI / 2);
+    const state = walking(city.shore + 6.6, z, -Math.PI / 2);
     const [p] = state.players;
     const input = { ...createInput(), moveY: 1 };
     run(state, input, 14);
@@ -99,12 +99,12 @@ test('the beach can be reached through the openings, and deep water stops the pl
 });
 
 test('nobody walks around the end of the beach', () => {
-  for (const [z, view] of [[-city.size - 5, Math.PI], [city.size + 5, 0]]) {
-    for (const out of [25, 35, 45, 51]) {
-      const x = -city.size - out;
+  for (const [z, view] of [[5 - city.size, Math.PI], [city.size - 5, 0]]) {
+    for (const out of [5, 15, 25, 31]) {
+      const x = city.shore - out;
       const state = walking(x, z, view);
       run(state, { ...createInput(), moveY: 1 }, 5, (p) => { state.players[0].rest = 0; void p; });
-      assert.ok(Math.abs(state.players[0].z) < city.size + 14.4, `${x}: ${state.players[0].z}`);
+      assert.ok(Math.abs(state.players[0].z) < city.size, `${x}: ${state.players[0].z}`);
     }
   }
 });

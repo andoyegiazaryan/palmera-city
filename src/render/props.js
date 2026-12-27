@@ -67,7 +67,7 @@ export function createProps(assets, city) {
       x, z, y: x < city.shore ? beachHeight(city, x) - 0.05 : curb, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
       tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
     })));
-    crowds.trees.add(piece.id, piece.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })));
+    crowds.trees.add(piece.id, piece.trees.map(([x, z, size, angle]) => ({ x, z, y: piece.track ? -0.03 : curb, size, angle })));
   }
   const streetCrowds = ['lamps', 'shrubs', ...STREET].map((name) => crowds[name]);
   const list = Object.values(crowds);

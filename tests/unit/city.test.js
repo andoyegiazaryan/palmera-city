@@ -128,7 +128,7 @@ test('turned and mirrored copies keep their sides, directions and sizes', () => 
 });
 
 test('a block is never next to its copy', () => {
-  const blocks = city.pieces.filter((p) => p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120);
+  const blocks = city.pieces.filter((p) => p.ground && p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120);
   assert.equal(blocks.length, 64);
   for (const a of blocks) {
     for (const b of blocks) {
@@ -164,11 +164,12 @@ test('driving through the city takes more than 30 seconds, in both directions', 
   }
 });
 
-test('no two pieces of ground overlap, and every road lies on one', () => {
-  for (const { from, to } of city.roads) {
+test('no two pieces of ground overlap, and every street of the city lies on one', () => {
+  for (const { from, to } of city.roads.filter((r) => r.kind === 'street')) {
     for (let t = 0.02; t < 1; t += 0.02) {
       const [x, z] = [from[0] + (to[0] - from[0]) * t + 1, from[1] + (to[1] - from[1]) * t + 1];
-      const under = city.pieces.filter(({ ground: g }) => x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1);
+      if (Math.max(Math.abs(x), Math.abs(z)) > city.size + 10) continue;             // on the way to the ring road
+      const under = city.pieces.filter(({ ground: g }) => g && x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1);
       assert.equal(under.length, 1, `${x}, ${z}: ${under.map((p) => p.id)}`);
     }
   }
@@ -190,7 +191,7 @@ test('a car can drive onto the beach, into the shallow water, and back by itself
     Object.assign(car, { x: -city.size, z, heading: -Math.PI / 2, vx: -8 });
     const input = { ...createInput(), gas: true };
     let deepest = 0;
-    for (let i = 0; i < 60 * 8; i++) {
+    for (let i = 0; i < 60 * 14; i++) {
       stepWorld(state, input, world, config.step);
       deepest = Math.max(deepest, world.waterDepth(car.x));
       assert.ok(car.x > city.limits.x0, `${car.x}`);

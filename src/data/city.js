@@ -1,6 +1,7 @@
 // The city as data. A design is one block with positions measured from its middle. The layout says
 // where designs stand. x points east, z points south, y points up. Meters and radians.
 import { place } from './place.js';
+import { createRing, cutRing } from './ring.js';
 
 const N = Math.PI;             // turned towards north (-z)
 const E = Math.PI / 2;
@@ -23,7 +24,7 @@ const RED = [0.60, 0.14, 0.10];
 const BLUE = [0.12, 0.30, 0.42];
 const GREEN = [0.16, 0.36, 0.20];
 
-// Houses on the far side of the ring road. Only the front has windows.
+// Houses between the city and the ring road. front: the sides with windows
 const outerFloors = [3, 5, 2, 6, 4];
 const outerTints = [CREAM, WHITE, CLAY, STONE, ROSE];
 const outerHouse = (x, z, w, d, i, front = ['s']) => ({
@@ -58,7 +59,8 @@ const lamps = (from, to, count, angle) => row(from, to, count).map((p) => [...p,
 const palms = (places) => places.map(([x, z], i) => [x, z, 0.92 + ((i * 7) % 6) * 0.03, i * 1.7]);
 
 // Parts of a design. Lists that are left out are empty.
-//   blocks     raised sidewalks with a curb: { x, z, w, d, corner }
+//   blocks     raised sidewalks with a curb: { x, z, w, d, corner }. corner: radius, or one for each corner:
+//              [south-east, south-west, north-west, north-east]
 //   ground     the piece of road surface that belongs to it, half of the streets around the block
 //   look       number that chooses the small random details
 //   areas      flat areas on the block. style: grass, path, pavers or parking
@@ -101,6 +103,90 @@ const BOX_TINTS = [[0.62, 0.22, 0.10], [0.12, 0.26, 0.42], [0.18, 0.36, 0.26], [
 // Rows of containers, one to three high.
 const stack = (x, z, high, first, angle = 0) => Array.from({ length: high }, (_, level) => ({ x, z, level, angle: angle + (level % 2) * 0.01, tint: BOX_TINTS[(first + level * 3) % 7] }));
 const barrels = (places) => places.map(([x, z], i) => ({ kind: 'barrel', x, z, angle: i * 1.3 }));
+
+// Parts of the strip between the outer streets and the ring road, 120 m long. gate: they end 10 m earlier at +x.
+const strip = (gate, d) => ({
+  end: gate ? 50 : 60,
+  blocks: [{ x: gate ? -5 : 0, z: 0, w: gate ? 110 : 120, d, corner: gate ? [5, 0.05, 0.05, 5] : 0.05 }],
+  ground: { x0: -60, z0: d / 2, x1: 60, z1: d / 2 + 10 },
+});
+// Houses with gardens, on the hill side.
+function outerRow(gate) {
+  const { end, blocks, ground } = strip(gate, 34);
+  const wall = gate ? end - 4 : end;
+  return {
+    blocks, ground, look: 27,
+    areas: [{ style: 'grass', x: (wall - 60) / 2, z: -10.1, w: wall + 60, d: 12.6 }],
+    buildings: row([-48, 4.6], [48, 4.6], 5).slice(0, gate ? 4 : 5).map(([x, z], i) => outerHouse(x, z, 19, 15.5, i, ['s', 'n'])),
+    walls: [{ from: [-60, 12.6], to: [wall, 12.6], height: 1.7 }, { from: [-60, -16.6], to: [wall, -16.6], height: 1.7 }, ...(gate ? [{ from: [wall, -16.6], to: [wall, 12.6], height: 1.7 }] : [])],
+    trees: [[-36, -10.5, 0.62, 1.1], [-12, -9.6, 0.7, 2.6], [12, -11, 0.6, 4], ...(gate ? [] : [[36, -10, 0.68, 5.2]])],
+    ...(gate ? { palms: palms([[47.6, 6], [47.6, -8]]) } : {}),
+  };
+}
+// Green strip at the beach, with paths to the openings of the sea wall.
+function lawn(gate) {
+  const { end, blocks, ground } = strip(gate, 37);
+  const fields = [[-56, -33], [-27, 27], ...(gate ? [[33, end - 4]] : [[33, 56]])];
+  return {
+    blocks, ground, look: 90,
+    areas: [
+      ...fields.map(([a, b]) => ({ style: 'grass', x: (a + b) / 2, z: 0, w: b - a, d: 29 })),
+      { style: 'path', x: 0, z: 0, w: 5, d: 29 }, { style: 'pavers', x: 0, z: 0, w: 17, d: 15 },
+    ],
+    fountains: [{ x: 0, z: 0, r: 2.6 }],
+    hedges: [[-26, -10], [10, 26]].flatMap(([a, b]) => [{ from: [a, 13.4], to: [b, 13.4], height: 0.8 }, { from: [a, -13.4], to: [b, -13.4], height: 0.8 }]),
+    palms: palms([
+      [-52, 8], [-47, -6], [-39, 9], [-37, -9], [-22, 7], [-17, -8], [-13, 10], [14, -10], [19, 8], [23, -5], [37, 9], [40, -8],
+      ...[-54, -40, -21, -7, 7, 21, 40, 54].filter((x) => x < end - 6).map((x) => [x, 16.4]),
+    ]),
+    trees: [[-44, 2, 0.72, 0.4], [-20, 0, 0.66, 2.2], [20, 1, 0.7, 3.8]],
+    lamps: [...lamps([-45, -17.4], [45, -17.4], 4, N), [-8.6, 9, E], [8.6, -9, W]],
+    props: [
+      { model: 'bench', x: -6.6, z: 0, angle: E }, { model: 'bench', x: 6.6, z: 0, angle: W }, { model: 'bench', x: -14, z: 16.8, angle: S }, { model: 'hydrant', x: 25, z: 17.3, angle: 1 },
+    ],
+    smash: [
+      ...stand(-42, -11, N), { kind: 'can', x: -34, z: 15.4, angle: 1 }, { kind: 'can', x: 9.4, z: 9, angle: 2 },
+      ...[[-5, 5.4], [5, 5.6], [-5.4, -5.4], [5, -5.6]].map(([x, z], i) => ({ kind: 'cafe', x, z, angle: i * 1.7 })),
+    ],
+  };
+}
+// Along the harbor. These houses look at the street and at the water.
+function harborHouses(gate) {
+  const { end, blocks, ground } = strip(gate, 37);
+  const houses = [[-49, 20, 4, WHITE], [-27, 18, 3, CLAY], [-6, 20, 5, CREAM], [17, 20, 3, ROSE], ...(gate ? [] : [[46, 22, 4, STONE]])];
+  return {
+    blocks, ground, look: 110,
+    areas: [{ style: 'pavers', x: (end - 60) / 2, z: -13.2, w: end + 56, d: 8.4, tint: PLAZA }],
+    buildings: houses.map(([x, w, floors, tint], i) => ({
+      style: 'plaster', x, z: 1.5, w, d: 15, floors, tint, roof: i % 2 ? 'tiles' : 'flat', detail: ['s', 'n'], balconies: i % 2 ? ['n'] : ['n', 's'], shops: ['n', 's'], awning: [BLUE, RED, GREEN][i % 3],
+    })),
+    palms: palms(row([-54, 16.4], [end - 8, 16.4], 6)),
+    trees: [[31.5, 1, 0.66, 1.4]],
+    lamps: lamps([-40, -17.4], [40, -17.4], 3, N),
+    props: [{ model: 'bench', x: -38, z: -15.6, angle: N }, { model: 'bench', x: 6, z: -15.6, angle: N }, { model: 'planter', x: -16, z: -9.2, angle: S }, { model: 'hydrant', x: 30, z: 17.3, angle: 2 }],
+    smash: [
+      ...[-52, -46, -10, -3, 14, 20].map((x, i) => ({ kind: 'cafe', x, z: -11.6 - (i % 2) * 1.2, angle: i * 1.3 })), ...stand(-28, -12.4, N), ...stand(33, -12, N),
+      { kind: 'can', x: -36, z: -9, angle: 1 }, { kind: 'can', x: 28.6, z: 15.6, angle: 2 },
+    ],
+  };
+}
+function harborHalls(gate) {
+  const { end, blocks, ground } = strip(gate, 37);
+  return {
+    blocks, ground, look: 130,
+    areas: [{ style: 'parking', plain: true, x: (end - 60) / 2, z: 0, w: end + 56, d: 33 }],
+    buildings: [
+      { style: 'hall', x: -36, z: 2, w: 36, d: 20, floors: 3, tint: SHEET, gates: ['s', 'n'], gateTint: [0.16, 0.25, 0.36] },
+      { style: 'hall', wall: 'bricks', x: 10, z: 2, w: 30, d: 20, floors: 2, tint: [1, 1, 1], gates: ['s', 'n'], gateTint: [0.17, 0.3, 0.2] },
+    ],
+    containers: [...stack(-13.4, 3, 2, 1, E), ...stack(-10, 3, 1, 4, E), ...stack(34, 7, 3, 2), ...stack(34, 3.4, 1, 6), ...stack(38, -6, 2, 5, E)],
+    lamps: lamps([-50, -17.4], [44, -17.4], 4, N),
+    props: [{ model: 'barrier', x: -14, z: -13, angle: 0.1 }, { model: 'barrier', x: -12, z: -13.2, angle: -0.1 }, { model: 'utility', x: 27, z: 13.6, angle: N }, { model: 'hydrant', x: -57, z: 17.3, angle: 2 }],
+    smash: [
+      ...pile(-34, -12.6, 0), ...pile(4, -12.8, 0), ...barrels([[27.6, -4], [28.4, -4.8], [28.2, -3.2], [-55.6, -9], [-55.8, -8]]), ...cones([14, -14], [30, -14], 5),
+    ],
+  };
+}
 
 const designs = {
   downtown: {
@@ -577,19 +663,32 @@ const designs = {
     ],
   },
 
-  // The far side of the ring road. All of these look towards +z, or towards the corner at -x and +z.
-  edge: {
-    blocks: [{ x: 0, z: 0, w: 120, d: 34, corner: 0.05 }], ground: { x0: -60, z0: 17, x1: 60, z1: 27 }, look: 27,
-    buildings: row([-48, 4.6], [48, 4.6], 5).map(([x, z], i) => outerHouse(x, z, 19, 15.5, i)),
-    walls: [{ from: [-60, 12.6], to: [60, 12.6], height: 1.7 }],
-  },
+  // Between the outer streets and the ring road. All of these look towards +z, where the city is. The ones with
+  // a gate leave room at +x for a street that leads to the ring road.
+  edge: outerRow(false),
+  edgeGate: outerRow(true),
+  lawn: lawn(false),
+  lawnGate: lawn(true),
+  harborHouses: harborHouses(false),
+  harborHousesGate: harborHouses(true),
+  harborHalls: harborHalls(false),
+  harborHallsGate: harborHalls(true),
   corner: {
     blocks: [{ x: 0, z: -5, w: 44, d: 34, corner: 0.05 }, { x: 5, z: 17, w: 34, d: 10, corner: 0.05 }], ground: { x0: -22, z0: 12, x1: -12, z1: 22 }, look: 33,
-    buildings: [outerHouse(0.8, -0.8, 15.5, 15.5, 4, ['s', 'w'])],
+    buildings: [outerHouse(0.8, -0.8, 15.5, 15.5, 4, ['s', 'w', 'n', 'e'])],
     walls: [{ from: [-22, 7.6], to: [-7.6, 7.6], height: 1.7 }, { from: [-7.6, 7.6], to: [-7.6, 22], height: 1.7 }],
   },
+  // Corner of the coast: a small green place. The street corner is at +x and +z.
+  cornerLawn: {
+    blocks: [{ x: -5, z: -5, w: 20, d: 20, corner: [0.05, 0.05, 5, 0.05] }, { x: 10, z: -5, w: 10, d: 20, corner: 0.05 }, { x: -5, z: 10, w: 20, d: 10, corner: 0.05 }],
+    ground: { x0: 5, z0: 5, x1: 15, z1: 15 }, look: 41,
+    areas: [{ style: 'grass', x: -5, z: -5, w: 15, d: 15 }],
+    palms: palms([[-9, -8], [-4, -10], [-10, -2]]), trees: [[-4, -3, 0.75, 1.2]], props: [{ model: 'bench', x: 4.2, z: -5, angle: E }],
+  },
+
+  // The beach side of the ring road
   promenade: {
-    blocks: [{ x: 0, z: 0, w: 10, d: 120, corner: 0.05 }], ground: { x0: 5, z0: -60, x1: 15, z1: 60 }, look: 70,
+    blocks: [{ x: 0, z: 0, w: 10, d: 120, corner: 0.05 }], look: 70,
     // Two openings, 8 m wide, lead to the beach.
     walls: [[-60, -34], [-26, 26], [34, 60]].map(([a, b]) => ({ from: [-4.6, a], to: [-4.6, b], height: 0.7, sea: true })),
     palms: palms([...row([1.8, -52], [1.8, 52], 8), [-10, -47], [-12.5, -44], [-9.6, -12], [-13, 6], [-10.4, 47], [-14, 50]]),
@@ -601,10 +700,14 @@ const designs = {
       ...barrels([[-14, -34], [-14.8, -33.2]]), ...cones([-17, 34], [-17, 52], 5),
     ],
   },
-  promenadeEnd: {
-    blocks: [{ x: 0, z: -5, w: 20, d: 34, corner: 0.05 }, { x: -5, z: 17, w: 10, d: 10, corner: 0.05 }], ground: { x0: 0, z0: 12, x1: 10, z1: 22 }, look: 80,
-    walls: [{ from: [-9.6, 7.6], to: [10, 7.6], height: 1.7 }, { from: [-9.6, 7.6], to: [-9.6, 22], height: 0.7, sea: true }, { from: [-9.6, 7.6], to: [-47, 7.6], height: 1.5, pier: true }],
-    palms: palms([[-3.2, 12]]),
+  // The same along the harbor: a stone wall down into the water
+  quay: {
+    blocks: [{ x: 0, z: 0, w: 10, d: 120, corner: 0.05 }], look: 75,
+    walls: [{ from: [-4.6, -60], to: [-4.6, 60], height: 0.6, pier: true }],
+    palms: palms(row([1.8, -48], [1.8, 48], 5)),
+    lamps: lamps([4, -45], [4, 45], 4, E),
+    props: row([-2.4, -36], [-2.4, 36], 3).map(([x, z]) => ({ model: 'bench', x, z, angle: W })),
+    smash: [{ kind: 'can', x: 3, z: -13, angle: 0 }, { kind: 'can', x: 3, z: 25, angle: 1 }, ...barrels([[-2.6, 14], [-2.8, 15], [-2.2, 14.6]])],
   },
 };
 
@@ -628,6 +731,86 @@ const plan = [
   ['square 3', 'coveredmarket 2m', 'alleys 1', 'church 0m', 'warehouses 3', 'containers 2m', 'warehouses 1', 'containers 0m'],
 ];
 const steps = plan.map((_, i) => -size + 60 + i * 120);
+
+// The ring road. doors: where streets of the city lead to it. On the hill sides it winds between them.
+const doors = { west: [-240, 240], north: [-360, 0, 360], east: [-360, 0, 360], south: [-240, 240] };
+const ring = createRing({ west: -size - 55, north: -size - 110, east: size + 110, south: size + 55, radius: [110, 110, 75, 55], doors, wave: { radius: 60, lead: 50 }, width: 16 });
+const shore = -size - 72.6;
+const quay = size + 72.6;
+const straight = { west: size, south: size + 35 };        // there the corners of the ring begin
+
+// What is on the outside of the ring: a guard rail on the hill sides, and pavers around the harbor corner.
+const RAIL = 10;
+const railed = (p) => p.z < 0.01 - straight.west || p.x > straight.south - 0.01;
+const paved = (p) => p.x < 0.01 - size && p.z > size - 0.01;
+const beside = (p, side) => [p.x + p.rx * side, p.z + p.rz * side];
+const pairs = (list) => list.slice(1).map((p, i) => [list[i], p]);
+
+// Trees on the slopes on both sides of the road, in places that always stay the same.
+function hillTrees(line, number) {
+  const list = [];
+  const chance = (k) => { const v = Math.sin(number * 91.7 + k * 47.3) * 43758.5453; return v - Math.floor(v); };
+  for (let k = 0; k < 26 && list.length < 9; k++) {
+    const p = line[Math.floor(chance(k) * line.length)];
+    const inside = chance(k + 40) < 0.4;
+    const [x, z] = beside(p, inside ? 13 + chance(k + 80) * 40 : -15 - chance(k + 80) * 50);
+    if (!railed(p) || (inside && Math.max(x, -z) < size + 50)) continue;
+    // Not on the beach, on the quay or in the water
+    if (x < shore + 4 || (z > size && x < size + 46)) continue;
+    if (ring.points.some((q) => Math.hypot(q.x - x, q.z - z) < 12.5) || list.some((t) => Math.hypot(t[0] - x, t[1] - z) < 7)) continue;
+    // Streets to the ring stay free.
+    if (doors.north.some((v) => z < 0 && Math.abs(x - v) < 16 && z > -size - 110) || doors.east.some((v) => x > 0 && Math.abs(z - v) < 16 && x < size + 110)) continue;
+    list.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, 0.8 + chance(k + 120) * 0.5, k]);
+  }
+  return list;
+}
+
+// One part of the ring as a design. Its places are already places in the city.
+function ringPart(line, i) {
+  const rails = pairs(line).filter(([a, b]) => railed(a) && railed(b));
+  const pavers = pairs(line).filter(([a, b]) => paved(a) && paved(b));
+  const middle = line[Math.floor(line.length / 2)];
+  const inside = (s) => s >= line[0].s && s < line.at(-1).s;
+  return {
+    middle,
+    design: {
+      look: 140 + i,
+      track: {
+        line, width: ring.width, paved: pavers,
+        // Streets that end here. dx, dz: direction into the city. length: from the middle of the ring to the outer street
+        doors: line.filter((p) => p.door).map((p) => {
+          const hill = railed(p);
+          const [dx, dz] = [Math.round(p.rx), Math.round(p.rz)];
+          return { x: p.x, z: p.z, s: p.s, dx, dz, length: Math.max(Math.abs(p.x), Math.abs(p.z)) - size - 10, open: hill };
+        }),
+        zebras: steps.map((v) => size - (v - 30)).filter(inside),
+      },
+      rails: rails.map(([a, b]) => ({ from: beside(a, -RAIL), to: beside(b, -RAIL) })),
+      walls: pavers.map(([a, b]) => ({ from: beside(a, -17.6), to: beside(b, -17.6), height: 0.6, pier: true })),
+      trees: hillTrees(line, i),
+    },
+  };
+}
+const parts = cutRing(ring).map(ringPart);
+parts.forEach(({ design }, i) => { designs[`ring${i + 1}`] = design; });
+// Walls at both ends of the beach, and the end of the quay in the east.
+designs.beachNorth = { look: 80, walls: [{ from: [shore - 38, -size - 0.4], to: [-size - 55 - RAIL, -size - 0.4], height: 1.5, pier: true }] };
+designs.beachSouth = { look: 81, walls: [{ from: [shore - 38, size + 0.4], to: [shore, size + 0.4], height: 1.5, pier: true }] };
+designs.quayEnd = {
+  look: 82, blocks: [{ x: size + 18, z: size + 68, w: 36, d: 10, corner: 0.05 }],
+  walls: [
+    { from: [size, quay], to: [size + 36, quay], height: 0.6, pier: true }, { from: [size + 36, quay], to: [size + 36, size + 55 + RAIL], height: 0.6, pier: true },
+    { from: [size + 36, quay], to: [size + 36, quay + 150], height: 0.2, pier: true },
+  ],
+};
+
+// The strip along one side. sign: +1 when +x of the design points to larger numbers.
+const along = (name, side, design, sign, colors, at) => steps.map((v, i) => {
+  const gate = [v + 60, v - 60].find((d) => doors[side].includes(d));
+  const kind = design(v);
+  return { id: `${name}-${i + 1}`, design: gate === undefined ? kind : `${kind}Gate`, ...at(v), mirror: gate !== undefined && (gate > v ? 1 : -1) !== sign, colors: colors + i };
+});
+
 const copies = {};
 const layout = [
   ...plan.flatMap((line, j) => line.map((text, i) => {
@@ -637,31 +820,37 @@ const layout = [
     copies[design] = colors + 1;
     return { id: `${design}-${colors + 1}`, design, x: steps[i], z: steps[j], turn: Number(how[0]), mirror: how[1] === 'm', colors };
   })),
+  ...along('north', 'north', () => 'edge', 1, 0, (v) => ({ x: v, z: -size - 27, turn: 0 })),
+  ...along('east', 'east', () => 'edge', 1, 2, (v) => ({ x: size + 27, z: v, turn: 3 })),
+  ...along('west', 'west', () => 'lawn', -1, 0, (v) => ({ x: -size - 28.5, z: v, turn: 1 })),
+  ...along('south', 'south', (v) => (v < 120 ? 'harborHouses' : 'harborHalls'), -1, 1, (v) => ({ x: v, z: size + 28.5, turn: 2 })),
   ...steps.flatMap((v, i) => [
-    { id: `north-${i + 1}`, design: 'edge', x: v, z: -size - 27, turn: 0, colors: i },
-    { id: `south-${i + 1}`, design: 'edge', x: v, z: size + 27, turn: 2, colors: i + 1 },
-    { id: `east-${i + 1}`, design: 'edge', x: size + 27, z: v, turn: 3, colors: i + 2 },
-    { id: `promenade-${i + 1}`, design: 'promenade', x: -size - 15, z: v },
+    { id: `promenade-${i + 1}`, design: 'promenade', x: -size - 68, z: v },
+    { id: `quay-${i + 1}`, design: 'quay', x: v, z: size + 68, turn: 1 },
   ]),
   { id: 'corner-ne', design: 'corner', x: size + 22, z: -size - 22, turn: 0 },
   { id: 'corner-se', design: 'corner', x: size + 22, z: size + 22, turn: 3, colors: 2 },
-  { id: 'corner-nw', design: 'promenadeEnd', x: -size - 10, z: -size - 22 },
-  { id: 'corner-sw', design: 'promenadeEnd', x: -size - 10, z: size + 22, turn: 2, mirror: true },
+  { id: 'corner-nw', design: 'cornerLawn', x: -size - 15, z: -size - 15 },
+  { id: 'corner-sw', design: 'cornerLawn', x: -size - 15, z: size + 15, turn: 1 },
+  ...parts.map(({ middle }, i) => ({ id: `ring-${i + 1}`, design: `ring${i + 1}`, x: 0, z: 0, middle })),
+  ...['beachNorth', 'beachSouth', 'quayEnd'].map((design) => ({ id: design, design, x: 0, z: 0 })),
 ];
 
-// Center lines and widths of the roads. Crossings are where they meet.
+// Center lines and widths of the roads. Crossings are where they meet. Some streets go on to the ring road.
 const lines = [-size, ...steps.map((v) => v + 60)];
 const roads = lines.flatMap((v) => [
-  { from: [-size, v], to: [size, v], width: 20 },
-  { from: [v, -size], to: [v, size], width: 20 },
-]);
+  { from: [doors.west.includes(v) ? -size - 55 : -size, v], to: [doors.east.includes(v) ? size + 110 : size, v], width: 20, kind: 'street' },
+  { from: [v, doors.north.includes(v) ? -size - 110 : -size], to: [v, doors.south.includes(v) ? size + 55 : size], width: 20, kind: 'street' },
+]).concat(ring.roads);
 
 export const city = place({
   spawn: { x: 40, z: -5.4, heading: W },
-  size,
+  size, ring,
   // The beach lies west of this line and slopes down into the sea. slope: [distance from the line, height].
-  shore: -size - 19.6,
+  shore,
   beach: { slope: [[0, 0.05], [16.4, -0.75], [32.4, -1.65], [53.4, -3.2]], sea: -1.35, width: 33 },
-  limits: { x0: -size - 19.6 - 33, x1: size + 14.4, z0: -size - 14.4, z1: size + 14.4 },      // walls around the city, and deep water
+  // Water in the south. from the quay to the other shore. east: where it ends
+  harbor: { corner: { x: -size, z: size, r: 72.6 }, quay, east: size + 36, other: size + 400 },
+  limits: { x0: shore - 33, x1: size + 146, z0: -size - 146, z1: quay },      // walls around the city, and deep water
   roads, designs, layout,
 });
