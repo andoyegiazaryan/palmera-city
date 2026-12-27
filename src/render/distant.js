@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { churchTower } from '../data/place.js';
 import { shapeOutline } from '../data/shape.js';
+import { CLEAR, writeFarLandmarks } from './landmarks.js';
 import { MeshBuilder, Numbers, random } from './mesh.js';
 import { doorLine, strip } from './ring.js';
 import { sidesOf } from './sides.js';
@@ -13,6 +14,7 @@ const { curb } = config.world;
 // Average colors of the photo textures, so near and far look the same.
 const ASPHALT = [0.095, 0.095, 0.095];
 const SIDEWALK = [0.269, 0.236, 0.197];
+const WALK = [0.66, 0.645, 0.61];      // with this color of the sidewalk
 const PATH = [0.293, 0.253, 0.2];
 const GRASS = [0.127, 0.149, 0.035];
 const PLASTER = 0.6;
@@ -37,10 +39,15 @@ export function createDistantMaterial() {
   material.name = 'distant';
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('void main() {', `attribute vec3 cell;
-      varying vec2 vCell; varying float vKind;
-      void main() { vCell = cell.xy; vKind = cell.z;`);
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec2 vCell; varying float vKind;
+      varying vec2 vCell; varying float vKind; varying float vClear;
+      void main() { vCell = cell.xy; vClear = step( ${(CLEAR - 0.5).toFixed(1)}, cell.z ); vKind = cell.z - vClear * ${CLEAR.toFixed(1)};`);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec2 vCell; varying float vKind; varying float vClear;
       void main() { float glass = 0.0;`)
+      // Landmarks can be seen from everywhere in the city.
+      .replace('#include <fog_fragment>', `{
+        float hazy = fogDensity * vFogDepth * mix( 1.0, 0.5, vClear );
+        gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, 1.0 - exp( - hazy * hazy ) );
+      }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if ( vKind > 0.5 ) {
           // half: half width of a window, low and high: its edges, as parts of one bay and one floor
@@ -339,6 +346,7 @@ export function buildFar(city) {
   for (const x of [-half, half]) for (const z of [-half, half]) quarterAt(x, z).flat(x - half, z - half, x + half, z + half, -0.05, ASPHALT);
   for (const piece of city.pieces) {
     const b = quarterAt(piece.x, piece.z);
+    const walk = SIDEWALK.map((v, k) => (v * piece.walk[k]) / WALK[k]);
     if (piece.track) {
       const { line, width, doors, paved, height } = piece.track;
       const paint = (color) => (p, q, r, s) => b.face(p, q, r, s, [0, 1, 0], color);
@@ -346,13 +354,14 @@ export function buildFar(city) {
       for (const part of paved) strip(part, -17.6, -width / 2, -0.012, height, paint(PAVERS.map((v, k) => v * [1.42, 1.62, 1.66][k])));
       for (const d of doors) if (d.length) strip(doorLine(d, width / 2, d.length), -d.half, d.half, -0.016, height, paint(ASPHALT));
     }
-    for (const k of piece.blocks) if (k.shape) b.sheet(shapeOutline(k.shape, 0, 2), curb - 0.05, SIDEWALK); else b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, SIDEWALK);
+    for (const k of piece.blocks) if (k.shape) b.sheet(shapeOutline(k.shape, 0, 2), curb - 0.05, walk); else b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, walk);
     piece.areas.forEach((a, i) => {
       const [y, color] = [curb - 0.03 + i * 0.004, a.style === 'pavers' ? PAVERS.map((v, k) => v * (a.tint?.[k] ?? 1)) : { grass: GRASS, path: PATH }[a.style] ?? ASPHALT];
       if (a.points) b.sheet(a.points, y, color);
       else b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, y, color);
     });
     for (const house of piece.buildings) b.house(house, { inset: 0.4 });
+    if (piece.landmarks.length) writeFarLandmarks(piece, (...corners) => b.face(...corners));
     for (const c of piece.containers) b.crate(c, 0.15);
     for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.4 : 0.1, w.pier ? -2.6 : 0, curb + w.height - 0.05, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   }

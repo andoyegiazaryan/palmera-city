@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
+import { PIER, onPier } from '../data/landmarks.js';
 import { shapeDistance } from '../data/shape.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
 import { createPaths } from './paths.js';
@@ -75,9 +76,12 @@ export function createWorld(city) {
   const { beach, shore } = city;
   // The hills outside the city. 0 where the ground is flat
   const hill = city.height ?? (() => 0);
-  const onBeach = (x) => beach !== undefined && x < shore - 0.4;
+  // z is needed only for the pier, which stands over the beach.
+  const onDeck = (x, z) => z !== undefined && x < shore + 1 && onPier(city.pier, x, z);
+  const onBeach = (x, z) => beach !== undefined && x < shore - 0.4 && !onDeck(x, z);
 
   const flat = (x, z) => {
+    if (onDeck(x, z)) return PIER.y;
     if (onBeach(x)) return beachHeight(city, x);
     const blocks = blocksAt(x, z);
     for (let i = 0; i < blocks.length; i++) if (blockDistance(blocks[i], x, z) < 0) return config.world.curb;
@@ -102,7 +106,7 @@ export function createWorld(city) {
     onRamp: (x, z) => ramp(x, z) >= 0 || hill(x, z) > 0.001,
     onBeach,
     // How deep the water is here, in meters. 0 on land.
-    waterDepth: (x) => (onBeach(x) ? Math.max(0, beach.sea - beachHeight(city, x)) : 0),
+    waterDepth: (x, z) => (onBeach(x, z) ? Math.max(0, beach.sea - beachHeight(city, x)) : 0),
     // True on grass that has no path or parking on top of it.
     onGrass(x, z) {
       const areas = areasAt(x, z);

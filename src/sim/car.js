@@ -51,7 +51,7 @@ export function stepCar(car, input, world, dt) {
   car.vz = forward * cos - side * sin;
 
   // Water slows the car down, but it can always drive out again.
-  const depth = car.air ? 0 : world.waterDepth(car.x);
+  const depth = car.air ? 0 : world.waterDepth(car.x, car.z);
   if (depth > 0) {
     const speed = Math.hypot(car.vx, car.vz);
     const slower = speed > c.waterSpeed ? Math.exp(-c.waterDrag * dt) : 1;

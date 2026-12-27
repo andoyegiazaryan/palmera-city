@@ -163,10 +163,11 @@ test('the slopes are gentle, and the road never leans to the side', () => {
 
 test('the ground has no steps, the city and the coast are flat', () => {
   const { height, limits } = city;
-  assert.ok(city.pieces.flatMap((p) => p.buildings).every((b) => distanceTo(city.flats, b.x, b.z) === 0), 'houses stand on flat ground');
+  assert.ok(city.pieces.flatMap((p) => p.buildings).filter((b) => b.x > city.shore).every((b) => distanceTo(city.flats, b.x, b.z) === 0), 'houses stand on flat ground');
   for (let x = limits.x0; x < limits.x1; x += 5) {
     for (let z = limits.z0; z < limits.z1; z += 5) {
       const h = height(x, z);
+      if (Math.abs(z - 535) < 10 && Math.abs(x) < 135) continue;                      // the bridge
       if (distanceTo(city.flats, x, z) === 0 || x < city.shore || z > 545 || (x < -500 && z > -480)) assert.ok(h < 0.05, `${h} at ${x}, ${z}`);
       assert.ok(h >= 0 && Math.abs(height(x + 0.5, z) - h) < 0.3 && Math.abs(height(x, z + 0.5) - h) < 0.3, `step at ${x}, ${z}`);
     }

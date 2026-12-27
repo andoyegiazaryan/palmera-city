@@ -181,7 +181,7 @@ export function createSurroundings(city, assets, materials) {
   const move = shore + 71.6;
   const inner = city.size + 10;
   const FAR = 1400;
-  const { corner, quay, east, other } = harbor;
+  const { corner, quay, east, other, inlet } = harbor;
   const round = Array.from({ length: 13 }, (_, i) => {
     const a = Math.PI - (i / 12) * (Math.PI / 2);
     return [corner.x + Math.cos(a) * corner.r, corner.z + Math.sin(a) * corner.r];
@@ -198,7 +198,7 @@ export function createSurroundings(city, assets, materials) {
       land.triangle(first[i], first[up ? j : k], first[up ? k : j]);
     }
   };
-  flat([[shore, -FAR], [FAR, -FAR], [FAR, FAR], [east, FAR], [east, quay], ...round.toReversed()], [[-inner, -inner], [inner, -inner], [inner, inner], [-inner, inner]]);
+  flat([[shore, -FAR], [FAR, -FAR], [FAR, FAR], [east, FAR], [east, quay], [inlet.half, quay], [inlet.half, inlet.z], [-inlet.half, inlet.z], [-inlet.half, quay], ...round.toReversed()], [[-inner, -inner], [inner, -inner], [inner, inner], [-inner, inner]]);
   flat([[-city.size * 0.62, other], [east, other], [east, FAR], [-city.size * 0.62, FAR]]);
   const landMesh = new THREE.Mesh(land.build(), dull(materials.grass, 'land'));
   landMesh.receiveShadow = true;

@@ -36,15 +36,16 @@ export function* writeGround(piece, streets, out) {
   const walk = out.sidewalk;
   for (const block of piece.blocks) {
     const [x, z] = block.shape?.middle ?? [block.x, block.z];
-    walk.fan(x, z, outline(block, CURB), curb, 3, [0.66, 0.645, 0.61]);
+    walk.fan(x, z, outline(block, CURB), curb, 3, piece.walk);
   }
 
+  let paved = false;
   for (const g of piece.areas) {
     // points: the shape, when a diagonal street cuts the area
     const [x0, z0, x1, z1] = [g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2];
     const lay = (builder, y, scale, tint) => (g.points ? builder.sheet(g.points, curb + y, scale, tint) : builder.floor(x0, z0, x1, z1, curb + y, scale, tint));
-    if (g.style === 'grass') lay(out.grass, 0.02, 3.4, [0.5, 0.68, 0.36]);
-    else if (g.style === 'pavers') lay(out.pavers, 0.024, 2.4, g.tint ?? [1, 0.97, 0.92]);
+    if (g.style === 'grass') lay(out.grass, g.mown ? 0.032 : paved ? 0.028 : 0.02, 3.4, g.mown ? [0.64, 0.84, 0.44] : [0.5, 0.68, 0.36]);
+    else if (g.style === 'pavers') { paved = true; lay(out.pavers, 0.024, 2.4, g.tint ?? [1, 0.97, 0.92]); }
     else if (g.style === 'path') lay(out.sidewalk, 0.032, 3, [0.72, 0.69, 0.62]);
     else lay(out.asphalt, 0.02, 2.7, [0.86, 0.86, 0.87]);
   }
@@ -166,6 +167,7 @@ function writePaint(piece, streets, b) {
       else b.floor(j.x + (dz > 0 ? near : -far), j.z + dz * line - 0.22, j.x + (dz > 0 ? far : -near), j.z + dz * line + 0.22, y, S, WHITE);
     }
   }
+  if (piece.landmarks.some((l) => l.kind === 'stadium')) writePitch(piece, b);
   // Parking bays along the two long sides.
   for (const p of piece.areas) {
     if (p.style !== 'parking' || p.plain) continue;
@@ -177,6 +179,20 @@ function writePaint(piece, streets, b) {
       for (let z = p.z - p.d * 0.3; z < p.z + p.d * 0.3; z += 2.75) b.floor(x - 4.8, z - 0.05, x + 4.8, z + 0.05, curb + 0.034, S, WHITE);
       b.floor(x - 0.05, p.z - p.d * 0.3, x + 0.05, p.z + p.d * 0.3, curb + 0.034, S, WHITE);
     }
+  }
+}
+
+// White lines of the football pitch.
+function writePitch({ x, z }, b) {
+  const y = curb + 0.036;
+  const line = (x0, z0, x1, z1) => b.floor(x + Math.min(x0, x1) - 0.07, z + Math.min(z0, z1) - 0.07, x + Math.max(x0, x1) + 0.07, z + Math.max(z0, z1) + 0.07, y, 3.1, WHITE);
+  const frame = (x0, z0, x1, z1) => { line(x0, z0, x1, z0); line(x0, z1, x1, z1); line(x0, z0, x0, z1); line(x1, z0, x1, z1); };
+  frame(-45, -21, 45, 21);
+  line(0, -21, 0, 21);
+  for (const s of [-1, 1]) { frame(s * 45, -12, s * 32, 12); frame(s * 45, -6, s * 40, 6); b.floor(x + s * 36 - 0.2, z - 0.2, x + s * 36 + 0.2, z + 0.2, y, 3.1, WHITE); }
+  for (let i = 0; i < 28; i++) {
+    const at = (k, r) => { const a = (-k / 28) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; };
+    b.quad(at(i, 7.07), at(i + 1, 7.07), at(i + 1, 6.93), at(i, 6.93), [0, 1, 0], [0, 0, 0.5, 0, 0.5, 0.05, 0, 0.05], WHITE);
   }
 }
 

@@ -141,8 +141,8 @@ export function createEffects(world) {
       const car = state.cars[state.players[0].car];
       useWheels(car);
       const speed = Math.hypot(car.vx, car.vz);
-      const depth = car.air ? 0 : world.waterDepth(car.x);
-      const sand = !car.air && world.onBeach(car.x);
+      const depth = car.air ? 0 : world.waterDepth(car.x, car.z);
+      const sand = !car.air && world.onBeach(car.x, car.z);
       const soft = sand || (!car.air && world.onGrass(car.x, car.z));
       const sliding = car.slip > config.effects.slipForMarks;
       const strength = car.air || soft ? 0 : car.braking && speed > 7 ? 0.55 : sliding ? Math.min(0.75, car.slip * 0.13) : 0;

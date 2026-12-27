@@ -129,7 +129,7 @@ test('turned and mirrored copies keep their sides, directions and sizes', () => 
 
 test('a block is never next to its copy', () => {
   const blocks = city.pieces.filter((p) => p.ground && p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120);
-  assert.equal(blocks.length, 64);
+  assert.equal(blocks.length, 62);                      // and the stadium takes two places
   for (const a of blocks) {
     for (const b of blocks) {
       if (a === b || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 121) continue;
@@ -148,6 +148,8 @@ test('two downtown blocks never touch, not even at a corner', () => {
 test('every one of the 16 designs is used, and every block has its own name', () => {
   const count = {};
   for (const p of city.pieces.filter((p) => p.ground && p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120)) count[p.id.split('-')[0]] = (count[p.id.split('-')[0]] ?? 0) + 1;
+  assert.equal(count.tower, 1);
+  delete count.tower;
   assert.equal(Object.keys(count).length, 16);
   for (const [design, n] of Object.entries(count)) assert.ok(n >= 3 && n <= 5, `${design}: ${n}`);
   assert.equal(new Set(city.pieces.map((p) => p.id)).size, city.pieces.length);

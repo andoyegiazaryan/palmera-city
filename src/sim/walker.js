@@ -7,7 +7,7 @@ const contact = { nx: 0, nz: 0 };
 export function stepWalker(state, player, input, world, dt) {
   const c = config.walker;
   const push = Math.min(1, Math.hypot(input.moveX, input.moveY));
-  const wade = world.waterDepth(player.x) > 0.05 ? c.wade : 1;
+  const wade = world.waterDepth(player.x, player.z) > 0.05 ? c.wade : 1;
   const wanted = (push < 0.08 ? 0 : push >= c.runFrom ? c.run : c.walk * Math.min(1, 0.4 + push)) * wade;
   let wx = 0;
   let wz = 0;

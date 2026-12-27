@@ -79,7 +79,7 @@ test('jumps over a garden wall, but not over the city wall or the sea wall', () 
     return from[0] === to[0] ? go(x + 3, z, -Math.PI / 2).x < x - 1 : go(x, z + 3, Math.PI).z < z - 1;
   });
   assert.ok(over.length > low.length / 2, `over ${over.length} of ${low.length} garden walls`);
-  assert.ok(go(8, city.harbor.quay - 6, 0).z < city.limits.z1, 'the harbor wall stops');
+  assert.ok(go(-200, city.harbor.quay - 6, 0).z < city.limits.z1, 'the harbor wall stops');
   assert.ok(go(city.shore + 7, -60, -Math.PI / 2).x > city.shore - 0.1, 'the sea wall stops');
 });
 
