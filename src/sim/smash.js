@@ -87,6 +87,25 @@ function hit(state, car, i, dt) {
   car.hit = Math.max(car.hit, Math.min(0.5, kind.mass * 14));
 }
 
+// A shot or a blast throws a thing away: dx, dz is the way it goes, strength is about 1.
+export function knock(state, i, dx, dz, strength) {
+  const s = state.smash[i];
+  const kind = config.smash.kinds[s.kind];
+  if (s.away < 0) state.smashed++;
+  const v = vary(i + state.smashed);
+  loosen(state, i);
+  s.away = 0;
+  // Light things fly farther.
+  const speed = strength * (3 + kind.lift) * (0.85 + v * 0.3);
+  s.vx = dx * speed;
+  s.vz = dz * speed;
+  s.vy = kind.lift * strength * (0.9 + v * 0.4);
+  if (s.tilt === 0) s.y += kind.half;        // it starts to turn: off the ground, or it would stick to it
+  s.spin = (v - 0.5) * 9;
+  s.tumble = 3 + v * 6;
+  topple(state, s);
+}
+
 // Somebody on foot: small things roll away from the feet, big ones stand in the way.
 function nudge(state, player, i, dt) {
   const s = state.smash[i];
