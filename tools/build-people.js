@@ -1,6 +1,7 @@
 // Turns Microsoft Rocketbox people into small game models, and their animations into one shared file.
 // node tools/build-people.js            all; reads .cache/rocketbox/, writes assets/models/
 // node tools/build-people.js walkers    only the people on the street
+// node tools/build-people.js moves      only the animations
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { TGALoader } from 'three/examples/jsm/loaders/TGALoader.js';
@@ -54,8 +55,8 @@ const Q = () => new THREE.Quaternion();
 // ---------- animations
 
 // Local turns of all bones for every picture of a clip: { bone: [quaternion] }, and the place of the root in meters.
-async function readClip(name, who = 'm') {
-  const scene = await readFbx(`animations/${who}_${name}_neutral_01.max.fbx`);
+async function readClip(name, who = 'm', file = `${who}_${name}_neutral_01`) {
+  const scene = await readFbx(`animations/${file}.max.fbx`);
   const [clip] = scene.animations;
   const count = clip.tracks[0].times.length;
   const turns = {};
@@ -68,7 +69,8 @@ async function readClip(name, who = 'm') {
   return { turns, places, duration: clip.duration, count };
 }
 
-const clips = { idle: await readClip('idle'), walk: await readClip('walk'), run: await readClip('run'), walk_f: await readClip('walk', 'f') };
+const clips = { idle: await readClip('idle'), walk: await readClip('walk'), run: await readClip('run'), walk_f: await readClip('walk', 'f'), dance: await readClip('dance', 'm', 'm_dancing_neutral') };
+const ducking = await readClip('duck', 'm', 'm_crouch_idle');
 
 // The first and last picture of a clip are the same. The way it walks forward is taken out.
 for (const name of ['walk', 'run', 'walk_f']) {
@@ -78,20 +80,21 @@ for (const name of ['walk', 'run', 'walk_f']) {
   places.forEach((p, i) => { p.z -= z + (way * i) / (count - 1); p.x -= x; });
   console.log(`${name}: ${way.toFixed(2)} m in ${duration.toFixed(2)} s`);
 }
-// A calm part of the long idle clip, blended so that it repeats without a jump.
-{
-  const c = clips.idle;
-  const [length, blend] = [150, 25];
-  const from = 30;
-  const mix = (list, step) => Array.from({ length: length + 1 }, (_, i) => {
-    const k = i % length;
+// A part of a long clip, blended so that it repeats without a jump. every: keeps only every second picture, or fewer.
+function repeat(c, from, length, blend, every = 1) {
+  const mix = (list, step) => Array.from({ length: length / every + 1 }, (_, i) => {
+    const k = (i * every) % length;
     return k < blend ? step(list[from + length + k], list[from + k], k / blend) : list[from + k].clone();
   });
   for (const [bone, list] of Object.entries(c.turns)) c.turns[bone] = mix(list, (a, b, t) => a.clone().slerp(b, t));
   c.places = mix(c.places, (a, b, t) => a.clone().lerp(b, t));
-  c.count = length + 1;
+  c.count = length / every + 1;
   c.duration = length / 30;
 }
+repeat(clips.idle, 30, 150, 25);
+// Only the end of the dance is lively. It is played a little faster, with wider arms.
+repeat(clips.dance, 478, 72, 12, 2);
+clips.dance.duration /= 1.2;
 // Longer steps, because the game is faster than the actor was: legs and arms swing wider around their middle.
 function widen(clip, bones, amount) {
   for (const bone of bones) {
@@ -115,6 +118,7 @@ function widen(clip, bones, amount) {
 widen(clips.walk, ['L_Thigh', 'R_Thigh'], 1.35);
 widen(clips.walk_f, ['L_Thigh', 'R_Thigh'], 1.3);
 widen(clips.run, ['L_Thigh', 'R_Thigh', 'L_UpperArm', 'R_UpperArm'], 1.3);
+widen(clips.dance, ['L_UpperArm', 'R_UpperArm', 'L_Forearm', 'R_Forearm', 'Spine1', 'Head'], 1.35);
 
 // ---------- jump and landing, made by hand from the idle pose
 
@@ -153,6 +157,8 @@ const keyed = (duration, keys) => ({
 });
 clips.jump = keyed(0.8, [[0, stretch], [0.12, stretch], [0.34, tuck], [0.5, tuck], [0.8, reach]]);
 clips.land = keyed(0.34, [[0, reach], [0.09, crouch], [0.34, stand]]);
+const low = { place: ducking.places[60], turns: Object.fromEntries(NAMES.map((n) => [n, ducking.turns[n][60]])) };
+clips.duck = keyed(1, [[0, low], [1, { place: low.place, turns: Object.fromEntries(NAMES.map((n) => [n, low.turns[n].clone()])) }]]);
 
 async function buildMoves() {
   const doc = newModel();
@@ -182,7 +188,7 @@ async function buildMoves() {
     }
     add(nodes.Root, 'translation', data('VEC3', clip.places.flatMap((p) => p.toArray())));
   }
-  await finish(doc, 'assets/models/moves-2.glb');
+  await finish(doc, 'assets/models/moves-3.glb');
 }
 
 // ---------- people
@@ -319,5 +325,6 @@ async function finishWalker(doc, key, pieces, nodes, skin, file) {
 }
 
 await buildMoves();
+if (process.argv[2] === 'moves') process.exit();
 if (process.argv[2] !== 'walkers') await Promise.all(Object.keys(PEOPLE).map((key) => buildPerson(key)));
 await Promise.all(Object.keys(WALKERS).map((key) => buildPerson(key, true)));

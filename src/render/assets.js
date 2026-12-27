@@ -12,9 +12,9 @@ const MODELS = {
 const CARS = { sports: 1, sedan: 1, limo: 1, classic: 1, hatch: 1, wagon: 1, suv: 1, pickup: 1, van: 1, truck: 1 };
 const PEOPLE = { man: 1, boy: 1 };
 const WALKERS = { a: 1, b: 1, c: 1, d: 1, man: 1, boy: 1 };
-const MOVES = 'assets/models/moves-2.glb';
+const MOVES = 'assets/models/moves-3.glb';
 // Weapons and drones. They load while the player already drives.
-const ACTION = { 'gun-paint': 1, drone: 1 };
+const ACTION = { 'gun-paint': 1, 'gun-zapper': 1, 'gun-thumper': 1, drone: 1 };
 const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood', 'bricks', 'pavers'];
 
 // person: only the chosen one is loaded. loadPerson gets another one later.
