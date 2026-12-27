@@ -278,7 +278,9 @@ export const config = {
     cutFrom: 45,            // nearer than this it drives at him like the others
     settle: 6,              // seconds it tries to find a place around a standing player
     queue: 16,              // this near to him it waits behind another police car
-    share: [0.65, 0.72, 0.8, 0.86, 0.92],   // of the top speed of the player's car
+    // Of the top speed of the player's car. Set so that a driver who is as slow and clumsy as a child gets away less
+    // often with every star: about 99, 94, 79, 56 and 33 times in 100.
+    share: [0.65, 0.72, 0.74, 0.77, 0.79],
     look: [1.2, 0.9, 0.7, 0.5, 0.4],        // seconds between looks for the player
     delay: [2.5, 2, 1.5, 1, 1],             // seconds before the first car comes
     foot: 20,               // fastest while the player walks

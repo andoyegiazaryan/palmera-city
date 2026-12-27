@@ -279,6 +279,43 @@ describe('the fight', () => {
     console.log(`# fights of the tapping robot: won ${won} of 10, ${Math.min(...times).toFixed(1)} to ${Math.max(...times).toFixed(1)} s, hearts are ${c.hearts}`);
     assert.ok(times.every((s) => s > 4 && s < 11), times.map((s) => s.toFixed(1)).join(' '));
   });
+
+  // Like a child in his first fight: he sees the fist button late, taps slowly and never jumps away. The same
+  // random numbers every time.
+  function slowly(first, between, n) {
+    let seed = 40 + n * 7919;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 5; i++) rnd();
+    const state = onFoot(20 + n * 7, n % 2 ? 3 : -3, (n * Math.PI) / 5);
+    state.fight.seed = 100 + n * 37;
+    state.time = c.first + 1;
+    const how = input({ thieves: 1, weapons: {} });
+    let next = null;
+    run(state, how, 120, (t) => {
+      const [player] = state.players;
+      if (player.fist && next === null) next = t + first[0] + rnd() * (first[1] - first[0]);
+      if (player.fist && next !== null && t >= next) { tap(how); next = t + between[0] + rnd() * (between[1] - between[0]); }
+      return state.fight.won + state.fight.lost === 0;
+    });
+    return state.fight;
+  }
+
+  test('a slow player, who never jumps away, still wins his fight', () => {
+    let won = 0;
+    let least = c.hearts;
+    for (let n = 0; n < 20; n++) {
+      const fight = slowly([3, 6], [1.5, 3], n);
+      won += fight.won;
+      if (fight.won) least = Math.min(least, fight.hearts);
+    }
+    console.log(`# fights of a slow player: won ${won} of 20, at least ${least} hearts left`);
+    assert.equal(won, 20);
+    assert.ok(least >= 1);
+  });
+
+  test('one who does not tap at all loses', () => {
+    for (let n = 0; n < 5; n++) assert.equal(slowly([999, 999], [1, 1], n).lost, 1, `${n}`);
+  });
 });
 
 describe('no weapon near somebody who has given up, or won', () => {

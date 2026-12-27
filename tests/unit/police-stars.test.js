@@ -322,15 +322,27 @@ describe('people with all the police and drones around', () => {
   });
 });
 
-// A driver who takes at every crossing the way that leads farthest from the police and drones.
-function robot(state, start) {
+// A robot driver. He takes at a crossing the way that leads farthest from the police and drones.
+// STRONG does everything at once and never slips. WEAK drives more like a child: he reacts late (lag), often just
+// goes straight on (clever), drives past a turn (miss), brakes too late (late), steers with a shaky thumb
+// (wobble), lets go of the gas (coast) and backs off a wall slowly (notice).
+const STRONG = { lag: 0, clever: 1, miss: 0, late: 0, wobble: 0, coast: 0, notice: 0.8 };
+const WEAK = { lag: 0.3, clever: 0.5, miss: 0.2, late: 0.35, wobble: 0.2, coast: 0.25, notice: 1.6 };
+
+function robot(state, start, who, rnd) {
   const car = state.cars[0];
   let edge = start;
   let way = null;
   let slow = 0;
   let back = 0;
+  let late = false;
+  let wobble = 0;
+  let until = 0;
+  let off = 0;
+  let time = 0;
   const how = input();
-  const choose = (e) => {
+  const queue = [];
+  const best = (e) => {
     const hunters = [...units(state), ...drones(state)];
     if (!hunters.length) hunters.push({ x: car.x - Math.sin(car.heading) * 10, z: car.z - Math.cos(car.heading) * 10 });
     const score = (w) => {
@@ -342,38 +354,71 @@ function robot(state, start) {
       for (const h of hunters) least = Math.min(least, Math.hypot(x - h.x, z - h.z) * 0.5 + Math.hypot(n.x + n.dx * Math.min(n.length, 40) - h.x, n.z + n.dz * Math.min(n.length, 40) - h.z));
       return least + (w.straight ? 45 : 0);
     };
-    return e.next.reduce((best, w) => (score(w) > score(best) ? w : best));
+    return e.next.reduce((a, b) => (score(b) > score(a) ? b : a));
+  };
+  // Chosen once for every road, so where he looks and where he drives agree.
+  const plans = new Map();
+  const choose = (i) => {
+    if (!plans.has(i)) {
+      const { next: ways } = edges[i];
+      const straight = ways.find((q) => q.straight);
+      plans.set(i, rnd() < who.clever ? best(edges[i]) : straight && rnd() < 0.7 ? straight : ways[Math.floor(rnd() * ways.length)]);
+    }
+    return plans.get(i);
   };
   return () => {
+    time += dt;
     let e = edges[edge];
-    way ??= choose(e);
+    way ??= choose(edge);
     let s = (car.x - e.x) * e.dx + (car.z - e.z) * e.dz;
-    if (s > way.at + 1) { edge = way.edge; e = edges[edge]; way = choose(e); s = (car.x - e.x) * e.dx + (car.z - e.z) * e.dz; }
+    if (who.miss && !way.straight && !way.seen && s > way.at - 12) {
+      const straight = e.next.find((q) => q.straight);
+      way = { ...(straight && rnd() < who.miss ? straight : way), seen: true };
+      plans.set(edge, way);
+    }
+    if (s > way.at + 1) {
+      plans.delete(edge);
+      edge = way.edge;
+      e = edges[edge];
+      way = choose(edge);
+      late = rnd() < who.late;
+      s = (car.x - e.x) * e.dx + (car.z - e.z) * e.dz;
+    }
     const type = typeOf(car);
     const speed = car.vx * Math.sin(car.heading) + car.vz * Math.cos(car.heading);
     let ahead = s + 5 + Math.max(0, speed) * 0.4;
     let [on, lane, w] = [e, e.lane, way];
-    for (let i = 0; i < 6 && ahead > w.at; i++) { ahead = w.begin + ahead - w.at; on = edges[w.edge]; lane = on.lane; w = choose(on); }
+    for (let i = 0; i < 6 && ahead > w.at; i++) { const k = w.edge; ahead = w.begin + ahead - w.at; on = edges[k]; lane = on.lane; w = choose(k); }
     const tx = on.x + on.dx * ahead - on.dz * lane - car.x;
     const tz = on.z + on.dz * ahead + on.dx * lane - car.z;
     const far = Math.hypot(tx, tz) || 1;
     const side = (tx * Math.cos(car.heading) - tz * Math.sin(car.heading)) / far;
     const most = type.steerSlow + (type.steerFast - type.steerSlow) * Math.sqrt(Math.min(1, Math.abs(speed) / type.topSpeed));
-    how.steer = Math.max(-1, Math.min(1, Math.atan((-2 * side * type.wheelbase) / Math.max(3, far)) / most));
+    if (time >= until) {
+      until = time + 0.3 + rnd() * 0.5;
+      wobble = (rnd() - 0.5) * 2 * who.wobble;
+      if (who.coast && rnd() < who.coast * 0.55) off = 0.4 + rnd();
+    }
+    off = Math.max(0, off - dt);
     const n = edges[way.edge];
     const sharp = Math.abs(e.dx * n.dz - e.dz * n.dx) > 0.35;
-    const pace = sharp ? Math.sqrt(81 + 24 * Math.max(0, way.at - 7 - s)) : type.topSpeed;
-    how.gas = speed < pace;
-    how.brake = speed > pace + 1;
-    slow = speed < 1.5 ? slow + dt : 0;
-    if (slow > 0.8) { back = 1.1; slow = 0; }
-    if (back > 0) { back -= dt; how.gas = false; how.brake = true; how.steer = -how.steer; }
-    return how;
+    const pace = sharp ? Math.sqrt(81 + 24 * Math.max(0, way.at - 7 - s + (late ? 14 : 0))) : type.topSpeed;
+    const want = {
+      steer: Math.max(-1, Math.min(1, Math.atan((-2 * side * type.wheelbase) / Math.max(3, far)) / most + wobble)),
+      gas: speed < pace && off === 0,
+      brake: speed > pace + 1,
+    };
+    slow = Math.abs(speed) < 1.5 ? slow + dt : 0;
+    if (slow > who.notice) { back = 1.1; slow = 0; }
+    if (back > 0) { back -= dt; want.gas = false; want.brake = true; want.steer = -want.steer; }
+    queue.push(want);
+    return Object.assign(how, queue.length > who.lag / dt ? queue.shift() : { steer: 0, gas: true, brake: false });
   };
 }
 
-// A chase that is under way: he stands until two cars are there, then drives off.
-function escapes(n, tries) {
+// A chase that is under way: he stands until two cars are there, then drives off. The starts and every random
+// number are fixed, so the result is the same every time.
+function escapes(n, tries, who) {
   const long = [];
   for (let i = 0; i < edges.length; i++) if (edges[i].length > 30) long.push(i);
   let away = 0;
@@ -389,7 +434,10 @@ function escapes(n, tries) {
     Object.assign(state.cars[0].prev, { x, z, heading, y: state.cars[0].y });
     addChaos(state, stars(n));
     run(state, input({ stop: true }), 30, () => carsOf(state).filter((car) => Math.hypot(car.x - state.cars[0].x, car.z - state.cars[0].z) < 30).length < Math.min(c.cars[n - 1], 2));
-    const drive = robot(state, start);
+    let own = 1000 + k * 7919;
+    const rnd = () => { own = (own * 16807) % 2147483647; return own / 2147483647; };
+    for (let i = 0; i < 5; i++) rnd();
+    const drive = robot(state, start, who, rnd);
     for (let t = 0; t < 90 / dt; t++) {
       stepWorld(state, drive(), world, dt);
       if (state.chaos.held || state.chaos.homes) break;
@@ -400,10 +448,18 @@ function escapes(n, tries) {
 }
 
 describe('escaping', () => {
-  test('1 star is easy to shake off, 5 stars is hard but possible', () => {
-    const one = escapes(1, 20);
-    const five = escapes(5, 40);
+  test('a driver like a child: 1 star is easy to shake off, every star makes it harder, 5 stars is possible', () => {
+    const [one, three, five] = [escapes(1, 20, WEAK), escapes(3, 30, WEAK), escapes(5, 40, WEAK)];
+    console.log(`# weak driver, got away within 90 s: 1 star ${one}, 3 stars ${three}, 5 stars ${five}`);
+    assert.ok(one >= 0.85, `1 star: ${one}`);
+    assert.ok(one > three && three > five, `${one} ${three} ${five}`);
+    assert.ok(five >= 0.1 && five <= 0.45, `5 stars: ${five}`);
+  });
+
+  test('a driver who makes no mistakes gets away from 1 star, and most times from 5', () => {
+    const [one, five] = [escapes(1, 20, STRONG), escapes(5, 20, STRONG)];
+    console.log(`# strong driver, got away within 90 s: 1 star ${one}, 5 stars ${five}`);
     assert.ok(one >= 0.9, `1 star: ${one}`);
-    assert.ok(five >= 0.2 && five <= 0.65, `5 stars: ${five}`);
+    assert.ok(five >= 0.6, `5 stars: ${five}`);
   });
 });
