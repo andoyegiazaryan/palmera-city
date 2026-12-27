@@ -9,7 +9,7 @@ const MODELS = {
   palm: 2, tree: 2, facade: 2, bench: 1, lamp: 1, hydrant: 1, can: 1, utility: 1, aircon: 1, planter: 1, shrub: 1,
   cone: 1, crate: 1, box: 1, fruit: 1, table: 1, cafe: 1, covered_car: 1, barrel: 1, barrier: 1,
 };
-const CARS = { sports: 1, sedan: 1, limo: 1, classic: 1, hatch: 1, wagon: 1, suv: 1, pickup: 1, van: 1, truck: 1 };
+const CARS = { sports: 1, sedan: 1, limo: 1, classic: 1, hatch: 1, wagon: 1, suv: 1, pickup: 1, van: 1, truck: 1, police: 1 };
 const PEOPLE = { man: 1, boy: 1 };
 const WALKERS = { a: 1, b: 1, c: 1, d: 1, man: 1, boy: 1 };
 const MOVES = 'assets/models/moves-3.glb';
