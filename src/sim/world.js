@@ -1,11 +1,13 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
+import { stepChaos } from './chaos.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
 import { stepCombat } from './combat.js';
 import { stepDrones } from './drones.js';
 import { createPaths } from './paths.js';
 import { stepPeople } from './people.js';
 import { stepPlayer } from './player.js';
+import { drivePolice, placePolice, stepPolice } from './police.js';
 import { stepCar } from './car.js';
 import { stepCrashes } from './crash.js';
 import { createRoads } from './roads.js';
@@ -116,6 +118,7 @@ const STOPPING = { steer: 0, gas: false, brake: false, stop: true };
 // The player drives his own car. It brakes by itself when he wants to get out.
 function pedalsOf(state, car, input, world, dt) {
   if (state.cars[car].role === 'traffic') return driveTraffic(state, car, world, dt);
+  if (state.cars[car].role === 'police') return drivePolice(state, car, world, dt);
   for (let i = 0; i < state.players.length; i++) {
     const player = state.players[i];
     if (player.driving && player.car === car) return player.leaving ? STOPPING : input;
@@ -127,12 +130,15 @@ export function stepWorld(state, input, world, dt) {
   state.time += dt;
   for (let i = 0; i < state.players.length; i++) stepPlayer(state, state.players[i], input, world, dt);
   stepTraffic(state, input, world, dt);
+  stepPolice(state, input, world, dt);
   for (let i = 0; i < state.cars.length; i++) if (state.cars[i].on) stepCar(state.cars[i], pedalsOf(state, i, input, world, dt), world, dt);
   stepCrashes(state);
+  placePolice(state);
   stepPeople(state, input, world, dt);
   stepSmash(state, world, dt);
   stepDrones(state, input, world, dt);
   stepCombat(state, input, world, dt);
+  stepChaos(state, dt);
 }
 
 // Runs whole steps for the time that passed. Returns the time that is left over.
