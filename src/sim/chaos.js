@@ -1,11 +1,14 @@
-// Chaos points, stars and escape. Points come from what the player does: things that he smashes, cars that he
+// Chaos points, stars, escape and being caught. Points come from what the player does: things that he smashes, cars that he
 // bumps or shoots, and police that he shoots. Crashes that others cause count nothing.
 import { config } from '../config.js';
 import { bodyOf } from '../state.js';
+import { typeOf } from './types.js';
 
 // since: when the first star came. armed: the escape can start. away: seconds without police nearby.
 // smashed: how many smashed things are counted already. escaped: when the player got away last.
-export const createChaos = () => ({ points: 0, stars: 0, since: 0, armed: false, away: 0, smashed: 0, escaped: -99 });
+// grip: seconds that the police have had him. caughtAt: when they caught him last. held: on the way to the garage.
+// homes: how often he was brought there.
+export const createChaos = () => ({ points: 0, stars: 0, since: 0, armed: false, away: 0, smashed: 0, escaped: -99, grip: 0, caughtAt: -99, held: false, homes: 0 });
 
 const starsFor = (points) => {
   const { stars } = config.chaos;
@@ -24,7 +27,7 @@ export function addChaos(state, points) {
 }
 
 export function clearChaos(state) {
-  Object.assign(state.chaos, { points: 0, stars: 0, armed: false, away: 0 });
+  Object.assign(state.chaos, { points: 0, stars: 0, armed: false, away: 0, grip: 0 });
 }
 
 // A car was bumped or shot.
@@ -83,4 +86,78 @@ export function stepChaos(state, dt) {
   if (chaos.away < c.escape) return;
   clearChaos(state);
   chaos.escaped = state.time;
+}
+
+// A police car stands right at him: its body and his, or his car's, are this close.
+function policeAt(state) {
+  const { gap } = config.police.caught;
+  const player = state.players[0];
+  const body = bodyOf(state, player);
+  const mine = player.driving ? typeOf(body) : null;
+  const radius = mine ? mine.radius : config.walker.radius;
+  const { units } = state.police;
+  for (let i = 0; i < units.length; i++) {
+    if (!units[i].on) continue;
+    const car = state.cars[units[i].slot];
+    if (Math.abs(car.y - body.y) > 2) continue;
+    const theirs = typeOf(car);
+    const reach = gap + theirs.radius + radius;
+    for (let a = 0; a < theirs.circles.length; a++) {
+      const x = car.x + Math.sin(car.heading) * theirs.circles[a];
+      const z = car.z + Math.cos(car.heading) * theirs.circles[a];
+      for (let b = 0; b < (mine ? mine.circles.length : 1); b++) {
+        const along = mine ? mine.circles[b] : 0;
+        if (Math.hypot(body.x + Math.sin(body.heading) * along - x, body.z + Math.cos(body.heading) * along - z) <= reach) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Caught: the police stay at him long enough while he hardly moves. Then he loses some coins and the stars,
+// the police leave, and a moment later he sits in his car at the garage.
+export function stepCaught(state, world, dt) {
+  const c = config.police.caught;
+  const { chaos } = state;
+  if (chaos.held) {
+    if (state.time - chaos.caughtAt >= c.hold) bringHome(state, world);
+    return;
+  }
+  if (!chaos.stars) { chaos.grip = 0; return; }
+  const player = state.players[0];
+  const body = bodyOf(state, player);
+  const slow = Math.hypot(body.vx, body.vz) < c.slow && !body.air;
+  chaos.grip = slow && policeAt(state) ? chaos.grip + dt : Math.max(0, chaos.grip - dt * c.drain);
+  if (chaos.grip < c.time) return;
+  state.coins -= Math.round(state.coins * c.fine);
+  clearChaos(state);
+  chaos.held = true;
+  chaos.caughtAt = state.time;
+}
+
+function bringHome(state, world) {
+  const { room } = config.police.caught;
+  const { chaos } = state;
+  const player = state.players[0];
+  const car = state.cars[player.car];
+  const { x, z, heading } = world.garage;
+  const y = world.groundHeight(x, z);
+  const near = (thing) => Math.hypot(thing.x - x, thing.z - z) < room;
+  // The police leave, and nothing and nobody stands where he arrives.
+  for (const unit of state.police.units) {
+    if (unit.on) state.cars[unit.slot].on = false;
+    unit.on = false;
+  }
+  for (const other of state.cars) if (other !== car && near(other)) other.on = false;
+  for (const person of state.people) if (near(person)) person.on = false;
+  // He gets the car that he drove last.
+  Object.assign(car, { x, y, z, heading, on: true, role: 'player', vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, hit: 0, landed: 0, air: false, slip: 0, braking: false, stuck: 0 });
+  Object.assign(car.prev, { x, y, z, heading, steer: 0, wheelSpin: car.wheelSpin });
+  Object.assign(player, { driving: true, leaving: false, action: null, x, y, z, heading, view: heading, vx: 0, vy: 0, vz: 0, air: false, landed: 0, look: 0, rest: 99, target: -1, aiming: 0 });
+  Object.assign(player.prev, { x, y, z, heading, view: heading, look: 0 });
+  // What he ran over while he stopped counts nothing.
+  clearChaos(state);
+  chaos.smashed = state.smashed;
+  chaos.held = false;
+  chaos.homes += 1;
 }

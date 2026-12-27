@@ -59,9 +59,10 @@ export function stepPolice(state, input, world, dt) {
   }
 }
 
-// The points that weapons aim at. Called after the cars have moved.
+// The points that weapons aim at, and the dots on the maps. Called after the cars have moved.
 export function placePolice(state) {
   const { units } = state.police;
+  state.marks.length = 0;
   for (let i = 0; i < units.length; i++) {
     const unit = units[i];
     if (!unit.on) continue;
@@ -70,6 +71,7 @@ export function placePolice(state) {
     unit.x = car.x + Math.sin(car.heading) * middle;
     unit.y = car.y + 0.9;
     unit.z = car.z + Math.cos(car.heading) * middle;
+    state.marks.push(unit);
   }
 }
 

@@ -76,6 +76,8 @@ export function createState(city) {
     smashGroups,
     loose: [],               // numbers of the things that do not stand at home
     smashed: 0,
+    coins: 0,                // Step 4 shows and saves them
+    marks: [],               // dots on the maps: { x, z, kind }
     seed: 7,
     // types: the types of cars that can come now. crossings: which car may use a crossing, or -1.
     traffic: { wait: 0, change: config.traffic.newType, types: [], last: null, crossings: [] },

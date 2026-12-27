@@ -208,6 +208,10 @@ export const config = {
 
   // Police robot cars, see sim/police.js. Lists: for 1 to 5 stars.
   police: {
+    // Caught: a police car this close (between the two bodies) while he is slower than this, for this many seconds.
+    // The ring that shows it empties this many times faster than it fills. hold: seconds from there to the garage,
+    // so the screen can get dark first. room: what stands this close to the garage goes. fine: share of the coins.
+    caught: { gap: 3, slow: 1.95, time: 3, drain: 6, hold: 0.45, room: 9, fine: 0.1 },
     // The car itself, like the ones in carTypes. It is not there, so it is never traffic.
     car: { acceleration: 11, grip: 10, gripFast: 6, steerSlow: 0.64, length: 4.56, half: 1.02, height: 1.5, axles: [1.25, -1.49], track: 0.77, wheel: 0.325, mass: 1.7 },
     count: 1,               // cars at the same time
