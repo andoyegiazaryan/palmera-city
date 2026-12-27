@@ -6,8 +6,10 @@ import { PAINTS } from '../data/cars.js';
 import { typeOf } from '../sim/types.js';
 import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
+import { addLamps } from './policeView.js';
 
 const ROOM = 14;                             // cars in the game at the same time, at most
+const POLICE = 4;                            // police cars at the same time, at most
 const RETRY = 5000;                          // milliseconds until a car that could not be loaded is tried again
 const VIEW = Math.cos(1.12);
 const lerp = THREE.MathUtils.lerp;
@@ -23,6 +25,7 @@ function carMaterial(textures, options) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vSky;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vSky;\nreflectedLight.indirectSpecular *= vSky;');
+    addLamps(shader);
   };
   material.customProgramCacheKey = () => 'car';
   return material;
@@ -42,6 +45,7 @@ export function createFleet(assets, state) {
 
   function build(type, scene) {
     const model = { group: new THREE.Group(), near: 0, far: 0, wheels: 0, pools: [] };
+    const most = type === 'police' ? POLICE : ROOM;
     const part = (name, material, cast, room) => {
       const mesh = scene.getObjectByName(name);
       let found = null;
@@ -59,10 +63,11 @@ export function createFleet(assets, state) {
       return { pool, own: found.matrixWorld.clone() };
     };
     scene.updateMatrixWorld(true);
-    model.body = part('near', solid, true, ROOM);
-    model.glass = part('near', glass, false, ROOM);
-    model.wheel = part('wheel', solid, true, ROOM * 4);
-    model.simple = part('far', solid, true, ROOM);
+    model.body = part('near', solid, true, most);
+    // Police cars have dark windows that nobody looks through: they are part of the body.
+    model.glass = type === 'police' ? null : part('near', glass, false, most);
+    model.wheel = part('wheel', solid, true, most * 4);
+    model.simple = part('far', solid, true, most);
     group.add(model.group);
     models.set(type, model);
     ready[type] = true;
@@ -84,6 +89,7 @@ export function createFleet(assets, state) {
   const wanted = new Set();
   function chooseModels() {
     wanted.clear();
+    wanted.add('police');                    // loaded early, so the first one is there in time
     for (const type of state.traffic.types) wanted.add(type);
     for (const car of state.cars) if (car.on) wanted.add(car.type);
     for (const type of wanted) if (!models.has(type)) load(type);
@@ -110,7 +116,7 @@ export function createFleet(assets, state) {
   return {
     group, ready, screen,
     // How many types are loaded, for the debug panel.
-    count: () => Object.keys(ready).length,
+    count: () => Object.keys(ready).filter((type) => type !== 'police').length,
     // eye and look: position and direction of the camera
     update(alpha, dt, eye, look, level) {
       chooseModels();
@@ -154,7 +160,8 @@ export function createFleet(assets, state) {
         }
         body.makeRotationFromEuler(tilt.set(lean.pitch, 0, -lean.roll)).premultiply(own);
         set(model.body, model.near, body, paints[car.paint]);
-        set(model.glass, model.near++, body, null);
+        if (model.glass) set(model.glass, model.near, body, null);
+        model.near++;
         const turn = lerp(p.wheelSpin, car.wheelSpin, alpha);
         for (let k = 0; k < 4; k++) {
           const s = k % 2 ? -1 : 1;
@@ -167,7 +174,7 @@ export function createFleet(assets, state) {
       for (const model of models.values()) {
         if (!model) continue;
         show(model.body.pool, model.near);
-        show(model.glass.pool, model.near);
+        if (model.glass) show(model.glass.pool, model.near);
         show(model.wheel.pool, model.wheels);
         show(model.simple.pool, model.far);
         model.simple.pool.mesh.castShadow = Boolean(model.shadow);
