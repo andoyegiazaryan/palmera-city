@@ -15,11 +15,12 @@ export function addLamps(shader) {
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ( vLamp > 0.75 ) totalEmissiveRadiance += vec3( 0.03, 0.12, 1.0 ) * lamps.y;\nelse if ( vLamp > 0.25 ) totalEmissiveRadiance += vec3( 0.26, 0.0, 0.0 ) * lamps.x;');
 }
 
-// Red flashes twice, then blue twice. Off when nobody is chased.
+// Red and blue flash in turn, in the same rhythm on every police car. Off when nobody is chased.
 export function flashLamps(state) {
   const c = config.police;
-  if (!state.chaos.stars) { lamps.value.set(0, 0); return; }
-  const at = (state.time * c.lamps) % 1;
-  const on = (at * 4) % 1 < 0.6 ? c.glow : 0;
-  lamps.value.set(at < 0.5 ? on : 0, at < 0.5 ? 0 : on);
+  if (!state.chaos.stars) { lamps.value.set(0, 0); return lamps.value; }
+  const at = state.time * c.flashes;
+  const on = at % 1 < 0.6 ? c.glow : 0;
+  const red = Math.floor(at) % 2 === 0;
+  return lamps.value.set(red ? on : 0, red ? 0 : on);
 }

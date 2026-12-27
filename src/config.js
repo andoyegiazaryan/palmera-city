@@ -238,7 +238,8 @@ export const config = {
     far: 200,
     leave: 10,              // speed when the player has escaped
     gone: 45,               // then it disappears beyond this distance, when nobody looks
-    lamps: 2.4,             // flashes per second
+    // Flashes a second of all police lamps together, red and blue in turn. Never more than 3: the player is a child.
+    flashes: 2.4,
     glow: 5,
   },
 

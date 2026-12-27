@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { config } from '../../src/config.js';
 import { TYPES } from '../../src/data/cars.js';
 import { city } from '../../src/data/city.js';
+import { addLamps, flashLamps } from '../../src/render/policeView.js';
 import { addChaos, hitCar, hitPolice } from '../../src/sim/chaos.js';
 import { enemies, findTarget } from '../../src/sim/combat.js';
 import { hidden } from '../../src/sim/sight.js';
@@ -512,6 +513,38 @@ describe('caught', () => {
     assert.ok(!state.cars.at(-1).on && !state.people.at(-1).on);
     run(state, input({ cars: 8, types: 6 }), 40, () => { assert.ok(!state.chaos.held && !unitOf(state).on); });
     assert.equal(state.chaos.homes, 1);
+  });
+});
+
+describe('the lamps of the police cars', () => {
+  test('flash at most 3 times a second, all together, red and blue in turn', () => {
+    const state = createState(city);
+    state.chaos.stars = 5;
+    const starts = [];
+    let red = 0;
+    let blue = 0;
+    let before = 0;
+    for (let ms = 0; ms < 20000; ms++) {
+      state.time = 100 + ms / 1000;
+      const { x, y } = flashLamps(state);
+      assert.ok(!(x > 0 && y > 0), 'never both');
+      const now = x > 0 ? 1 : y > 0 ? 2 : 0;
+      // A flash begins when a lamp goes on, or changes its color.
+      if (now && now !== before) { starts.push(ms); if (now === 1) red++; else blue++; }
+      before = now;
+    }
+    for (let i = 3; i < starts.length; i++) assert.ok(starts[i] - starts[i - 3] >= 1000, `4 flashes in ${starts[i] - starts[i - 3]} ms`);
+    assert.ok(red > 15 && Math.abs(red - blue) <= 1, `${red} red, ${blue} blue`);
+    state.chaos.stars = 0;
+    assert.deepEqual([...flashLamps(state)], [0, 0]);
+  });
+
+  test('every police car is drawn with the same light', () => {
+    const shader = () => ({ uniforms: {}, vertexShader: '', fragmentShader: '' });
+    const [a, b] = [shader(), shader()];
+    addLamps(a);
+    addLamps(b);
+    assert.equal(a.uniforms.lamps, b.uniforms.lamps);
   });
 });
 
