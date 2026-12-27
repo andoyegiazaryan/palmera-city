@@ -76,7 +76,8 @@ describe('a fist fight', { concurrency: 2 }, () => {
         const calm = await screen(page);
         assert.deepEqual([calm.fist, calm.hearts, calm.icon, calm.pedals], [false, null, [], ['fire', 'jump']]);
         await page.evaluate(async () => {
-          const { createThief } = await import('./src/sim/thief.js');
+          const src = document.querySelector('script[src$="main.js"]').getAttribute('src');
+          const { createThief } = await import(new URL(src.replace('main.js', 'sim/thief.js'), document.baseURI).href);
           window.__game.state.coins = 100;
           window.__game.state.fight.thieves.push(createThief(29, 0, 3, -Math.PI / 2));
         });
@@ -117,7 +118,8 @@ describe('a fist fight', { concurrency: 2 }, () => {
     const { page, errors, close } = await onFoot('man', '&traffic=0&people=0&thieves=0');
     try {
       await page.evaluate(async () => {
-        const { createThief } = await import('./src/sim/thief.js');
+        const src = document.querySelector('script[src$="main.js"]').getAttribute('src');
+        const { createThief } = await import(new URL(src.replace('main.js', 'sim/thief.js'), document.baseURI).href);
         const { state } = window.__game;
         state.coins = 100;
         state.players[0].weapon = 'zapper';
