@@ -252,8 +252,8 @@ function appear(state, unit, world) {
   for (let n = 0; n < c.tries; n++) {
     let number = Math.floor(random(police) * edges.length);
     let e = edges[number];
-    const inner = e.length - e.half * 2 - 8;
-    let s = inner > 0 ? e.half + 4 + random(police) * inner : e.length * random(police);
+    const inner = e.length - leaveOf(e) - enterOf(e) - 8;
+    let s = inner > 0 ? leaveOf(e) + 4 + random(police) * inner : e.length * random(police);
     // Looks towards the goal: every street can be driven both ways.
     const other = twin(world, e);
     if (other >= 0 && ahead(police.map, edges, other, e.length - s) < ahead(police.map, edges, number, s)) {
@@ -378,7 +378,7 @@ function follow(state, unit, car, world, want, speed, dt) {
   }
   // Turns around between crossings, when the way back is much shorter. A joint with two ways is not a crossing.
   const { nodes } = world.roads;
-  if (s > (nodes[e.from].out.length > 2 ? e.half + 4 : 0) && s < e.length - (nodes[e.to].out.length > 2 ? e.half + 12 : 0)) {
+  if (s > (nodes[e.from].out.length > 2 ? leaveOf(e) + 4 : 0) && s < e.length - (nodes[e.to].out.length > 2 ? enterOf(e) + 12 : 0)) {
     const other = twin(world, e);
     if (other >= 0 && ahead(map, edges, other, e.length - s) + 25 < ahead(map, edges, car.edge, s)) {
       car.edge = other;
@@ -430,6 +430,10 @@ function behind(state, car, type, dx, dz, target, pace) {
   for (let i = 0; i < state.players.length; i++) if (!state.players[i].driving) check(state.players[i].x, state.players[i].z, 0.5, 0);
   return safe;
 }
+
+// How far the crossing at the start and at the end of an edge reaches into it. Wide crossings say it themselves.
+const leaveOf = (e) => e.leave ?? e.half;
+const enterOf = (e) => e.enter ?? e.half;
 
 function unitOf(units, slot) {
   for (let i = 0; i < units.length; i++) if (units[i].on && units[i].slot === slot) return units[i];

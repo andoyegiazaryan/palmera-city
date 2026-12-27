@@ -58,10 +58,10 @@ function chased(state, x, z, heading) {
   return car;
 }
 // Places on streets and sidewalks where somebody can stand.
-function street() {
-  for (;;) {
-    const x = -250 + next() * 500;
-    const z = -250 + next() * 500;
+function street(cx = 0, cz = 0, reach = 250) {
+  for (let n = 0; n < 100000; n++) {
+    const x = cx - reach + next() * reach * 2;
+    const z = cz - reach + next() * reach * 2;
     if (world.pushWalker(x, z, 0.6, 1) || world.inBuilding(x, z, 1)) continue;
     const near = city.roads.some(({ from, to }) => {
       const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
@@ -71,6 +71,7 @@ function street() {
     });
     if (near) return [x, z];
   }
+  throw new Error(`no place on a street near ${cx}, ${cz}`);
 }
 
 describe('chaos points', () => {
@@ -245,7 +246,7 @@ describe('the police car', () => {
       const b = houses[n * 11];
       const [x, z] = [b.x - b.w / 2 - 2.4, b.z];
       let spot;
-      do spot = street(); while (Math.hypot(spot[0] - x, spot[1] - z) > 70 || Math.hypot(spot[0] - x, spot[1] - z) < 35);
+      do spot = street(x, z, 70); while (Math.hypot(spot[0] - x, spot[1] - z) > 70 || Math.hypot(spot[0] - x, spot[1] - z) < 35);
       const state = onFoot(...spot);
       const car = chased(state, x, z, Math.PI / 2);
       run(state, input(), 25);
