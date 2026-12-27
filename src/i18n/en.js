@@ -17,4 +17,5 @@ export default {
   personMan: 'Man',
   personBoy: 'Boy',
   escaped: 'You escaped!',
+  caught: 'The police got you!',
 };

@@ -67,6 +67,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   const free = { on: false, position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 45 };
   let bloom = null;
   let rescues = 0;
+  let homes = 0;
   let driving = true;
   let all = true;
   const lastEye = new THREE.Vector3();
@@ -117,7 +118,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       fleet.update(alpha, dt, camera.position, look, level);
       crowd.update(alpha, dt, camera.position, look, level);
       person.update(player, alpha, dt);
-      if (vehicle.rescues !== rescues) { rescues = vehicle.rescues; follow.jump(); all = true; }
+      if (vehicle.rescues !== rescues || current.chaos.homes !== homes) { rescues = vehicle.rescues; homes = current.chaos.homes; follow.jump(); all = true; }
       if (player.driving !== driving) { driving = player.driving; all = true; }
       if (driving) {
         const speed = vehicle.vx * Math.sin(vehicle.heading) + vehicle.vz * Math.cos(vehicle.heading);

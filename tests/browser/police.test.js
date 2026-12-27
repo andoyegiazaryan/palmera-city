@@ -37,6 +37,53 @@ async function chased(page, ahead) {
   return from;
 }
 
+// Puts the player, on foot or in his car, on the ring road as far from the garage as it goes.
+const farAway = (page) => page.evaluate(() => {
+  const { state, city } = window.__game;
+  const { x: gx, z: gz } = city.garage;
+  const { points } = city.ring;
+  let at = 1;
+  for (let i = 1; i < points.length - 1; i++) if (Math.hypot(points[i].x - gx, points[i].z - gz) > Math.hypot(points[at].x - gx, points[at].z - gz)) at = i;
+  const [p, q] = [points[at], points[at + 1]];
+  const heading = Math.atan2(q.x - p.x, q.z - p.z);
+  const [x, z] = [p.x - Math.cos(heading) * 2, p.z + Math.sin(heading) * 2];
+  const player = state.players[0];
+  const body = player.driving ? state.cars[player.car] : player;
+  const y = city.height(x, z);
+  for (const thing of [body, body.prev]) Object.assign(thing, { x, y, z, heading });
+  if (!player.driving) for (const thing of [player, player.prev]) thing.view = heading;
+  return Math.hypot(x - gx, z - gz);
+});
+// Runs in the page from now on: when he was caught, when he could drive again, the longest picture,
+// and whether a block was missing on the first picture at the garage.
+const watchJump = (page) => page.evaluate(async () => {
+  const src = document.querySelector('script[src$="main.js"]').getAttribute('src');
+  const { config } = await import(new URL(src.replace('main.js', 'config.js'), document.baseURI).href);
+  const { state, city, view, quality } = window.__game;
+  const seen = window.__jump = { caught: 0, home: 0, moving: 0, longest: 0, missing: null };
+  let last = performance.now();
+  const look = (now) => {
+    const player = state.players[0];
+    if (seen.caught && !seen.moving) seen.longest = Math.max(seen.longest, now - last);
+    last = now;
+    if (!seen.caught && state.chaos.held) seen.caught = performance.now();
+    if (seen.caught && !seen.home && state.chaos.homes) {
+      seen.home = performance.now();
+      const level = config.quality[quality.level];
+      const { x, z } = state.cars[player.car];
+      seen.missing = city.pieces.filter((p) => {
+        const b = p.bounds;
+        const d = Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1));
+        return (d < level.detail && !view.blocks.ready(p.id)) || (d < level.load * 0.7 && !view.blocks.ready(p.id, 'base'));
+      }).map((p) => p.id);
+    }
+    if (seen.home && !seen.moving && Math.hypot(state.cars[player.car].vx, state.cars[player.car].vz) > 2) seen.moving = performance.now();
+    if (!seen.moving) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+});
+const visible = (page, ids) => page.evaluate((list) => list.map((id) => document.querySelector(id).getClientRects().length > 0), ids);
+
 describe('police', { concurrency: 2 }, () => {
   test('a star brings a police car, the stars blink while escaping, and a short text says so', async () => {
     const { page, errors, close } = await playing();
@@ -103,6 +150,63 @@ describe('police', { concurrency: 2 }, () => {
       assert.equal(await page.evaluate(() => window.__game.state.players[0].action), null);
       assert.deepEqual(errors, []);
     } finally { await close(); }
+  });
+
+  for (const driving of [false, true]) {
+    test(`caught ${driving ? 'in the car' : 'on foot'}, far away: a ring warns, the screen gets dark, and he drives again at the garage`, async () => {
+      const { page, errors, close } = await playing();
+      try {
+        const way = driving ? 'car' : 'foot';
+        if (!driving) {
+          await page.evaluate(finger, ['pointerdown', 1, '#exit']);
+          await page.evaluate(finger, ['pointerup', 1, '#exit']);
+          await until(page, () => !window.__game.state.players[0].driving);
+        }
+        assert.ok(await farAway(page) > 500);
+        await page.waitForTimeout(800);
+        assert.deepEqual(await visible(page, ['#catch', '#alarm', '#caught']), [false, false, false]);
+        await watchJump(page);
+        await chased(page, driving ? 7 : 5);
+        await until(page, () => window.__game.state.chaos.grip > 1.8);
+        assert.deepEqual(await visible(page, ['#catch', '#alarm', '#caught']), [true, true, false]);
+        await page.screenshot({ path: `${SHOTS}test-warning-${way}.png` });
+        await until(page, () => window.__game.state.chaos.held);
+        await until(page, () => window.__jump.home > 0);
+        assert.equal(await page.textContent('#caught'), 'The police got you!');
+        assert.deepEqual(await visible(page, ['#catch', '#caught', '#stars']), [false, true, false]);
+        await page.evaluate(finger, ['pointerdown', 3, '#gas']);
+        await until(page, () => window.__jump.moving > 0);
+        await page.evaluate(finger, ['pointerup', 3, '#gas']);
+        const jump = await page.evaluate(() => window.__jump);
+        const ms = (to) => Math.round(to - jump.caught);
+        console.log(`${way}: at the garage after ${ms(jump.home)} ms, driving after ${ms(jump.moving)} ms, longest picture ${Math.round(jump.longest)} ms`);
+        assert.ok(ms(jump.moving) < 2000, `${ms(jump.moving)} ms`);
+        assert.deepEqual(jump.missing, []);
+        const [x, z] = await page.evaluate(() => { const { state, city } = window.__game; const car = state.cars[state.players[0].car]; return [car.x - city.garage.x, car.z - city.garage.z]; });
+        assert.ok(Math.hypot(x, z) < 30, `${x} ${z}`);
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: `${SHOTS}test-garage-${way}.png` });
+        assert.deepEqual(errors, []);
+      } finally { await close(); }
+    });
+  }
+
+  test('the text after a catch fits in all three languages', async () => {
+    for (const [lang, text] of [['en', 'The police got you!'], ['ru', 'Полиция поймала!'], ['hy', 'Ոստիկանությունը բռնեց']]) {
+      const { page, errors, close } = await playing(lang);
+      try {
+        await page.evaluate(() => {
+          const { state } = window.__game;
+          state.chaos.caughtAt = state.time;
+        });
+        await until(page, () => document.getElementById('caught').classList.contains('on'));
+        assert.equal(await page.textContent('#caught'), text);
+        const box = await page.evaluate(() => { const el = document.getElementById('caught'); return { wide: el.scrollWidth <= el.clientWidth, high: el.getBoundingClientRect().height }; });
+        assert.ok(box.wide && box.high < 60, 'one line');
+        await page.screenshot({ path: `${SHOTS}test-caught-${lang}.png` });
+        assert.deepEqual(errors, []);
+      } finally { await close(); }
+    }
   });
 
   test('the escape text fits in Russian and Armenian', async () => {

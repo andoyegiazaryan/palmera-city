@@ -17,4 +17,5 @@ export default {
   personMan: 'Տղամարդ',
   personBoy: 'Տղա',
   escaped: 'Փախուստը հաջողվեց',
+  caught: 'Ոստիկանությունը բռնեց',
 };

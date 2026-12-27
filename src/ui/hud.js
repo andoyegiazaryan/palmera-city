@@ -1,5 +1,5 @@
 // What is shown on top of the picture while playing: the ring around the target, the weapon in his hands,
-// the police stars and the text after an escape.
+// the police stars, the ring that fills while the police have him, and the texts after an escape or a catch.
 import { config } from '../config.js';
 import { enemies, nextWeapon } from '../sim/combat.js';
 
@@ -41,11 +41,38 @@ export function createHud() {
     if (tell !== told) { told = tell; banner.classList.toggle('on', tell); }
   }
 
+  const alarm = document.getElementById('alarm');
+  const catcher = document.getElementById('catch');
+  const arc = catcher.querySelector('.arc');
+  const fade = document.getElementById('fade');
+  const got = document.getElementById('caught');
+  let filled = 0;
+  let dark = false;
+  let gotYou = false;
+
+  // The ring fills while the police have him. It empties when he drives or walks away.
+  function showCaught({ chaos, time }) {
+    const part = Math.min(1, chaos.grip / config.police.caught.time);
+    if (part !== filled) {
+      if (part > 0 !== filled > 0) {
+        catcher.classList.toggle('on', part > 0);
+        alarm.classList.toggle('on', part > 0);
+      }
+      filled = part;
+      arc.style.strokeDashoffset = (100 - part * 100).toFixed(1);
+      alarm.style.opacity = (0.25 + part * 0.75).toFixed(2);
+    }
+    if (chaos.held !== dark) { dark = chaos.held; fade.classList.toggle('on', dark); }
+    const tell = time - chaos.caughtAt < config.chaos.banner;
+    if (tell !== gotYou) { gotYou = tell; got.classList.toggle('on', tell); }
+  }
+
   return {
     update(state, view, input) {
       const player = state.players[0];
       showWeapon(player, input.weapons);
       showChaos(state);
+      showCaught(state);
       const enemy = player.driving ? null : enemies(state)[player.target];
       const wide = enemy?.kind === 'police' ? 2.4 : 1.25;
       const seen = Boolean(enemy) && view.locate(enemy, wide, place) && place.seen;
