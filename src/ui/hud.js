@@ -1,5 +1,6 @@
 // What is shown on top of the picture while playing: the ring around the target, the weapon in his hands,
-// the police stars, the ring that fills while the police have him, and the texts after an escape or a catch.
+// the police stars, the ring that fills while the police have him, the texts after an escape or a catch, and
+// in a fist fight the hearts and the icon that shows where the thief is.
 import { config } from '../config.js';
 import { enemies, nextWeapon } from '../sim/combat.js';
 
@@ -12,11 +13,13 @@ export function createHud() {
   const fire = document.getElementById('fire');
   let weapon = null;
   let choice = false;
+  let punching = false;
 
   // Only shown when there is another weapon to take.
   function showWeapon(player, ready) {
-    const more = !player.driving && nextWeapon(player.weapon, ready) !== player.weapon;
+    const more = !player.driving && !player.fist && nextWeapon(player.weapon, ready) !== player.weapon;
     if (more !== choice) { choice = more; button.classList.toggle('on', more); }
+    if (player.fist !== punching) { punching = player.fist; fire.classList.toggle('fist', punching); }
     if (player.weapon === weapon) return;
     weapon = player.weapon;
     fire.classList.toggle('gun', Boolean(config.combat.weapons[weapon].gun));
@@ -67,12 +70,54 @@ export function createHud() {
     if (tell !== gotYou) { gotYou = tell; got.classList.toggle('on', tell); }
   }
 
+  const hearts = document.getElementById('hearts');
+  const icons = [...document.querySelectorAll('.thief-icon')];
+  let life = -1;
+  const head = { x: 0, y: 0, z: 0 };
+
+  function showFight(state, view) {
+    const { fight } = state;
+    const player = state.players[0];
+    // The hearts are only there in a fight.
+    const now = fight.on || player.down >= 0 ? (player.down >= 0 ? 0 : fight.hearts) : -1;
+    if (now !== life) {
+      life = now;
+      hearts.classList.toggle('on', now >= 0);
+      [...hearts.children].forEach((heart, i) => heart.classList.toggle('full', i < now));
+    }
+    icons.forEach((icon, i) => {
+      const thief = fight.thieves[i];
+      let show = Boolean(thief?.on) && thief.mode !== 'run' && !player.driving;
+      let edge = false;
+      if (show) {
+        const far = Math.hypot(thief.x - player.x, thief.z - player.z);
+        head.x = thief.x; head.y = thief.y + 2.35; head.z = thief.z;
+        view.locate(head, 1, place);
+        edge = !place.seen;
+        // Right in front of him it would only be in the way.
+        show = edge || far > 3.5;
+        if (edge) {
+          // Which way he is, seen from where the player looks. A turn to the left is positive.
+          const turn = Math.atan2(thief.x - player.x, thief.z - player.z) - player.view;
+          place.x = window.innerWidth * (0.5 - Math.sin(turn) * 0.3);
+          place.y = window.innerHeight * (0.38 - Math.cos(turn) * 0.2);
+          icon.firstElementChild.style.transform = `rotate(${(-turn).toFixed(2)}rad)`;
+        }
+        // Above his head, clear of a raised fist.
+        if (show) icon.style.transform = `translate(${place.x.toFixed(0)}px, ${Math.max(30, place.y - (edge ? 0 : 24)).toFixed(0)}px)`;
+      }
+      if (show !== icon.classList.contains('on')) icon.classList.toggle('on', show);
+      if (edge !== icon.classList.contains('edge')) icon.classList.toggle('edge', edge);
+    });
+  }
+
   return {
     update(state, view, input) {
       const player = state.players[0];
       showWeapon(player, input.weapons);
       showChaos(state);
       showCaught(state);
+      showFight(state, view);
       const enemy = player.driving ? null : enemies(state)[player.target];
       const wide = enemy?.kind === 'police' ? 2.4 : 1.25;
       const seen = Boolean(enemy) && view.locate(enemy, wide, place) && place.seen;

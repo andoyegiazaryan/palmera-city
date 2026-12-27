@@ -118,6 +118,7 @@ export function createControls(input) {
   window.addEventListener('keydown', (e) => {
     if (!e.repeat && e.code === 'KeyE') input.actions++;
     if (!e.repeat && e.code === 'KeyQ') input.swaps++;
+    if (!e.repeat && e.code === 'KeyF') input.fires++;
     if (!e.repeat && e.code === 'Space' && mode === 'walk') input.jumps++;
     keys.add(e.code);
     update();

@@ -86,7 +86,9 @@ export function createGunView(person, loading) {
     get ready() { return Object.keys(models).length > 0; },
     update(player, dt) {
       const gun = WEAPONS[player.weapon];
-      group.visible = !player.driving && person.object.visible && Boolean(models[player.weapon]);
+      // Not in his hands while they are fists, or while he is down after a fight.
+      const fists = player.fist || player.punch >= 0 || player.hurt >= 0 || player.down >= 0;
+      group.visible = !player.driving && !fists && person.object.visible && Boolean(models[player.weapon]);
       if (player.shots !== shots) { shots = player.shots; kick = 1; }
       kick = Math.max(0, kick - dt * 9);
       if (!group.visible) return;

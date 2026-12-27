@@ -45,6 +45,14 @@ export async function loadAssets(renderer, person, onProgress) {
   }
   assets.loadPerson = async (name) => (await gltf.loadAsync(`assets/models/${name}-${PEOPLE[name]}.glb`)).scene;
   assets.loadWalker = async (look) => (await gltf.loadAsync(`assets/models/walker-${look}-${WALKERS[look]}.glb`)).scene;
+  // The thief and the fight moves come after the start too.
+  assets.loadThief = async () => {
+    for (;;) {
+      const files = await Promise.all(['thief-1', 'fight-1'].map((name) => gltf.loadAsync(`assets/models/${name}.glb`))).catch(() => null);
+      if (files) return { scene: files[0].scene, moves: files[1].animations };
+      await new Promise((done) => { setTimeout(done, 5000); });
+    }
+  };
   assets.loadAction = async (name) => {
     for (;;) {
       const model = await gltf.loadAsync(`assets/models/${name}-${ACTION[name]}.glb`).catch(() => null);

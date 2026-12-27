@@ -1,5 +1,141 @@
-// The thief and the fist fight on screen.
+// The thief and the fist fight on screen. He comes after the city: his files load when the player first walks.
 import * as THREE from 'three';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { config } from '../config.js';
+import { createPool } from './crowd.js';
+import { createMover, learnFight } from './mover.js';
+import { contactShadow } from './shadow.js';
+
+const ROOM = 2;
+const lerp = THREE.MathUtils.lerp;
+
+// load: gives the model and the moves of the fight. person: the view of the player on foot. moves: the walking
+// moves of everybody.
+export function createThiefView(load, moves, state, person) {
+  const group = new THREE.Group();
+  const spots = createPool(contactShadow(1.15, 1.15, true), (mesh) => { mesh.renderOrder = 3; });
+  spots.reserve(ROOM);
+  group.add(spots.group);
+  const figures = [];                        // the figure of every place in state.fight.thieves
+  const free = [];
+  const place = new THREE.Matrix4();
+  const hands = new WeakMap();               // player model: how to close its hands
+  let model = null;
+  let asked = false;
+  let closed = 0;
+  let cold = true;                           // not on the graphics card yet
+
+  const arrive = ({ scene, moves: clips }) => {
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.receiveShadow = true;
+      o.castShadow = o.name === 'far';       // the simple shape is enough for a shadow
+      o.frustumCulled = false;
+      o.material.alphaToCoverage = true;
+    });
+    learnFight(clips);
+    model = scene;
+  };
+
+  function newFigure() {
+    const object = clone(model);
+    const figure = { object, near: object.getObjectByName('near'), far: object.getObjectByName('far'), move: null, thief: null };
+    // Both shapes move with the same bones.
+    figure.far.bind(figure.near.skeleton, figure.far.bindMatrix);
+    // Close by the detailed shape is drawn, and the simple one only throws its shadow: it is drawn with nothing.
+    figure.far.onBeforeRender = () => { if (figure.close) figure.far.geometry.setDrawRange(0, 0); };
+    figure.far.onAfterRender = () => figure.far.geometry.setDrawRange(0, Infinity);
+    group.add(object);
+    return figure;
+  }
+
+  // Closes the hands of the player while he fights.
+  function fists(player, dt) {
+    const body = person.object.children.find((o) => o.getObjectByName('R_Hand'));
+    if (!body) return;
+    const want = !player.driving && (player.fist || player.punch >= 0 || player.hurt >= 0) && !(player.down >= 0) ? 1 : 0;
+    closed += (want - closed) * Math.min(1, dt * 14);
+    if (closed < 0.01) closed = 0;
+    let close = hands.get(body);
+    if (!close) {
+      if (!closed) return;
+      hands.set(body, close = closeFists(body));
+    }
+    close(closed);
+  }
+
+  const update = (alpha, dt, eye, level) => {
+    if (!model) return;
+    const { thieves } = state.fight;
+    let dark = 0;
+    for (let i = 0; i < ROOM; i++) {
+      const thief = thieves[i];
+      let figure = figures[i];
+      if (figure && (!thief?.on || figure.thief !== thief)) {
+        figure.object.visible = false;
+        figure.move.stop();
+        free.push(figure);
+        figures[i] = figure = null;
+      }
+      if (!thief?.on) continue;
+      if (!figure) {
+        figure = figures[i] = free.pop() ?? newFigure();
+        figure.thief = thief;
+        figure.warm = 0;
+        figure.object.scale.setScalar(1);
+        figure.move = createMover(figure.object, moves);
+      }
+      const p = thief.prev;
+      const x = lerp(p.x, thief.x, alpha);
+      const y = lerp(p.y, thief.y, alpha);
+      const z = lerp(p.z, thief.z, alpha);
+      const turn = Math.atan2(Math.sin(thief.heading - p.heading), Math.cos(thief.heading - p.heading));
+      figure.object.visible = true;
+      figure.object.position.set(x, y, z);
+      figure.object.rotation.y = p.heading + turn * alpha;
+      const d = Math.hypot(x - eye.x, z - eye.z);
+      figure.close = d < level.personDetail;
+      figure.near.visible = figure.close;
+      figure.far.visible = !figure.close || d < level.shadowRange;
+      // His speed is what he really moves, also in the small steps of a fight.
+      const vx = (thief.x - p.x) / config.step;
+      const vz = (thief.z - p.z) / config.step;
+      const back = vx * Math.sin(thief.heading) + vz * Math.cos(thief.heading) < -0.2;
+      const still = thief.mode === 'reel';
+      figure.move.update({ kind: 'thief', mode: thief.mode, t: thief.t, vx: still ? 0 : vx, vz: still ? 0 : vz, back, air: thief.air }, dt);
+      spots.mesh.setMatrixAt(dark++, place.makeTranslation(x, y + 0.03, z));
+    }
+    spots.mesh.count = dark;
+    spots.mesh.visible = dark > 0;
+    if (dark) spots.mesh.instanceMatrix.needsUpdate = true;
+    // Once, long before he comes, he is drawn too small to see, so the picture does not stop then.
+    if (cold && state.time > 3) {
+      cold = false;
+      const figure = newFigure();
+      figure.object.scale.setScalar(0.001);
+      figure.object.position.set(eye.x, eye.y - 1, eye.z);
+      figure.close = true;
+      figure.warm = 2;
+      free.unshift(figure);
+    }
+    const warm = free.find((f) => f.warm > 0);
+    if (warm && --warm.warm === 0) { warm.object.visible = false; warm.object.scale.setScalar(1); }
+  };
+
+  return {
+    group,
+    get ready() { return model !== null; },
+    update(alpha, dt, eye, level) {
+      // He only comes to a player on foot, so somebody who only drives never loads him.
+      if (!asked && state.time > config.thief.load && !state.players[0].driving) {
+        asked = true;
+        load().then(arrive);
+      }
+      fists(state.players[0], dt);
+      update(alpha, dt, eye, level);
+    },
+  };
+}
 
 // The hands of the players are open, and their models have no finger bones. This gives a person a second shape with
 // closed hands: every finger bends at the knuckle and once more at its middle, and the thumb lies across them. It

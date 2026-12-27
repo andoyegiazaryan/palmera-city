@@ -13,20 +13,22 @@ export function createFollowCamera(world) {
   let height = 0;
   let drawn = null;
   const more = { distance: 0, height: 0 };
+  let fighting = 0;
 
   // How far the camera can go back before it reaches a building.
-  function freeDistance(x, z, sin, cos, wanted, space) {
+  // blocked: in a fight also walls, trees and cars keep it closer.
+  function freeDistance(x, z, sin, cos, wanted, space, blocked) {
     for (let d = 0; ; d = Math.min(wanted, d + STEP)) {
-      if (world.inBuilding(x - sin * d, z - cos * d, space)) return Math.max(0, d - STEP);
+      if (world.inBuilding(x - sin * d, z - cos * d, space) || (blocked && d > 0.5 && blocked(x - sin * d, z - cos * d))) return Math.max(0, d - STEP);
       if (d === wanted) return wanted;
     }
   }
 
   // Places the camera behind a point, and closer when there is no room.
-  function place(position, from, wanted, space, dt, up, side, ahead, lookHeight) {
+  function place(position, from, wanted, space, dt, up, side, ahead, lookHeight, blocked) {
     const sin = Math.sin(from);
     const cos = Math.cos(from);
-    const free = freeDistance(position.x, position.z, sin, cos, wanted, space);
+    const free = freeDistance(position.x, position.z, sin, cos, wanted, space, blocked);
     room = free < room ? free : room + (free - room) * Math.min(1, dt * 3);
     camera.position.set(position.x - sin * room, height + up + (wanted - room) * side, position.z - cos * room);
     // Next to a steep slope the camera stays above the grass.
@@ -60,12 +62,18 @@ export function createFollowCamera(world) {
       setView(c.fov + fast * 5, 0.3);
     },
 
-    walk(position, view, dt) {
+    // blocked: only in a fist fight, a function that says whether something stands at a place
+    walk(position, view, dt, blocked = null) {
       const w = c.walk;
+      const f = c.fight;
+      fighting += ((blocked ? 1 : 0) - fighting) * Math.min(1, dt * f.ease);
+      if (fighting < 0.002) fighting = 0;
+      const distance = w.distance + (f.distance - w.distance) * fighting;
+      const ahead = w.lookAhead + (f.lookAhead - w.lookAhead) * fighting;
       if (heading === null) height = position.y;
       heading = view;
       height += (position.y - height) * (1 - Math.exp(-9 * dt));
-      place(position, view, w.distance, w.space, dt, w.height, 0.16, w.lookAhead, w.lookHeight);
+      place(position, view, distance, w.space, dt, w.height, 0.16, ahead, w.lookHeight, blocked);
       camera.lookAt(target);
       // Close to a wall also the picture has to begin closer.
       setView(c.fov, room < 1.6 ? 0.12 : 0.3);

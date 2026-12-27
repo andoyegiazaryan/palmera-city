@@ -13,6 +13,8 @@ import { createPersonView } from './personView.js';
 import { flashLamps } from './policeView.js';
 import { createMaterials, photo } from './materials.js';
 import { createShots } from './shots.js';
+import { createThiefView } from './thiefView.js';
+import { somethingAt } from '../sim/thief.js';
 import { HAZE, createLight, createSky, createSurroundings } from './surroundings.js';
 
 export async function createView({ canvas, city, world, state, quality, person: personName, onProgress }) {
@@ -47,7 +49,8 @@ export async function createView({ canvas, city, world, state, quality, person: 
   const drones = createDroneView(assets.loadAction('drone'), world);
   const gun = createGunView(person, { paint: assets.loadAction('gun-paint'), zapper: assets.loadAction('gun-zapper'), thumper: assets.loadAction('gun-thumper') });
   const shots = createShots(fleet.group, drones.group);
-  scene.add(drones.group, gun.group, shots.group);
+  const thief = createThiefView(assets.loadThief, assets.moves, state, person);
+  scene.add(drones.group, gun.group, shots.group, thief.group);
   const seen = new THREE.Vector3();
   let wantedPerson = personName;
   // Where the player is, and where he goes. Blocks load around this place.
@@ -62,6 +65,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   movePlace(bodyOf(state, state.players[0]));
 
   const follow = createFollowCamera(world);
+  const inTheWay = (x, z) => somethingAt(state, world, x, z);
   const { camera } = follow;
   const look = new THREE.Vector3();
   const free = { on: false, position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 45 };
@@ -108,7 +112,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   applyQuality();
 
   return {
-    renderer, scene, free, blocks, applyQuality, fleet, crowd, drones, gun, shots,
+    renderer, scene, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief,
     draw(current, alpha, dt) {
       const player = current.players[0];
       const vehicle = current.cars[player.car];
@@ -117,13 +121,14 @@ export async function createView({ canvas, city, world, state, quality, person: 
       flashLamps(current);
       fleet.update(alpha, dt, camera.position, look, level);
       crowd.update(alpha, dt, camera.position, look, level);
+      thief.update(alpha, dt, camera.position, level);
       person.update(player, alpha, dt);
       if (vehicle.rescues !== rescues || current.chaos.homes !== homes) { rescues = vehicle.rescues; homes = current.chaos.homes; follow.jump(); all = true; }
       if (player.driving !== driving) { driving = player.driving; all = true; }
       if (driving) {
         const speed = vehicle.vx * Math.sin(vehicle.heading) + vehicle.vz * Math.cos(vehicle.heading);
         follow.drive(fleet.screen.position, fleet.screen.heading, prev.look + (player.look - prev.look) * alpha, vehicle, speed, dt);
-      } else follow.walk(person.object.position, prev.view + (player.view - prev.view) * alpha, dt);
+      } else follow.walk(person.object.position, prev.view + (player.view - prev.view) * alpha, dt, current.fight.on ? inTheWay : null);
       person.object.visible = !driving && (free.on || follow.room > 0.7);
       gun.update(player, dt);
       drones.update(current, alpha);

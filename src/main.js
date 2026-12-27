@@ -42,6 +42,7 @@ const traffic = params.get('test') === '1' && params.has('traffic') ? Number(par
 const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
 const drones = params.get('test') === '1' && params.has('drones') ? Number(params.get('drones')) : 1;
 const police = params.get('test') === '1' && params.has('police') ? Number(params.get('police')) : config.police.cars.at(-1);
+const thieves = params.get('test') === '1' && params.has('thieves') ? Number(params.get('thieves')) : null;
 const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
 const savedPerson = load('person');
@@ -166,6 +167,7 @@ function useLevel() {
   input.looks = view.crowd.ready;
   input.weapons = view.gun.weapons;
   input.drones = view.drones.ready ? drones : 0;
+  input.thieves = view.thief.ready ? thieves ?? level.thieves : 0;
 }
 
 function pauseIfPlaying() {

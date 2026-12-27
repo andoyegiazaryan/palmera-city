@@ -11,6 +11,31 @@
 [data-mode="walk"] #jump { right: calc(var(--right) + 124px); bottom: calc(var(--bottom) + 92px); width: 70px; height: 70px; }
 [data-mode="walk"] #action { right: calc(var(--right) + 124px); bottom: calc(var(--bottom) + 4px); width: 78px; height: 78px; }
 
+/* Next to a thief the shoot button is a fist. */
+#fire .fist { display: none; fill: var(--paint); }
+#fire .fist .line { fill: none; stroke: #1f2428; stroke-width: 1.1; stroke-linecap: round; }
+#fire.fist { background: #e8590ce6; border-color: #fff; }
+#fire.fist svg > :not(.fist) { display: none; }
+#fire.fist .fist { display: block; }
+#fire.fist.held { background: var(--yellow); }
+
+/* The hearts in a fight, where the stars are */
+#hearts { position: fixed; top: calc(var(--top) + 6px); left: 50%; transform: translateX(-50%); display: none; gap: 4px; pointer-events: none; }
+[data-screen="playing"] #hearts.on { display: flex; }
+#hearts svg { width: 32px; height: 32px; overflow: visible; fill: #00000059; stroke: #ffffffd9; stroke-width: 1.6; stroke-linejoin: round; }
+#hearts svg.full { fill: #ff3b47; stroke: #fff; filter: drop-shadow(0 1px 3px #000a); }
+
+/* Where a thief is: above his head, or at the edge of the screen with an arrow to him */
+.thief-icon { position: fixed; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: none; pointer-events: none; }
+[data-screen="playing"] .thief-icon.on { display: block; }
+.thief-icon svg { position: relative; width: 100%; height: 100%; display: block; }
+.thief-icon circle { fill: #fff; stroke: #8a3fc0; stroke-width: 5; }
+.thief-icon .mask { fill: #141418; }
+.thief-icon ellipse { fill: #fff; }
+.thief-icon i { position: absolute; inset: 0; display: none; }
+.thief-icon.edge i { display: block; }
+.thief-icon i::before { content: ""; position: absolute; left: 50%; top: -12px; margin-left: -9px; border: 9px solid transparent; border-top: 0; border-bottom: 13px solid #8a3fc0; }
+
 /* The weapon in his hands, next to the pause button. A tap takes the next one. */
 #swap { top: var(--top); right: calc(var(--right) + 64px); width: 60px; height: 60px; border: 2px solid #fff; box-sizing: border-box; background: #dfe7ebc7; touch-action: none; }
 #swap.on { display: grid; }

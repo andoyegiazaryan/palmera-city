@@ -958,6 +958,15 @@ const dizzyAt = (t) => {
   }, SIT);
 };
 
+const threatAt = (t) => {
+  const a = t * Math.PI * 4;                                  // two shakes in one round
+  return pose({
+    hips: [0, -0.04 + 0.015 * Math.cos(a), 0], hipTurn: -16, hipLean: 6, chest: [-10 + 6 * Math.sin(a), 10, -5], head: [0, 2, 0],
+    handR: [-0.42 + 0.1 * Math.sin(a), 1.82 + 0.05 * Math.cos(a), 0.12 + 0.12 * Math.sin(a)], elbowR: [-1, -0.2, 0], palmR: [0.3, 0, 1],
+    handL: [0.22, 1.12, 0.3], elbowL: [0.9, -0.6, -0.2], palmL: [-1, 0, 0],
+  });
+};
+
 // Each move: its time, and poses at some moments. It begins and ends where the next one can start.
 const MOVES_OF_A_FIGHT = {
   guard: [1.2, [[0, GUARD], [0.3, pose({ hips: [0.015, -0.085, 0.01], handL: [0.13, 1.355, 0.42], handR: [-0.14, 1.38, 0.28], chest: [-10, 11, 0] })],
@@ -1006,6 +1015,8 @@ const MOVES_OF_A_FIGHT = {
     [1.14, pose({ hips: [0, -0.71, -0.31], chest: [0, 26, 0], head: [0, 24, 0] }, SIT)],
     [1.5, dizzyAt(0)]]],
   dizzy: [2, Array.from({ length: 9 }, (_, i) => [i / 4, dizzyAt(i / 8)])],
+  // While he comes and waits: the fist high beside his head, shaken twice a second. Seen from far away.
+  threat: [1, Array.from({ length: 9 }, (_, i) => [i / 8, threatAt(i / 8)])],
   getup: [1.35, [[0, dizzyAt(0)],
     [0.28, pose({ knees: 1.6, hips: [0, -0.73, -0.28], hipLean: 4, chest: [0, 36, 0], head: [0, 0, 0], handL: [0.34, 0.14, -0.2], handR: [-0.34, 0.16, -0.14], elbowR: [-0.8, 0.2, -0.8], palmR: [0, -1, 0], footL: [0.18, 0.02, 0], footR: [-0.2, -0.14, 0] }, SIT)],
     [0.62, pose({ hips: [0, -0.5, -0.16], hipTurn: -10, hipLean: 26, chest: [0, 34, 0], head: [0, -18, 0], handL: [0.24, 0.42, 0.18], elbowL: [1, -0.2, -0.3], palmL: [0, -1, 0], handR: [-0.3, 0.16, 0.12], elbowR: [-1, 0, -0.3], palmR: [0, -1, 0], footL: [0.17, 0.1, 0], turnL: -4, footR: [-0.19, -0.2, 0], turnR: -30, heelR: 30 })],
@@ -1190,20 +1201,6 @@ async function buildFight() {
     const count = Math.round(duration * 30) + 1;
     save(name, duration, Array.from({ length: count }, (_, i) => solve(poseAt(keys, duration, (i / (count - 1)) * duration))));
   }
-  // The thief while he stands and looks for trouble: a recorded move of an angry man, blended into a loop.
-  const scenes = await readFbx('animations/m_idle_angry_01.max.fbx');
-  const [clip] = scenes.animations;
-  const track = (name) => clip.tracks.find((t) => t.name === name);
-  const [from, length, blend] = [600, 160, 20];        // here he throws up his arm
-  save('angry', length / 30, Array.from({ length: length / 2 + 1 }, (_, i) => {
-    const k = (i * 2) % length;
-    const read = (frame, name) => Q().fromArray(track(`${name === 'Root' ? 'Bip01' : `Bip01_${name}`}.quaternion`).values, frame * 4);
-    const place = (frame) => V().fromArray(track('Bip01.position').values, frame * 3).multiplyScalar(CM);
-    const blended = (get, mix) => (k < blend ? mix(get(from + length + k), get(from + k), k / blend) : get(from + k));
-    const at = blended(place, (a, b, t) => a.lerp(b, t));
-    const first = place(from);
-    return { turns: Object.fromEntries(NAMES.map((n) => [n, blended((f) => read(f, n), (a, b, t) => a.slerp(b, t))])), place: V(at.x - first.x, at.y, at.z - first.z) };
-  }));
   await finish(doc, 'assets/models/fight-1.glb');
 }
 
