@@ -1,6 +1,6 @@
-// Turns the models of step 3 (weapons, drone) into small game models without words, logos or red smears.
+// Turns the models of step 3 (weapons, drone, police car) into small game models without words, logos or red smears.
 // node tools/build-action.js               all; reads .cache/action/, writes assets/models/
-// node tools/build-action.js drone         only this one: paint, zapper, thumper or drone
+// node tools/build-action.js drone         only this one: paint, zapper, thumper, drone or police
 // node tools/build-action.js all pictures  also writes the cleaned pictures to screenshots/, to check them
 //
 // The original files stay in .cache/ and are never committed.
@@ -415,5 +415,191 @@ function tall({ node }) {
   return max[1] - min[1] > 1;
 }
 
+// ---------- police car
+
+// It is drawn like the other cars, with their picture (tools/build-cars.js), so these places must stay the same there.
+// Its own pictures are not used, so every word, number, flag, badge and the film quote are gone. No plates.
+const ATLAS = 2048;
+const LIGHTS = [0, 0, 1024];
+const TIRE = [1024, 0, 1024];
+const SWATCH = { paint: 0, trim: 1, glass: 3 };
+const swatch = (name) => [(1536 + SWATCH[name] * 64 + 32) / ATLAS, (1536 + 32) / ATLAS];
+const tile = ([x, y, size]) => (v, axis) => ([x, y][axis] + 1 + v * (size - 2)) / ATLAS;
+// Value of the lamp in a corner: the game lets them flash, see render/policeView.js.
+const LAMP = { red: 0.5, blue: 1 };
+const BLUE_UP = 64 / 1024;
+
+// A copy with places in the car picture and with the color the car shader reads: red: painted, green: open to the sky, blue: lamp.
+// place: from a place in its own picture to one in the car picture, or one place for all
+function dressed(doc, prim, matrix, material, place, painted, shade, lamp = 0) {
+  const out = copyPrimitive(doc, prim, matrix, material);
+  const count = out.getAttribute('POSITION').getCount();
+  const buffer = doc.getRoot().listBuffers()[0];
+  const own = out.getAttribute('TEXCOORD_0').getArray();
+  const uv = new Float32Array(count * 2);
+  const color = new Float32Array(count * 4);
+  const normal = out.getAttribute('NORMAL').getArray();
+  for (let i = 0; i < count; i++) {
+    uv.set(Array.isArray(place) ? place : [place(own[i * 2], 0), place(own[i * 2 + 1], 1)], i * 2);
+    color.set([painted, shade ?? (normal[i * 3 + 1] < -0.5 ? 0.35 : 1), lamp, 1], i * 4);
+  }
+  out.getAttribute('TEXCOORD_0').setArray(uv);
+  out.setAttribute('COLOR_0', doc.createAccessor().setType('VEC4').setArray(color).setBuffer(buffer));
+  return out;
+}
+
+// Splits a primitive by a name for every triangle. Returns { name: primitive }.
+function split(doc, prim, nameOf) {
+  const lists = {};
+  const index = prim.getIndices().getArray();
+  for (let t = 0; t < index.length; t += 3) (lists[nameOf([index[t], index[t + 1], index[t + 2]])] ??= []).push(index[t], index[t + 1], index[t + 2]);
+  return Object.fromEntries(Object.entries(lists).map(([name, list]) => {
+    const part = doc.createPrimitive().setMaterial(prim.getMaterial()).setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(list)).setBuffer(prim.getAttribute('POSITION').getBuffer()));
+    for (const semantic of prim.listSemantics()) part.setAttribute(semantic, prim.getAttribute(semantic).clone());
+    compactPrimitive(part);
+    return [name, part];
+  }));
+}
+
+// The color of the own picture at the middle of a triangle, and a few places around it.
+function colorsOf(prim, pixels, corners) {
+  const uv = prim.getAttribute('TEXCOORD_0');
+  const [a, b, c] = corners.map((i) => uv.getElement(i, []));
+  return [[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [3, 3, 0.2], [0.2, 3, 3], [3, 0.2, 3]].map((w) => {
+    const sum = w[0] + w[1] + w[2];
+    const [x, y] = [0, 1].map((k) => Math.min(SIZE - 1, Math.max(0, Math.floor(((a[k] * w[0] + b[k] * w[1] + c[k] * w[2]) / sum) * SIZE))));
+    return [...pixels.subarray((y * SIZE + x) * 3, (y * SIZE + x) * 3 + 3)];
+  });
+}
+
+function together(doc, prims, material) {
+  const buffer = doc.getRoot().listBuffers()[0];
+  const out = doc.createPrimitive().setMaterial(material);
+  for (const [semantic, type] of [['POSITION', 'VEC3'], ['NORMAL', 'VEC3'], ['TEXCOORD_0', 'VEC2'], ['COLOR_0', 'VEC4']]) {
+    out.setAttribute(semantic, doc.createAccessor().setType(type).setArray(Float32Array.from(prims.flatMap((p) => [...p.getAttribute(semantic).getArray()]))).setBuffer(buffer));
+  }
+  let offset = 0;
+  const index = [];
+  for (const p of prims) {
+    for (const i of p.getIndices().getArray()) index.push(i + offset);
+    offset += p.getAttribute('POSITION').getCount();
+  }
+  return out.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(index)).setBuffer(buffer));
+}
+const count = (list) => list.reduce((sum, p) => sum + triangles(p), 0);
+
+// Fewer triangles, as long as the shape stays about the same.
+function fewer(prim, target, error) {
+  if (triangles(prim) <= target) return prim;
+  weldPrimitive(prim);
+  const [index] = MeshoptSimplifier.simplify(new Uint32Array(prim.getIndices().getArray()), prim.getAttribute('POSITION').getArray(), 3, Math.max(4, Math.floor(target)) * 3, error, ['Permissive']);
+  prim.getIndices().setArray(index);
+  compactPrimitive(prim);
+  return prim;
+}
+
+async function buildPolice() {
+  const source = await io.read(`${DIR}/police-car.glb`);
+  const all = primsOf(source);
+  const named = (pattern) => all.filter((p) => pattern.test(p.name));
+  const { min, max } = getBounds(source.getRoot().listScenes()[0]);
+  const [cx, cz] = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2];
+  // The file looks along x. In the game, cars look along z and their left side is +x.
+  const turn = [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, cz, 0, -cx, 1];
+  const placed = (node) => times(turn, node.getWorldMatrix());
+
+  // Left out: badges, plates, the inside (the windows are dark), and what is under the car.
+  const body = all.filter((p) => p.material.getName() === 'Saba95_Bodymat');
+  const windows = named(/^Saba95_(Body_Glass|Trunkdoor_glass|Windshield|Glass_)/);
+  const lights = named(/Headlight|Taillights|Reverse|Brakelights|Blinkers/);
+  const bar = named(/Lightbar/);
+  const dark = named(/Spoiler|Bumper_(Front|Rear)_inner|Bottom|Trunkdoor_UCB|Hood_inner|Copstuff|Bullbar/);
+  const wheels = named(/WheelSport/);
+  // What cannot be seen from any side goes away: most of the underside.
+  dropHidden([...body, ...windows, ...lights, ...bar, ...dark, ...wheels], 900, 3);
+
+  // Words and pictures on the body, as boxes of 1024 pixels: they count as the color around them.
+  const onWhite = [[405, 355, 505, 415], [490, 370, 560, 395], [420, 415, 476, 458], [470, 572, 530, 600], [470, 726, 530, 752], [580, 615, 625, 708], [400, 915, 495, 975], [488, 938, 558, 962], [418, 872, 470, 918]];
+  const onBlack = [[30, 620, 50, 697], [272, 432, 305, 454], [272, 870, 305, 892], [578, 370, 610, 392], [578, 935, 610, 957], [606, 376, 690, 408], [604, 918, 690, 954], [656, 402, 712, 425], [654, 898, 710, 922], [836, 444, 908, 478], [834, 844, 904, 878], [838, 555, 894, 582], [826, 746, 884, 772]];
+  const livery = await raw(body[0].material.getBaseColorTexture());
+  for (const [boxes1024, value] of [[onWhite, 255], [onBlack, 0]]) for (const [x0, y0, x1, y1] of boxes1024) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) livery.fill(value, (y * SIZE + x) * 3, (y * SIZE + x) * 3 + 3);
+  const glow = await raw(bar[0].material.getBaseColorTexture());
+
+  const doc = newModel();
+  const solid = doc.createMaterial('solid');
+  const sorted = { white: [], black: [], glass: [], lights: [], red: [], blue: [], clear: [], dark: [] };
+  for (const { prim, node } of body) {
+    const copy = copyPrimitive(doc, prim, placed(node), solid);
+    const parts = split(doc, copy, (corners) => (colorsOf(copy, livery, corners).filter((c) => c[0] > 128).length > 3 ? 'white' : 'black'));
+    for (const [name, part] of Object.entries(parts)) sorted[name].push(part);
+  }
+  for (const { prim, node } of windows) sorted.glass.push(copyPrimitive(doc, prim, placed(node), solid));
+  for (const { prim, node } of lights) sorted.lights.push(copyPrimitive(doc, prim, placed(node), solid));
+  for (const { prim, node } of dark) sorted.dark.push(copyPrimitive(doc, prim, placed(node), solid));
+  for (const { prim, node } of bar) {
+    const copy = copyPrimitive(doc, prim, placed(node), solid);
+    const parts = split(doc, copy, (corners) => {
+      const [r, g, b] = colorsOf(copy, glow, corners).reduce((sum, c) => sum.map((v, k) => v + c[k] / 7), [0, 0, 0]);
+      // All lenses are red in this picture. The ones on the right of the car become blue.
+      if (!(r > 40 && r > g * 2 && r > b * 2)) return 'clear';
+      const x = corners.reduce((sum, i) => sum + copy.getAttribute('POSITION').getElement(i, [])[0], 0);
+      return x > 0 ? 'red' : 'blue';
+    });
+    for (const [name, part] of Object.entries(parts)) sorted[name].push(part);
+  }
+
+  // Black and white are reduced apart, so the line between them stays clean.
+  const paint = (list, painted) => list.map((p) => dressed(doc, p, IDENTITY, solid, swatch('paint'), painted));
+  const make = (share) => {
+    // Fresh copies, so the model far away does not start from the close one.
+    const get = (name) => sorted[name].filter((p) => triangles(p)).map((p) => copyPrimitive(doc, p, IDENTITY, solid));
+    return {
+      white: paint(get('white').map((p) => fewer(p, triangles(p) * share.body, share.error)), 0),
+      black: paint(get('black').map((p) => fewer(p, triangles(p) * share.body, share.error)), 1),
+      glass: get('glass').map((p) => dressed(doc, fewer(p, triangles(p) * share.glass, share.error * 2), IDENTITY, solid, swatch('glass'), 0)),
+      lights: get('lights').map((p) => dressed(doc, fewer(p, triangles(p) * share.lights, share.error * 3), IDENTITY, solid, tile(LIGHTS), 0, 1)),
+      red: get('red').map((p) => dressed(doc, fewer(p, triangles(p) * share.bar, share.error * 3), IDENTITY, solid, tile(LIGHTS), 0, 1, LAMP.red)),
+      // The blue strip in the picture lies above the red one.
+      blue: get('blue').map((p) => dressed(doc, fewer(p, triangles(p) * share.bar, share.error * 3), IDENTITY, solid, (v, axis) => tile(LIGHTS)(v - axis * BLUE_UP, axis), 0, 1, LAMP.blue)),
+      clear: get('clear').map((p) => dressed(doc, fewer(p, triangles(p) * share.bar * 0.6, share.error * 3), IDENTITY, solid, swatch('trim'), 0, 1)),
+      dark: get('dark').map((p) => dressed(doc, reduceHard(p, triangles(p) * share.dark, share.hard, ['Permissive', 'Prune']), IDENTITY, solid, swatch('trim'), 0, 0.5)),
+    };
+  };
+  const report = (what, parts) => console.log(`  ${what}: ${Object.entries(parts).map(([name, list]) => `${name} ${count(list)}`).join(', ')}`);
+
+  const near = make({ body: 0.47, glass: 0.45, lights: 0.3, bar: 0.6, dark: 0.07, error: 0.004, hard: 0.03 });
+  const far = make({ body: 0.18, glass: 0.18, lights: 0.1, bar: 0.1, dark: 0.015, error: 0.035, hard: 0.2 });
+  report('near body', near);
+  report('far body', far);
+
+  // Wheels: one for the close model, turned by the game, and four small ones in the simple model.
+  const corner = ({ prim, node }) => {
+    const copy = copyPrimitive(doc, prim, placed(node), solid);
+    const p = copy.getAttribute('POSITION').getArray();
+    const box = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    p.forEach((v, i) => { box[0][i % 3] = Math.min(box[0][i % 3], v); box[1][i % 3] = Math.max(box[1][i % 3], v); });
+    return { copy, middle: box[0].map((v, i) => (v + box[1][i]) / 2), radius: (box[1][1] - box[0][1]) / 2 };
+  };
+  const four = wheels.map(corner);
+  const first = four.find((w) => w.middle[0] > 0 && w.middle[2] > 0);
+  const rear = four.find((w) => w.middle[2] < 0);
+  const [wx, wy, wz] = first.middle;
+  const rubber = (part) => dressed(doc, part, IDENTITY, solid, tile(TIRE), 0, 1);
+  const wheel = rubber(fewer(copyPrimitive(doc, first.copy, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -wx, -wy, -wz, 1], solid), 300, 0.08));
+  const small = four.map((w) => rubber(reduceHard(w.copy, 72, 0.3, ['Permissive'])));
+
+  const add = (name, prims) => {
+    const mesh = doc.createMesh(name).addPrimitive(together(doc, prims, solid));
+    doc.getRoot().listScenes()[0].addChild(doc.createNode(name).setMesh(mesh));
+  };
+  add('near', Object.values(near).flat());
+  add('far', [...Object.values(far).flat(), ...small]);
+  add('wheel', [wheel]);
+  await finish(doc, 'assets/models/car-police-1.glb');
+  const size = max.map((v, i) => v - min[i]);
+  console.log(`  config: length: ${size[0].toFixed(2)}, width: ${size[2].toFixed(2)}, height: ${size[1].toFixed(2)}, axles: [${wz.toFixed(2)}, ${rear.middle[2].toFixed(2)}], track: ${wx.toFixed(2)}, wheel: ${first.radius.toFixed(3)}`);
+}
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
 if (pictures) mkdirSync('screenshots', { recursive: true });
-for (const [name, build] of Object.entries({ paint: buildPaint, zapper: buildZapper, thumper: buildThumper, drone: buildDrone })) if (wanted === 'all' || wanted === name) await build();
+for (const [name, build] of Object.entries({ paint: buildPaint, zapper: buildZapper, thumper: buildThumper, drone: buildDrone, police: buildPolice })) if (wanted === 'all' || wanted === name) await build();
