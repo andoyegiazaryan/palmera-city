@@ -228,6 +228,20 @@ describe('the police car', () => {
     assert.deepEqual(late, []);
   });
 
+  test('reaches a player beside a diagonal street, where some corners are too sharp to turn', () => {
+    for (const [x, z] of [[415, 175], [175, -295], [331, 259]]) {
+      const state = onFoot(x, z, 0);
+      addChaos(state, c.stars[0]);
+      let closest = Infinity;
+      for (let i = 0; i < 90 / dt && closest > 6; i++) {
+        stepWorld(state, input(), world, dt);
+        state.chaos.away = 0;
+        if (unitOf(state).on) closest = Math.min(closest, far(state));
+      }
+      assert.ok(closest <= 6, `${x} ${z}: only ${Math.round(closest)} m`);
+    }
+  });
+
   test('stops next to him and does not run him over', () => {
     const state = onFoot(20, 3);
     chased(state, 60, 3, -Math.PI / 2);
@@ -382,10 +396,7 @@ describe('1 star', () => {
         chased(state, -200 - behind, 5.4, Math.PI / 2);
         const drive = robot(state);
         const from = state.time;
-        run(state, input(), 60, () => {
-          stepWorld(state, drive(), world, dt);
-          return state.chaos.stars > 0;
-        });
+        for (let i = 0; i < 60 / dt && state.chaos.stars > 0; i++) stepWorld(state, drive(), world, dt);
         if (state.chaos.stars) failed.push(`${type} ${behind}: ${Math.round(far(state))} m after ${Math.round(state.time - from)} s`);
       }
     }

@@ -20,7 +20,7 @@ const createUnit = () => ({
   still: 0, reverse: 0, side: 1, waiting: 0, pass: 0, checked: 0, lost: false, from: { x: 0, z: 0 },
 });
 
-// goal: where the player was seen last. map: how far every crossing is from there. Own random numbers.
+// goal: where the player was seen last. map: how far it is from there for every road. Own random numbers.
 export const createPolice = () => ({
   units: Array.from({ length: config.police.count }, createUnit),
   wait: 0, delay: 0, stars: 0, reported: 0, plan: 0, seed: 41,
@@ -156,9 +156,22 @@ function search(police, world) {
 
 // ---------- the road map
 
-// The road that is nearest to the goal, and from there how far every crossing is.
+// For every edge the edges that lead into it. Made once for each road network.
+const ways = new WeakMap();
+function into(roads) {
+  let list = ways.get(roads);
+  if (!list) {
+    list = roads.edges.map(() => []);
+    for (let i = 0; i < roads.edges.length; i++) for (const way of roads.edges[i].next) list[way.edge].push(i);
+    ways.set(roads, list);
+  }
+  return list;
+}
+
+// The road that is nearest to the goal, and from there for every edge how far it is when a car drives into it.
+// Only along the turns that cars may take: beside a diagonal street some corners are too sharp.
 function mapOut(world, police) {
-  const { edges, nodes } = world.roads;
+  const { edges } = world.roads;
   const { map, goal } = police;
   if (!edges.length) return;
   let best = Infinity;
@@ -172,22 +185,27 @@ function mapOut(world, police) {
     map.s = s;
   }
   const { dist, queue } = map;
-  dist.length = nodes.length;
+  const from = into(world.roads);
+  dist.length = edges.length;
   dist.fill(Infinity);
-  const on = edges[map.edge];
-  dist[on.from] = map.s;
-  dist[on.to] = on.length - map.s;
   queue.length = 0;
-  queue.push(on.from, on.to);
+  // The goal is on a street that can be driven both ways.
+  dist[map.edge] = map.s;
+  queue.push(map.edge);
+  const other = twin(world, edges[map.edge]);
+  if (other >= 0) {
+    dist[other] = edges[map.edge].length - map.s;
+    queue.push(other);
+  }
   for (let head = 0; head < queue.length; head++) {
-    const from = queue[head];
-    const { out } = nodes[from];
-    for (let k = 0; k < out.length; k++) {
-      const e = edges[out[k]];
-      const d = dist[from] + e.length;
-      if (d >= dist[e.to]) continue;
-      dist[e.to] = d;
-      queue.push(e.to);
+    const next = queue[head];
+    const list = from[next];
+    for (let k = 0; k < list.length; k++) {
+      const i = list[k];
+      const d = edges[i].length + dist[next];
+      if (d >= dist[i]) continue;
+      dist[i] = d;
+      queue.push(i);
     }
   }
 }
@@ -201,20 +219,12 @@ function goalOn(map, edges, number) {
   return opposite(e, edges[map.edge]) ? e.length - map.s : -1;
 }
 
-// Meters to the goal when it drives into this edge.
-function through(map, edges, number) {
-  if (number === map.edge) return map.s;
-  const e = edges[number];
-  if (opposite(e, edges[map.edge])) return e.length - map.s;
-  return e.length + map.dist[e.to];
-}
-
 // The number of the shortest way at the end of an edge, in e.next, or -1.
 function choose(map, edges, e) {
   let best = -1;
   let least = Infinity;
   for (let i = 0; i < e.next.length; i++) {
-    const cost = through(map, edges, e.next[i].edge);
+    const cost = map.dist[e.next[i].edge];
     if (cost >= least) continue;
     least = cost;
     best = i;
@@ -228,7 +238,7 @@ function ahead(map, edges, number, s) {
   const goal = goalOn(map, edges, number);
   if (goal >= 0 && goal >= s) return goal - s;
   const way = choose(map, edges, e);
-  return way < 0 ? Infinity : e.length - s + through(map, edges, e.next[way].edge);
+  return way < 0 ? Infinity : e.length - s + map.dist[e.next[way].edge];
 }
 
 // The same road in the other direction.
