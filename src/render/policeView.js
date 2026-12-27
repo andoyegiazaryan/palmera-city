@@ -1,9 +1,9 @@
 // The flashing roof lights of the police cars. The cars themselves are drawn like all others, see fleet.js.
 // A corner of a car is a lamp when the blue of its color says so: half for red, full for blue.
-import * as THREE from 'three';
 import { config } from '../config.js';
 
-const lamps = { value: new THREE.Vector2() };          // how bright red and blue are now
+// How bright red (x) and blue (y) are now. Plain numbers, so the unit tests can load this file without three.js.
+const lamps = { value: { x: 0, y: 0 } };
 
 export function addLamps(shader) {
   shader.uniforms.lamps = lamps;
@@ -19,9 +19,13 @@ export function addLamps(shader) {
 // Red and blue flash in turn, in the same rhythm on every police car. Off when nobody is chased.
 export function flashLamps(state) {
   const c = config.police;
-  if (!state.chaos.stars) { lamps.value.set(0, 0); return lamps.value; }
+  const now = lamps.value;
+  now.x = now.y = 0;
+  if (!state.chaos.stars) return now;
   const at = state.time * c.flashes;
   const on = at % 1 < 0.6 ? c.glow : 0;
   const red = Math.floor(at) % 2 === 0;
-  return lamps.value.set(red ? on : 0, red ? 0 : on);
+  if (red) now.x = on;
+  else now.y = on;
+  return now;
 }

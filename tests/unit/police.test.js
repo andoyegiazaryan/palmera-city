@@ -537,7 +537,7 @@ describe('the lamps of the police cars', () => {
     for (let i = 3; i < starts.length; i++) assert.ok(starts[i] - starts[i - 3] >= 1000, `4 flashes in ${starts[i] - starts[i - 3]} ms`);
     assert.ok(red > 15 && Math.abs(red - blue) <= 1, `${red} red, ${blue} blue`);
     state.chaos.stars = 0;
-    assert.deepEqual([...flashLamps(state)], [0, 0]);
+    assert.deepEqual(flashLamps(state), { x: 0, y: 0 });
   });
 
   test('every police car is drawn with the same light', () => {
