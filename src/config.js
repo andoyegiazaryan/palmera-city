@@ -139,14 +139,14 @@ export const config = {
     },
   },
 
-  // Weapons and shots. Hits per kind of enemy are in drones and later in police.
+  // Weapons and shots. How many hits an enemy takes is in drones and police.
   combat: {
-    // every: seconds between shots. strength: hits for a drone. gun: marks and sparks in place of paint, people hear it.
-    // blast: how far things fly away around the place that was hit, in meters.
+    // every: seconds between shots. strength: hits for a drone. police: hits for a police car.
+    // gun: marks and sparks in place of paint, people hear it. blast: how far things fly away around the place that was hit, in meters.
     weapons: {
-      paint: { every: 0.2, speed: 42, range: 25, strength: 1 },
-      zapper: { every: 1 / 3, speed: 75, range: 25, strength: 2, gun: true },
-      thumper: { every: 1, speed: 34, range: 25, strength: 2, gun: true, blast: 3 },
+      paint: { every: 0.2, speed: 42, range: 25, strength: 1, police: 1 },
+      zapper: { every: 1 / 3, speed: 75, range: 25, strength: 2, police: 2, gun: true },
+      thumper: { every: 1, speed: 34, range: 25, strength: 2, police: 3, gun: true, blast: 3 },
     },
     cone: Math.PI / 3,      // to each side of where the player looks
     keep: 4,                // another target must be this much nearer
@@ -193,6 +193,51 @@ export const config = {
     back: 3,                // then the next one comes
   },
 
+  // Chaos points and stars, see sim/chaos.js. Only what the player does counts.
+  chaos: {
+    smash: 1,
+    car: 3,                 // bumping or shooting a car
+    again: 5,               // the same car counts once in this many seconds
+    bump: 2.5,              // the player drives into a car at least this fast
+    stars: [10, 25, 50, 90, 150],
+    near: 60,               // police closer than this keeps the stars
+    escape: 10,             // seconds without police nearby, then all stars are gone
+    wait: 20,               // the escape can start after police were near once, or after this many seconds
+    banner: 2.5,            // seconds the text is shown after an escape
+  },
+
+  // Police robot cars, see sim/police.js. Lists: for 1 to 5 stars.
+  police: {
+    // The car itself, like the ones in carTypes. It is not there, so it is never traffic.
+    car: { acceleration: 11, grip: 10, gripFast: 6, steerSlow: 0.64, length: 4.56, half: 1.02, height: 1.5, axles: [1.25, -1.49], track: 0.77, wheel: 0.325, mass: 1.7 },
+    count: 1,               // cars at the same time
+    hits: 12,               // hits of the paint blaster that give points, per car
+    share: [0.65, 0.72, 0.8, 0.86, 0.92],   // of the top speed of the player's car
+    look: [1.2, 0.9, 0.7, 0.5, 0.4],        // seconds between looks for the player
+    delay: [2.5, 2, 1.5, 1, 1],             // seconds before the first car comes
+    foot: 20,               // fastest while the player walks
+    paint: 4,               // black, see data/cars.js
+    appear: [65, 130],      // distance from the player, never closer
+    tries: 60,              // places that are tried at once
+    every: 0.25,
+    plan: 0.5,              // seconds between looks at the road map
+    sight: 90,              // sees the player up to here, when no building is between
+    close: 30,              // closer than this it drives straight at him
+    gap: 1.6,               // free room it leaves in front of the player
+    turnSpeed: 9,
+    slowdown: 8,            // braking before turns and stops
+    stuck: 1.5,             // seconds with gas but without moving, then it drives back. Less than car.stuckTime
+    back: 1.2,
+    patience: 1,            // waits this long behind something, then drives around it
+    check: 5,               // seconds: moved less than `moved` in this time, it comes again where nobody sees it
+    moved: 4,
+    far: 200,
+    leave: 10,              // speed when the player has escaped
+    gone: 45,               // then it disappears beyond this distance, when nobody looks
+    lamps: 2.4,             // flashes per second
+    glow: 5,
+  },
+
   effects: {
     marks: 700, markLength: 0.3, markWidth: 0.23, slipForMarks: 2.4,
     dust: 72,
@@ -224,8 +269,9 @@ export const config = {
     // work: milliseconds per picture for building new blocks
     // traffic: number of cars. types: how many types are loaded. carDetail: here cars get the simple model.
     // people, personDetail: the same for people on the street
-    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [160, 195], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, people: 6, personDetail: 14 },
-    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, people: 12, personDetail: 30 },
+    // chase: cars, types and people while there are stars, so police and its lights fit in
+    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [160, 195], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, people: 6, personDetail: 14, chase: { traffic: 3, types: 3, people: 4 } },
+    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, people: 12, personDetail: 30, chase: { traffic: 6, types: 5, people: 10 } },
     anisotropy: 4,
     pixelRatio: 2,
     lowestPixelRatio: 1.5,
