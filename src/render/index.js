@@ -112,7 +112,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   applyQuality();
 
   return {
-    renderer, scene, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief,
+    renderer, scene, camera, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief,
     draw(current, alpha, dt) {
       const player = current.players[0];
       const vehicle = current.cars[player.car];

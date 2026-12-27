@@ -1,10 +1,14 @@
-// Engine, tires and hits, made with Web Audio, so there are no sound files to download.
+// Engine, tires and hits, made with Web Audio, so there are no sound files to download. The sounds of weapons,
+// police, thieves and the rest come from actionSound.js, through the same output.
 import { config } from '../config.js';
 import { typeOf } from '../sim/types.js';
+import { createActionSound } from './actionSound.js';
 
-export function createSound() {
-  const Context = window.AudioContext ?? window.webkitAudioContext;
-  if (!Context) return { start() {}, update() {}, pause() {}, setOn() {} };
+// make: gives the audio context. The sound test gives one that renders into a file, and tells update() the time.
+export function createSound(make = null) {
+  const Context = globalThis.window?.AudioContext ?? globalThis.window?.webkitAudioContext;
+  if (!make && !Context) return { start() {}, update() {}, pause() {}, setOn() {} };
+  const action = createActionSound();
   let ctx = null;
   let nodes = null;
   let on = true;
@@ -17,7 +21,7 @@ export function createSound() {
   let inside = true;
 
   function build() {
-    ctx = new Context();
+    ctx = make ? make() : new Context();
     const master = ctx.createGain();
     master.gain.value = 0;
     const limit = ctx.createDynamicsCompressor();
@@ -50,7 +54,7 @@ export function createSound() {
     filter.frequency.value = 300;
     filter.Q.value = 0.8;
     const engine = ctx.createGain();
-    engine.gain.value = 0.25;
+    engine.gain.value = 0;                           // until the game says how fast the car goes
     const tones = [[0.5, 'sawtooth', 0.5], [1, 'sawtooth', 0.38], [1.502, 'square', 0.14]].map(([ratio, type, level]) => {
       const tone = ctx.createOscillator();
       tone.type = type;
@@ -62,10 +66,10 @@ export function createSound() {
     });
     shape.connect(filter).connect(engine).connect(master);
     nodes = { master, noise, tones, filter, engine, road: loop('lowpass', 420, 0.3), skid: loop('bandpass', 1150, 2.2) };
+    action.attach(ctx, master, noise);
   }
 
-  function thump(low, level, length, bright) {
-    const t = ctx.currentTime;
+  function thump(t, low, level, length, bright) {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(level, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + length);
@@ -87,20 +91,32 @@ export function createSound() {
   }
 
   return {
+    action,
     // Must be called from a tap: phones only allow sound after one.
     start() {
-      if (!ctx) build();
-      ctx.resume();
+      // A browser that refuses the sound must not stop the game.
+      try {
+        if (!ctx) build();
+        ctx.resume()?.catch(() => {});
+      } catch { nodes = null; }
+      if (!nodes) return;
       nodes.master.gain.setTargetAtTime(on ? config.sound.volume : 0, ctx.currentTime, 0.08);
     },
-    pause() { if (ctx) nodes.master.gain.setTargetAtTime(0, ctx.currentTime, 0.03); },
+    pause() {
+      if (!nodes) return;
+      nodes.master.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      action.stop(ctx.currentTime);
+    },
     setOn(value) { on = value; },
-    update(state, input) {
-      if (!ctx || ctx.state !== 'running') return;
+    // camera: where the sounds are heard from. at: only for the sound test, the time in the file.
+    update(state, input, camera, at) {
+      const time = at ?? (nodes && ctx.state === 'running' ? ctx.currentTime : null);
+      action.update(state, camera, time);
+      if (!nodes || time === null) return;
       const player = state.players[0];
       const car = state.cars[player.car];
       const speed = Math.hypot(car.vx, car.vz);
-      const t = ctx.currentTime;
+      const t = time;
       const type = typeOf(car);
       // Five gears: the tone climbs, drops at each shift and climbs again.
       const share = Math.min(0.999, speed / type.topSpeed);
@@ -112,21 +128,23 @@ export function createSound() {
       const pitch = config.sound.idle + (config.sound.top - config.sound.idle) * (rev * 0.75 + (car.air ? gas * 0.25 : 0) + share * 0.15);
       for (const { tone, ratio } of nodes.tones) tone.frequency.setTargetAtTime(pitch * ratio * type.pitch, t, 0.05);
       nodes.filter.frequency.setTargetAtTime(260 + rev * 900 + gas * 700, t, 0.08);
-      nodes.engine.gain.setTargetAtTime(player.driving ? 0.16 + gas * 0.16 + share * 0.06 : 0, t, 0.08);
-      nodes.road.gain.gain.setTargetAtTime(car.air ? 0 : share * 0.22, t, 0.1);
+      // The engine makes room for a siren and for important sounds.
+      const under = action.engine(t);
+      nodes.engine.gain.setTargetAtTime(player.driving ? (0.16 + gas * 0.16 + share * 0.06) * under : 0, t, 0.08);
+      nodes.road.gain.gain.setTargetAtTime(car.air ? 0 : share * 0.22 * under, t, 0.1);
       const skid = car.air ? 0 : Math.max(car.braking && speed > 7 ? 0.16 : 0, Math.min(0.24, Math.max(0, car.slip - 2) * 0.06));
       nodes.skid.gain.gain.setTargetAtTime(skid, t, 0.05);
-      if (state.smashed > smashed) thump(130, 0.5, 0.22, 1700);
-      if (car.hit > hit + 0.25) thump(58, 0.4 + car.hit * 0.5, 0.35, 600);
-      if (car.landed > landed + 0.2) thump(48, 0.5, 0.3, 320);
+      if (state.smashed > smashed) thump(t, 130, 0.5, 0.22, 1700);
+      if (car.hit > hit + 0.25) thump(t, 58, 0.4 + car.hit * 0.5, 0.35, 600);
+      if (car.landed > landed + 0.2) thump(t, 48, 0.5, 0.3, 320);
       // Steps on the ground, a little louder when running.
       const run = Math.hypot(player.vx, player.vz) / config.walker.run;
       const step = Math.floor(player.steps / (0.62 + run * 1.05));
-      if (!player.driving && step !== steps && run > 0.1) thump(95, 0.05 + run * 0.09, 0.09, 850);
-      if (!player.driving && player.landed > touched + 0.2) thump(75, 0.2, 0.14, 700);
+      if (!player.driving && step !== steps && run > 0.1) thump(t, 95, 0.05 + run * 0.09, 0.09, 850);
+      if (!player.driving && player.landed > touched + 0.2) thump(t, 75, 0.2, 0.14, 700);
       steps = step;
       touched = player.landed;
-      if (player.driving !== inside) thump(110, 0.35, 0.16, 520);      // car door
+      if (player.driving !== inside) thump(t, 110, 0.35, 0.16, 520);   // car door
       inside = player.driving;
       smashed = state.smashed;
       hit = car.hit;

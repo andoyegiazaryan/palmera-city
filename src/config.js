@@ -319,6 +319,49 @@ export const config = {
 
   sound: { volume: 0.5, idle: 46, top: 210 },
 
+  // The sounds of weapons, drones, police, thieves and people, see render/actionSound.js. All are made in code.
+  // Levels are before the volume above; tones are in Hz, times in seconds, distances in meters.
+  sfx: {
+    voices: 8,               // at most this many short sounds at once
+    near: 6,                 // full level up to here, seen from the camera
+    far: 70,                 // nothing beyond this
+    pan: 0.8,                // how far to the left or right a sound goes
+    attack: [0.008, 0.03],   // how fast a tone comes: most sounds, and the important ones, so none makes him jump
+    warn: 25,                // the warning when a thief is this near
+    starStep: 0.07,          // each star sounds this much higher
+    duck: { siren: 0.65, important: 0.4, loops: 0.35 }, // engine under the siren, engine and loops under an important sound
+    // A song of its own: one tone that slides slowly. full: seconds at full level, then down to after over fade.
+    siren: { level: 0.2, low: 520, high: 720, rate: 0.55, deep: 0.5, bright: 1500, full: 5, fade: 4, after: 0.5, near: 10, far: 130 },
+    hum: { count: 2, level: 0.12, tone: 98, beat: 21, shake: 0.7, bright: 520, near: 3, far: 45 },
+    catch: { level: 0.26, low: 330, high: 740, beat: [5, 11] },
+    // priority: 2 is always heard, 0 gives way. gap: no second one sooner. most: at once. vary: how much the tone changes.
+    // tones: [wave, start, length, from Hz, to Hz, level]. noise: [start, length, from Hz, to Hz, sharpness, level].
+    // hold: share of its length for which a tone stays full before it fades.
+    sounds: {
+      paint: { priority: 1, level: 0.85, gap: 0.06, most: 3, vary: 0.14, tones: [['sine', 0, 0.13, 560, 170, 0.9]], noise: [[0, 0.05, 900, 500, 1, 0.3]] },
+      splat: { priority: 0, level: 0.85, gap: 0.05, most: 3, vary: 0.2, tones: [['sine', 0, 0.09, 210, 90, 0.5]], noise: [[0, 0.17, 800, 240, 0.9, 0.9]] },
+      zapper: { priority: 1, level: 0.7, gap: 0.06, most: 3, vary: 0.1, tones: [['square', 0, 0.12, 900, 260, 0.35], ['triangle', 0, 0.09, 520, 1250, 0.6]] },
+      zapHit: { priority: 0, level: 0.75, gap: 0.06, most: 2, vary: 0.2, tones: [['triangle', 0, 0.09, 1300, 600, 0.6]], noise: [[0, 0.09, 2400, 1500, 2.5, 0.5]] },
+      thumper: { priority: 1, level: 1, gap: 0.15, most: 2, vary: 0.08, tones: [['sine', 0, 0.3, 150, 52, 0.8], ['triangle', 0, 0.22, 330, 115, 0.8], ['square', 0, 0.1, 230, 110, 0.2]], noise: [[0, 0.2, 1100, 350, 0.6, 1]] },
+      blast: { priority: 1, level: 0.95, gap: 0.15, most: 2, vary: 0.12, tones: [['sine', 0, 0.48, 95, 34, 0.9], ['triangle', 0, 0.34, 220, 75, 0.55]], noise: [[0, 0.6, 1600, 220, 0.4, 1]] },
+      swap: { priority: 1, level: 0.65, gap: 0.08, most: 1, vary: 0, tones: [['triangle', 0, 0.045, 880, 880, 0.7], ['triangle', 0.055, 0.05, 1320, 1320, 0.6]] },
+      droneDown: { priority: 1, level: 0.85, gap: 0.2, most: 2, vary: 0.1, tones: [['square', 0, 0.65, 640, 110, 0.18], ['triangle', 0, 0.65, 330, 60, 0.6]], noise: [[0, 0.3, 1100, 300, 1, 0.35]] },
+      policeDown: { priority: 1, level: 0.95, gap: 0.3, most: 2, vary: 0.08, floor: 0.3, tones: [['square', 0, 0.3, 420, 210, 0.2], ['triangle', 0.3, 0.45, 260, 70, 0.8]], noise: [[0, 0.45, 800, 180, 0.7, 0.6]] },
+      star: { priority: 2, level: 1.1, hold: 0.6, gap: 0.2, most: 1, vary: 0, tones: [['triangle', 0, 0.14, 523, 523, 0.8], ['triangle', 0.13, 0.32, 784, 784, 0.8]] },
+      caught: { priority: 2, level: 1.15, hold: 0.65, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.2, 494, 494, 0.8], ['triangle', 0.2, 0.2, 392, 392, 0.8], ['triangle', 0.4, 0.45, 330, 311, 0.8]] },
+      escape: { priority: 2, level: 1.15, hold: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.12, 523, 523, 0.7], ['triangle', 0.11, 0.12, 659, 659, 0.7], ['triangle', 0.22, 0.14, 784, 784, 0.7], ['triangle', 0.35, 0.45, 1047, 1047, 0.75]] },
+      warn: { priority: 2, level: 1.1, hold: 0.65, gap: 0.5, most: 1, vary: 0, floor: 0.6, tones: [['triangle', 0, 0.18, 466, 466, 0.8], ['triangle', 0.22, 0.34, 349, 330, 0.8], ['sine', 0, 0.56, 233, 165, 0.4]] },
+      swish: { priority: 0, level: 0.9, gap: 0.1, most: 2, vary: 0.2, tones: [], noise: [[0, 0.13, 900, 2600, 1.6, 0.8]] },
+      punch: { priority: 1, level: 0.95, gap: 0.1, most: 2, vary: 0.14, tones: [['sine', 0, 0.13, 190, 65, 0.9], ['triangle', 0, 0.09, 380, 150, 0.55]], noise: [[0, 0.08, 1800, 800, 0.7, 1]] },
+      hurt: { priority: 1, level: 0.85, gap: 0.2, most: 1, vary: 0.08, tones: [['sine', 0, 0.18, 135, 58, 0.9], ['triangle', 0, 0.14, 290, 120, 0.5]], noise: [[0, 0.11, 1200, 500, 0.7, 1]] },
+      heart: { priority: 1, level: 0.6, gap: 0.2, most: 1, vary: 0, tones: [['triangle', 0.14, 0.2, 660, 420, 0.8]] },
+      hearts: { priority: 1, level: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.1, 523, 523, 0.6], ['triangle', 0.09, 0.1, 659, 659, 0.6], ['triangle', 0.18, 0.22, 784, 784, 0.6]] },
+      win: { priority: 2, level: 1.1, hold: 0.55, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.11, 659, 659, 0.7], ['triangle', 0.1, 0.11, 784, 784, 0.7], ['triangle', 0.2, 0.26, 1047, 1047, 0.7], ['square', 0.5, 0.08, 1319, 1319, 0.14], ['square', 0.58, 0.3, 1760, 1760, 0.14]] },
+      loss: { priority: 2, level: 1, hold: 0.45, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0.12, 0.26, 330, 247, 0.7], ['triangle', 0.42, 0.55, 277, 147, 0.7], ['sine', 0.42, 0.55, 139, 74, 0.5]] },
+      yay: { priority: 0, level: 0.45, gap: 2, most: 1, vary: 0.15, tones: [['triangle', 0, 0.13, 620, 830, 0.7], ['triangle', 0.15, 0.16, 830, 1100, 0.6]] },
+    },
+  },
+
   // detail: pixels per meter of the drawn city. radius: meters from the middle to the edge.
   // below: where the player is, from top to bottom, so he sees more of what is ahead.
   map: { detail: 1.2, size: 108, radius: 95, below: 0.62, perSecond: 30 },

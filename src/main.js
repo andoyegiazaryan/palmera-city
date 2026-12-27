@@ -145,7 +145,7 @@ function frame(now) {
   view.draw(state, left / config.step, Math.min(passed, 0.1));
   map.update(state, passed);
   hud.update(state, view, input);
-  sound.update(state, input);
+  sound.update(state, input, view.camera);
   if (quality.frame(passed)) view.applyQuality();
 }
 
@@ -200,4 +200,4 @@ go('start');
 loadView();
 lookForUpdate();
 
-if (params.get('test') === '1') window.__game = { state, input, city, quality, step: config.step, get view() { return view; }, go };
+if (params.get('test') === '1') window.__game = { state, input, city, quality, step: config.step, get view() { return view; }, go, sound };
