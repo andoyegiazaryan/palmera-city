@@ -141,7 +141,13 @@ export const config = {
 
   // Weapons and shots. Hits per kind of enemy are in drones and later in police.
   combat: {
-    weapons: { paint: { every: 0.2, speed: 42, range: 25 } },
+    // every: seconds between shots. strength: hits for a drone. gun: marks and sparks in place of paint, people hear it.
+    // blast: how far things fly away around the place that was hit, in meters.
+    weapons: {
+      paint: { every: 0.2, speed: 42, range: 25, strength: 1 },
+      zapper: { every: 1 / 3, speed: 75, range: 25, strength: 2, gun: true },
+      thumper: { every: 1, speed: 34, range: 25, strength: 2, gun: true, blast: 3 },
+    },
     cone: Math.PI / 3,      // to each side of where the player looks
     keep: 4,                // another target must be this much nearer
     swapTime: 0.25,         // no shot right after another weapon was taken
@@ -159,6 +165,14 @@ export const config = {
     colors: 6,
   },
 
+  // What people do about paint and guns, see sim/react.js.
+  react: {
+    dance: 4.5,             // seconds after the paint
+    duck: 2,                // seconds after the last shot of a gun
+    hear: 12,               // a gun is loud up to here, in meters
+    tall: 1.7,
+    wide: 0.4,
+  },
   drones: {
     hits: 4,
     radius: 0.62,

@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { LOOKS } from '../data/people.js';
 import { bodyOf, createWalker } from '../state.js';
 import { random } from './random.js';
+import { standsStill } from './react.js';
 import { hidden } from './sight.js';
 import { typeOf } from './types.js';
 import { distanceToCar, stepWalker } from './walker.js';
@@ -88,6 +89,7 @@ function decide(state, p, world, dt) {
     else turnTo(p, Math.atan2(-p.fleeX, -p.fleeZ), dt);
     return;
   }
+  if (standsStill(p, dt)) return;
 
   let way = ways[p.way];
   let to = points[way.to];
