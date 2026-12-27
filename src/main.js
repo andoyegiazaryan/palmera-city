@@ -45,6 +45,8 @@ const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
 const savedPerson = load('person');
 let person = PEOPLE.some((p) => p.id === savedPerson) ? savedPerson : PEOPLE[0].id;
+let weapon = load('weapon');
+if (Object.hasOwn(config.combat.weapons, weapon)) state.players[0].weapon = weapon;
 let screen = 'start';
 let view = null;
 let loading = null;
@@ -148,6 +150,7 @@ function frame(now) {
 // How much traffic there is depends on the quality level. Only cars that are loaded can come.
 function useLevel() {
   const level = config.quality[quality.level];
+  if (state.players[0].weapon !== weapon) { ({ weapon } = state.players[0]); save('weapon', weapon); }
   input.cars = traffic ?? level.traffic;
   input.types = level.types;
   input.models = view.fleet.ready;

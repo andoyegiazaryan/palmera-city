@@ -1,21 +1,32 @@
-// Flying paint, the drops when it lands, and the paint that stays. Three fixed pools, one draw call each.
+// Flying shots, the drops and sparks when they land, and the paint and marks that stay. Three fixed pools, one draw call each.
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { typeOf } from '../sim/types.js';
 
 export const PAINTS = [0x00a8c6, 0xe5007e, 0xff8a00, 0x7cc200, 0xffcf00, 0x6a35c9].map((hex) => new THREE.Color(hex));
 const SMOKE = new THREE.Color(0x4a4a4a);
-const DROPS = 140;
+const DROPS = 200;
+const MARK = new THREE.Color(0x1d1916);
+const SPARK = new THREE.Color(4, 1.9, 0.4);
+const FIRE = new THREE.Color(3.4, 1.15, 0.2);
+// What flies: long and thin for a bolt. The colors of guns are brighter than white, so they shine in daylight.
+const FLYING = {
+  paint: { size: [1, 1, 2.6] },
+  zapper: { size: [0.34, 0.34, 8], color: new THREE.Color(0.9, 4, 12), flash: new THREE.Color(1, 3, 7) },
+  thumper: { size: [0.95, 0.95, 1.9], color: new THREE.Color(3, 1.1, 0.2), flash: FIRE },
+};
 const FRONT = new THREE.Vector3(0, 0, 1);
 const lerp = THREE.MathUtils.lerp;
 // Small fixed variety, so a splash does not change its shape while it is seen.
 const vary = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
-// Four different splashes in one picture.
+// Four different splashes and, in the last third, two dark marks in one picture.
 function splashPicture() {
   const size = 512;
+  const wide = 768;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  canvas.width = wide;
+  canvas.height = size;
   const g = canvas.getContext('2d');
   g.fillStyle = '#fff';
   const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -41,8 +52,24 @@ function splashPicture() {
       for (let n = 0; n < 9; n++) dot(cx + Math.cos(a) * (50 + n * 6), cy + Math.sin(a) * (50 + n * 6), 9 - n * 0.7 + (n === 8 ? 4 : 0));
     }
   }
+  // Marks: dark in the middle, with a torn edge.
+  for (let i = 0; i < 2; i++) {
+    const v = (k) => vary(i * 90 + k + 300);
+    for (let k = 0; k < 70; k++) {
+      // Dense in the middle, thin and torn outside.
+      const a = v(k) * 6.28;
+      const far = v(k + 80) ** 1.5 * 92;
+      const r = 8 + v(k + 160) * 26;
+      const [x, y] = [640 + Math.cos(a) * far, i * 256 + 128 + Math.sin(a) * far];
+      const soft = g.createRadialGradient(x, y, 0, x, y, r);
+      soft.addColorStop(0, 'rgba(255,255,255,0.3)');
+      soft.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = soft;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }
   // Only the alpha of the picture is used, so its edges must not be black.
-  const image = g.getImageData(0, 0, size, size);
+  const image = g.getImageData(0, 0, wide, size);
   for (let k = 0; k < image.data.length; k += 4) image.data[k] = image.data[k + 1] = image.data[k + 2] = 255;
   g.putImageData(image, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
@@ -59,7 +86,7 @@ function createSplats() {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 place;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = uv * 0.5 + place;');
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = uv * vec2( 0.33333, 0.5 ) + place;');
   };
   material.customProgramCacheKey = () => 'splat';
   const geometry = new THREE.PlaneGeometry(1, 1);
@@ -158,6 +185,22 @@ export function createShots(cars, drones) {
   let painted = 0;
   let ended = 0;
   let smoke = 0;
+  let fired = 0;
+  const v = (wide) => (Math.random() - 0.5) * wide;
+
+  function burst(hit, amount) {
+    if (hit.weapon === 'paint') {
+      for (let i = 0; i < 9 * amount; i++) drops.add(hit.x, hit.y, hit.z, hit.nx * 2.2 + v(3.4), hit.ny * 2.2 + 1 + v(3.4), hit.nz * 2.2 + v(3.4), 0.05 + Math.random() * 0.09, 0.3 + Math.random() * 0.3, PAINTS[hit.color]);
+      return;
+    }
+    const big = hit.weapon === 'thumper';
+    if (big) for (let i = 0; i < 6; i++) drops.add(hit.x + v(1.1), hit.y + 0.3 + v(0.9), hit.z + v(1.1), 0, 0.5, 0, 1.2, 0.24, FIRE, 0.58, 0);
+    for (let i = 0; i < (big ? 26 : 12) * amount; i++) {
+      const push = big ? 5 : 3;
+      drops.add(hit.x, hit.y, hit.z, hit.nx * push + v(push * 2), hit.ny * push + 1.5 + v(push * 1.4), hit.nz * push + v(push * 2), 0.03 + Math.random() * 0.04, 0.2 + Math.random() * 0.35, SPARK);
+    }
+    for (let i = 0; i < (big ? 11 : 2) * amount; i++) drops.add(hit.x + hit.nx * 0.2 + v(big ? 1.6 : 0.1), hit.y + 0.15 + v(big ? 0.8 : 0.1), hit.z + hit.nz * 0.2 + v(big ? 1.6 : 0.1), hit.nx * 0.5 + v(big ? 2 : 0.4), 0.9 + Math.random() * 0.6, hit.nz * 0.5 + v(big ? 2 : 0.4), big ? 1 : 0.28, big ? 1.1 + Math.random() * 0.5 : 0.7, SMOKE, 0.42, -0.3);
+  }
 
   // Where a car or a drone is drawn in this picture.
   function placeOf(thing, on, alpha) {
@@ -193,13 +236,14 @@ export function createShots(cars, drones) {
     if (moving) { if (!onBody(splat, splat.on === 'car' ? cars : drones)) return; }
     else { p.set(splat.x, splat.y, splat.z); n.set(splat.nx, splat.ny, splat.nz); }
     q.setFromUnitVectors(FRONT, n).multiply(twist.setFromAxisAngle(FRONT, vary(number) * 6.28));
-    const size = splat.on === 'drone' ? 0.42 + vary(number + 5) * 0.2 : splat.on === 'car' ? 0.4 + vary(number + 5) * 0.25 : 0.7 + vary(number + 5) * 0.55;
+    const gun = splat.weapon !== 'paint';
+    const size = splat.weapon === 'zapper' ? 0.2 + vary(number + 5) * 0.08 : splat.weapon === 'thumper' ? 1.4 + vary(number + 5) * 0.4 : splat.on === 'drone' ? 0.42 + vary(number + 5) * 0.2 : splat.on === 'car' ? 0.4 + vary(number + 5) * 0.25 : 0.7 + vary(number + 5) * 0.55;
     place.matrix.compose(p.addScaledVector(n, 0.014), q, s.set(size, size, size));
     if (moving) place.matrix.premultiply(m.copy(placeOf(splat.owner, splat.on, alpha)).invert());
     place.on = splat.on;
     place.owner = splat.owner;
-    splats.mesh.setColorAt(number % length, PAINTS[splat.color]);
-    splats.place.setXY(number % length, (number % 2) * 0.5, (Math.floor(number / 2) % 2) * 0.5);
+    splats.mesh.setColorAt(number % length, gun ? MARK : PAINTS[splat.color]);
+    splats.place.setXY(number % length, gun ? 2 / 3 : (number % 2) / 3, (Math.floor(number / 2) % 2) * 0.5);
     splats.place.needsUpdate = splats.mesh.instanceColor.needsUpdate = true;
   }
 
@@ -213,8 +257,10 @@ export function createShots(cars, drones) {
         if (!shot.on) continue;
         p.set(lerp(shot.prev.x, shot.x, alpha), lerp(shot.prev.y, shot.y, alpha), lerp(shot.prev.z, shot.z, alpha));
         q.setFromUnitVectors(FRONT, n.set(shot.vx, shot.vy, shot.vz).normalize());
-        balls.setMatrixAt(count, m.compose(p, q, s.set(1, 1, 2.6)));
-        balls.setColorAt(count++, PAINTS[shot.color]);
+        const { size, color } = FLYING[shot.weapon] ?? FLYING.paint;
+        balls.setMatrixAt(count, m.compose(p, q, s.set(...size)));
+        balls.setColorAt(count++, color ?? PAINTS[shot.color]);
+        if (shot.weapon === 'thumper' && dt > 0) drops.add(p.x, p.y, p.z, v(0.3), 0.3, v(0.3), 0.16, 0.45, SMOKE, 0.35, 0);
       }
       balls.count = count;
       balls.visible = count > 0;
@@ -223,14 +269,17 @@ export function createShots(cars, drones) {
       // Another game or a jump back: start again.
       if (combat.painted < painted) painted = 0;
       if (combat.ended < ended) ended = 0;
-      for (painted = Math.max(painted, combat.painted - combat.splats.length); painted < combat.painted; painted++) stick(state, painted, alpha);
-      for (ended = Math.max(ended, combat.ended - combat.hits.length); ended < combat.ended; ended++) {
-        const hit = combat.hits[ended % combat.hits.length];
-        for (let i = 0; i < 9 * amount; i++) {
-          const v = () => (Math.random() - 0.5) * 3.4;
-          drops.add(hit.x, hit.y, hit.z, hit.nx * 2.2 + v(), hit.ny * 2.2 + 1 + v(), hit.nz * 2.2 + v(), 0.05 + Math.random() * 0.09, 0.3 + Math.random() * 0.3, PAINTS[hit.color]);
-        }
+      if (combat.fired < fired) fired = 0;
+      // A short flash in front of a gun.
+      for (fired = Math.max(fired, combat.fired - combat.shots.length); fired < combat.fired; fired++) {
+        const shot = combat.shots[fired % combat.shots.length];
+        const { flash } = FLYING[shot.weapon] ?? FLYING.paint;
+        if (!flash) continue;
+        n.set(shot.vx, shot.vy, shot.vz).normalize();
+        drops.add(shot.prev.x + n.x * 0.95, shot.prev.y - 0.08 + n.y * 0.95, shot.prev.z + n.z * 0.95, 0, 0, 0, shot.weapon === 'thumper' ? 0.5 : 0.3, 0.09, flash, 0.58, 0);
       }
+      for (painted = Math.max(painted, combat.painted - combat.splats.length); painted < combat.painted; painted++) stick(state, painted, alpha);
+      for (ended = Math.max(ended, combat.ended - combat.hits.length); ended < combat.ended; ended++) burst(combat.hits[ended % combat.hits.length], amount);
 
       // Drones that are shut down smoke a little.
       smoke -= dt;

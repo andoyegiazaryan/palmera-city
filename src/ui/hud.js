@@ -1,4 +1,5 @@
 // What is shown on top of the picture while playing: the ring around the target, and the weapon in his hands.
+import { config } from '../config.js';
 import { nextWeapon } from '../sim/combat.js';
 
 export function createHud() {
@@ -7,6 +8,7 @@ export function createHud() {
   let shown = false;
   const button = document.getElementById('swap');
   const picture = button.firstElementChild;
+  const fire = document.getElementById('fire');
   let weapon = null;
   let choice = false;
 
@@ -14,8 +16,9 @@ export function createHud() {
   function showWeapon(player, ready) {
     const more = !player.driving && nextWeapon(player.weapon, ready) !== player.weapon;
     if (more !== choice) { choice = more; button.classList.toggle('on', more); }
-    if (!more || player.weapon === weapon) return;
+    if (player.weapon === weapon) return;
     weapon = player.weapon;
+    fire.classList.toggle('gun', Boolean(config.combat.weapons[weapon].gun));
     picture.src = `assets/ui/gun-${weapon}-1.webp`;
   }
 

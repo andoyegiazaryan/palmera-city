@@ -44,7 +44,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   const person = createPersonView(assets.person, assets.moves);
   scene.add(fleet.group, crowd.group, person.object);
   const drones = createDroneView(assets.loadAction('drone'), world);
-  const gun = createGunView(person, { paint: assets.loadAction('gun-paint') });
+  const gun = createGunView(person, { paint: assets.loadAction('gun-paint'), zapper: assets.loadAction('gun-zapper'), thumper: assets.loadAction('gun-thumper') });
   const shots = createShots(fleet.group, drones.group);
   scene.add(drones.group, gun.group, shots.group);
   const seen = new THREE.Vector3();

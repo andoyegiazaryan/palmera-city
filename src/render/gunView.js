@@ -3,7 +3,11 @@ import * as THREE from 'three';
 
 // grips: where the hands go, measured from the middle of the weapon. It looks along +z, and +x is its left side.
 // back: how far its middle is in front of the shoulder. size of the man; smaller people get smaller weapons.
-const WEAPONS = { paint: { right: [0, -0.1, -0.06], left: [0.01, -0.11, 0.2], back: 0.19, side: -0.175, up: 0.075, kick: 0.05 } };
+const WEAPONS = {
+  paint: { right: [0, -0.1, -0.06], left: [0.01, -0.11, 0.2], back: 0.19, side: -0.175, up: 0.075, kick: 0.05 },
+  zapper: { right: [0, -0.05, -0.19], left: [0.02, -0.1, 0.02], back: 0.42, side: -0.165, up: -0.03, kick: 0.035 },
+  thumper: { right: [0, -0.12, -0.18], left: [0.03, -0.12, 0.0], back: 0.52, side: -0.17, up: -0.05, kick: 0.09 },
+};
 const ARM = 0.2858;                          // upper arm of the man, in meters
 
 const V = () => new THREE.Vector3();

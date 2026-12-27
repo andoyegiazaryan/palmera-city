@@ -92,28 +92,53 @@ describe('shooting', { concurrency: 2 }, () => {
     } finally { await close(); }
   });
 
-  test('the weapon button only comes with a second weapon, and a tap takes the next one', async () => {
+  test('a tap on the weapon button takes the next one, it shoots, and the choice is saved', async () => {
     const { page, errors, close } = await onFoot('?test=1&lang=en&quality=standard&drones=0&traffic=0&people=0');
     try {
-      const shown = () => page.evaluate(() => document.getElementById('swap').getClientRects().length > 0);
-      assert.equal(await shown(), false);
-      // A made-up second weapon that looks like the first one.
-      await page.route('**/gun-second-1.webp', async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('second', 'paint') }) }));
-      await page.evaluate(async () => {
-        const { config } = await import(new URL('src/config.js', location.href));
-        config.combat.weapons.second = { ...config.combat.weapons.paint };
-        window.__game.view.gun.weapons.second = true;
-      });
-      await until(page, () => document.getElementById('swap').getClientRects().length > 0 && document.querySelector('#swap img').naturalWidth > 0);
+      const ready = () => until(page, () => Object.keys(window.__game.view.gun.weapons).length === 3 && document.getElementById('swap').getClientRects().length > 0 && document.querySelector('#swap img').naturalWidth > 0);
+      await ready();
       const [r, pause] = await page.evaluate(() => ['#swap', '#pause'].map((id) => { const b = document.querySelector(id).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }));
       assert.ok(r[2] - r[0] >= 44 && r[2] <= pause[0], 'big enough, and not on the pause button');
-      await page.screenshot({ path: `${SHOTS}test-swap.png` });
-      for (const name of ['second', 'paint']) {
+      for (const name of ['zapper', 'thumper', 'paint', 'zapper', 'thumper']) {
         await page.evaluate(finger, ['pointerdown', 5, '#swap']);
         await page.evaluate(finger, ['pointerup', 5, '#swap']);
-        await until(page, (n) => window.__game.state.players[0].weapon === n && document.querySelector('#swap img').src.endsWith(`gun-${n}-1.webp`), name);
+        await until(page, (n) => window.__game.state.players[0].weapon === n && document.querySelector('#swap img').src.endsWith(`gun-${n}-1.webp`) && document.querySelector('#swap img').naturalWidth > 0, name);
+        await page.screenshot({ path: `${SHOTS}test-weapon-${name}.png` });
       }
       assert.equal(await page.evaluate(() => window.__game.state.combat.fired), 0, 'the button does not shoot');
+      await page.evaluate(finger, ['pointerdown', 2, '#fire']);
+      await until(page, () => window.__game.state.combat.ended > 1);
+      await page.evaluate(finger, ['pointerup', 2, '#fire']);
+      await page.reload();
+      await until(page, () => window.__game?.state.players[0].weapon === 'thumper');
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
+  test('people dance after paint and duck or run from a gun, and are drawn without errors', async () => {
+    const { page, errors, close } = await onFoot('?test=1&lang=en&quality=standard&drones=0&traffic=0&people=6');
+    try {
+      await until(page, () => window.__game.state.people.filter((p) => p.on).length > 3 && window.__game.view.crowd.count() > 0 && Object.keys(window.__game.view.gun.weapons).length === 3);
+      const near = await page.evaluate(() => {
+        const { state } = window.__game;
+        const [player] = state.players;
+        const [p] = state.people.filter((one) => one.on).sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
+        Object.assign(p, { x: player.x + Math.sin(player.view) * 4, z: player.z + Math.cos(player.view) * 4, y: player.y, flee: 0 });
+        Object.assign(p.prev, { x: p.x, y: p.y, z: p.z });
+        const s = state.combat.shots[state.combat.fired++ % state.combat.shots.length];
+        Object.assign(s, { on: true, weapon: 'paint', x: p.x, y: p.y + 1.2, z: p.z + 1.5, vx: 0, vy: 0, vz: -30, life: 1, target: -1, color: 1 });
+        Object.assign(s.prev, { x: s.x, y: s.y, z: s.z });
+        return state.people.indexOf(p);
+      });
+      await until(page, (i) => window.__game.state.people[i].dance > 0, near);
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: `${SHOTS}test-dance.png` });
+      await page.evaluate(() => { window.__game.state.players[0].weapon = 'zapper'; });
+      await page.evaluate(finger, ['pointerdown', 2, '#fire']);
+      await until(page, (i) => { const p = window.__game.state.people[i]; return p.duck > 0 || p.flee > 0; }, near);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${SHOTS}test-duck.png` });
+      await page.evaluate(finger, ['pointerup', 2, '#fire']);
       assert.deepEqual(errors, []);
     } finally { await close(); }
   });
