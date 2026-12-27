@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { bumped } from './chaos.js';
 import { typeOf } from './types.js';
 
 // Cars push each other. The heavier one moves less.
@@ -7,12 +8,12 @@ export function stepCrashes(state) {
   for (let i = 0; i < cars.length; i++) {
     if (!cars[i].on) continue;
     for (let j = i + 1; j < cars.length; j++) {
-      if (cars[j].on) touch(cars[i], cars[j]);
+      if (cars[j].on) touch(state, cars[i], cars[j]);
     }
   }
 }
 
-function touch(a, b) {
+function touch(state, a, b) {
   const [ta, tb] = [typeOf(a), typeOf(b)];
   const reach = ta.reach + tb.reach;
   if (Math.abs(a.x - b.x) > reach || Math.abs(a.z - b.z) > reach) return;
@@ -47,6 +48,7 @@ function touch(a, b) {
   b.z -= nz * depth * (1 - share);
   const into = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
   if (into >= 0) return;
+  bumped(state, a, b, -(a.vx * nx + a.vz * nz), b.vx * nx + b.vz * nz);
   const push = -into * (1 + config.car.bounce);
   a.vx += nx * push * share;
   a.vz += nz * push * share;

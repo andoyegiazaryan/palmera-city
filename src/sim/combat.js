@@ -1,6 +1,7 @@
-// Aiming and shooting. Weapons only know enemies(): drones, and later police cars. People and thieves are never
+// Aiming and shooting. Weapons only know enemies(): police cars and drones. People and thieves are never
 // in that list, so nobody can aim at them. Shots of guns fly past them; paint makes them dance, see react.js.
 import { config } from '../config.js';
+import { hitCar, hitPolice } from './chaos.js';
 import { pushOut } from './collision.js';
 import { hitDrone } from './drones.js';
 import { painted, personAt, scare } from './react.js';
@@ -27,8 +28,16 @@ export function createCombat() {
   };
 }
 
-// Everything a weapon may aim at. This is the only place that decides it.
-export const enemies = (state) => state.drones;
+// Everything a weapon may aim at. This is the only place that decides it. The drones come first, then the police
+// cars. The list is used again every time.
+const targets = [];
+export function enemies(state) {
+  targets.length = 0;
+  for (let i = 0; i < state.drones.length; i++) targets.push(state.drones[i]);
+  const { units } = state.police;
+  for (let i = 0; i < units.length; i++) targets.push(units[i]);
+  return targets;
+}
 const alive = (enemy) => enemy.on && enemy.down === 0;
 
 // The solid thing at this point, with the way out of it, or null.
@@ -215,7 +224,8 @@ function stops(state, s, world, c, weapon) {
   const list = enemies(state);
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (!e.on) continue;
+    // A police car is not round: it is hit like any other car, see onCar().
+    if (!e.on || e.kind === 'police') continue;
     const [dx, dy, dz] = [s.x - e.x, s.y - e.y, s.z - e.z];
     const d = Math.hypot(dx, dy, dz);
     if (d > config.drones.radius) continue;
@@ -247,7 +257,7 @@ function stops(state, s, world, c, weapon) {
   const ground = world.groundHeight(s.x, s.z);
   if (s.y > ground) return false;
   s.y = ground;
-  end(state, s, 0, 1, 0, world.waterDepth(s.x) > 0 ? null : 'ground', null);
+  end(state, s, 0, 1, 0, world.waterDepth(s.x, s.z) > 0 ? null : 'ground', null);
   return true;
 }
 
@@ -263,6 +273,9 @@ function onCar(state, s, car, weapon) {
   if (Math.abs(along) > type.length / 2 || Math.abs(across) > type.half) return false;
   const speed = Math.hypot(s.vx, s.vy, s.vz) || 1;
   end(state, s, -s.vx / speed, -s.vy / speed, -s.vz / speed, weapon.gun ? null : 'car', car);
+  // A blast counts for police by itself.
+  if (car.role !== 'police') hitCar(state, car);
+  else if (!weapon.blast) hitPolice(state, car, weapon.police);
   return true;
 }
 
@@ -273,7 +286,11 @@ function blast(state, s, weapon, world) {
   const list = enemies(state);
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (alive(e) && Math.hypot(e.x - x, e.y - y, e.z - z) < weapon.blast + 0.3 && clear(world, x, y, z, e.x, e.y, e.z)) hitDrone(e, weapon.strength);
+    // A car is long: its middle can be farther from the place that was hit.
+    const reach = weapon.blast + (e.kind === 'police' ? 1.8 : 0.3);
+    if (!alive(e) || Math.hypot(e.x - x, e.y - y, e.z - z) >= reach || !clear(world, x, y, z, e.x, e.y, e.z)) continue;
+    if (e.kind === 'police') hitPolice(state, state.cars[e.slot], weapon.police);
+    else hitDrone(e, weapon.strength);
   }
   const { smash, smashGroups } = state;
   const speed = Math.hypot(s.vx, s.vz) || 1;

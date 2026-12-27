@@ -7,28 +7,33 @@ const vary = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math
 
 const REACH = 6;             // nothing farther from the car can be hit
 
+// Everything near a car or somebody on foot. touch: hit or nudge
+function sweep(state, body, touch, dt) {
+  const { smash: list, smashGroups: groups, loose } = state;
+  const flying = loose.length;
+  for (let g = 0; g < groups.length; g++) {
+    const { from, to, x0, x1, z0, z1 } = groups[g];
+    if (body.x < x0 - REACH || body.x > x1 + REACH || body.z < z0 - REACH || body.z > z1 + REACH) continue;
+    for (let i = from; i < to; i++) if (list[i].away < 0) touch(state, body, i, dt);
+  }
+  for (let k = 0; k < flying; k++) touch(state, body, loose[k], dt);
+}
+
 export function stepSmash(state, world, dt) {
   const c = config.smash;
-  const { smash: list, smashGroups: groups, loose } = state;
+  const { smash: list, loose } = state;
   for (let p = 0; p < state.players.length; p++) {
     const player = state.players[p];
-    const car = bodyOf(state, player);
-    const touch = player.driving ? hit : nudge;
-    const flying = loose.length;
-    for (let g = 0; g < groups.length; g++) {
-      const { from, to, x0, x1, z0, z1 } = groups[g];
-      if (car.x < x0 - REACH || car.x > x1 + REACH || car.z < z0 - REACH || car.z > z1 + REACH) continue;
-      for (let i = from; i < to; i++) if (list[i].away < 0) touch(state, car, i, dt);
-    }
-    for (let k = 0; k < flying; k++) touch(state, car, loose[k], dt);
+    sweep(state, bodyOf(state, player), player.driving ? hit : nudge, dt);
   }
 
-  // Other cars push things away too, but only the player's hits are counted.
+  // Other cars push things away too, but only the player's hits are counted. Police drive through everything.
   for (let i = 0; i < state.cars.length; i++) {
     const car = state.cars[i];
-    if (!car.on || car.role !== 'traffic') continue;
+    if (!car.on || (car.role !== 'traffic' && car.role !== 'police')) continue;
     const { smashed } = state;
-    for (let k = 0; k < loose.length; k++) hit(state, car, loose[k], dt);
+    if (car.role === 'police') sweep(state, car, hit, dt);
+    else for (let k = 0; k < loose.length; k++) hit(state, car, loose[k], dt);
     state.smashed = smashed;
   }
 

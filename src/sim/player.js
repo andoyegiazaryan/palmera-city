@@ -48,7 +48,7 @@ function nearestCar(state, player) {
   let nearest = config.walker.enterReach;
   for (let i = 0; i < state.cars.length; i++) {
     const car = state.cars[i];
-    if (!car.on || Math.abs(car.y - player.y) > 2) continue;
+    if (!car.on || car.role === 'police' || Math.abs(car.y - player.y) > 2) continue;
     const d = distanceToCar(car, player.x, player.z);
     if (d < nearest) { nearest = d; best = i; }
   }

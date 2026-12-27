@@ -1,12 +1,15 @@
 // Game state: plain data only.
 import { config } from './config.js';
+import { createChaos } from './sim/chaos.js';
 import { createCombat } from './sim/combat.js';
+import { createPolice } from './sim/police.js';
 
 // type: see config.carTypes. paint: number of the color in data/cars.js. on: false when the place in the list is free.
-// role: player, parked or traffic. The last lines are only used by sim/traffic.js.
+// role: player, parked, traffic or police. scored: when it gave chaos points last.
+// The lines with edge are only used by sim/traffic.js and sim/police.js.
 export function createCar(spawn, type = 'sports', paint = 0) {
   return {
-    type, paint, on: true, role: 'player', since: 0, shock: 0,
+    type, paint, on: true, role: 'player', since: 0, shock: 0, scored: -99,
     x: spawn.x, y: 0, z: spawn.z, heading: spawn.heading,
     vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, wheelSpin: 0, hit: 0, landed: 0,
     air: false, slip: 0, braking: false, stuck: 0, rescues: 0,
@@ -79,6 +82,8 @@ export function createState(city) {
     people: [],
     crowd: { wait: 0 },
     combat: createCombat(),
+    chaos: createChaos(),
+    police: createPolice(),
     drones: [],
     flight: { wait: 1, seed: 23 },             // own random numbers, so the traffic stays the same
   };
@@ -86,4 +91,5 @@ export function createState(city) {
 
 // jumps, actions, turned, fires and swaps only ever grow. So a very short tap is never lost, and nothing gets stuck.
 // cars, types and people: how many the quality level allows. models, looks and weapons: what is loaded, or null for all.
-export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0 });
+// police: how many police cars may drive, 0 until their model is loaded.
+export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0 });
