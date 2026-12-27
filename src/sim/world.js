@@ -5,7 +5,7 @@ import { PIER, onPier } from '../data/landmarks.js';
 import { shapeDistance } from '../data/shape.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
 import { stepCombat } from './combat.js';
-import { stepDrones } from './drones.js';
+import { stepDrones, stepPoliceDrones } from './drones.js';
 import { createPaths } from './paths.js';
 import { stepPeople } from './people.js';
 import { stepPlayer } from './player.js';
@@ -166,6 +166,7 @@ const still = {};
 function pedalsOf(state, car, input, world, dt) {
   if (state.cars[car].role === 'traffic') return driveTraffic(state, car, world, dt);
   if (state.cars[car].role === 'police') return drivePolice(state, car, world, dt);
+  if (state.cars[car].role === 'wreck') return STOPPING;
   for (let i = 0; i < state.players.length; i++) {
     const player = state.players[i];
     if (player.driving && player.car === car) return player.leaving || state.chaos.held ? STOPPING : input;
@@ -185,6 +186,7 @@ export function stepWorld(state, input, world, dt) {
   stepPeople(state, input, world, dt);
   stepSmash(state, world, dt);
   stepDrones(state, input, world, dt);
+  stepPoliceDrones(state, input, world, dt);
   stepCombat(state, input, world, dt);
   stepChaos(state, dt);
   stepCaught(state, world, dt);

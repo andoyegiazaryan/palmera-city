@@ -1,7 +1,7 @@
 // Aiming and shooting. Weapons only know enemies(): police cars and drones. People and thieves are never
 // in that list, so nobody can aim at them. Shots of guns fly past them; paint makes them dance, see react.js.
 import { config } from '../config.js';
-import { hitCar, hitPolice } from './chaos.js';
+import { addChaos, hitCar, hitPolice } from './chaos.js';
 import { pushOut } from './collision.js';
 import { hitDrone } from './drones.js';
 import { painted, personAt, scare } from './react.js';
@@ -28,17 +28,46 @@ export function createCombat() {
   };
 }
 
-// Everything a weapon may aim at. This is the only place that decides it. The drones come first, then the police
-// cars. The list is used again every time.
+// Everything a weapon may aim at. This is the only place that decides it. The practice drones come first, then
+// the police drones, then the police cars. The list is used again every time.
 const targets = [];
 export function enemies(state) {
   targets.length = 0;
   for (let i = 0; i < state.drones.length; i++) targets.push(state.drones[i]);
-  const { units } = state.police;
+  const { drones, units } = state.police;
+  for (let i = 0; i < drones.length; i++) targets.push(drones[i]);
   for (let i = 0; i < units.length; i++) targets.push(units[i]);
   return targets;
 }
-const alive = (enemy) => enemy.on && enemy.down === 0;
+const alive = (enemy) => enemy.on && enemy.down === 0 && !enemy.leaving;
+
+// A hit on a drone. Police drones give points like police cars, one for each hit that counts.
+function hurt(state, drone, strength) {
+  const counted = hitDrone(drone, strength);
+  if (drone.police && counted > 0) addChaos(state, counted);
+}
+
+// Paint all over a police car that is shut down. The picture finds the exact places on its body.
+function cover(state, car, color) {
+  const { splats } = state.combat;
+  const type = typeOf(car);
+  const sin = Math.sin(car.heading);
+  const cos = Math.cos(car.heading);
+  const { shut } = config.combat;
+  for (let i = 0; i < shut.length; i++) {
+    const [along, aside, up, na, ns, ny] = shut[i];
+    const p = splats[state.combat.painted++ % splats.length];
+    const a = type.middle + along * type.length * 0.5;
+    const b = aside * type.half;
+    p.on = 'car'; p.owner = car; p.weapon = 'paint'; p.color = (color + i) % config.combat.colors;
+    p.x = car.x + sin * a + cos * b;
+    p.y = car.y + up * type.height;
+    p.z = car.z + cos * a - sin * b;
+    p.nx = sin * na + cos * ns;
+    p.ny = ny;
+    p.nz = cos * na - sin * ns;
+  }
+}
 
 // The solid thing at this point, with the way out of it, or null.
 export function solidAt(world, x, y, z) {
@@ -225,12 +254,12 @@ function stops(state, s, world, c, weapon) {
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     // A police car is not round: it is hit like any other car, see onCar().
-    if (!e.on || e.kind === 'police') continue;
+    if (!e.on || e.leaving || e.kind === 'police') continue;
     const [dx, dy, dz] = [s.x - e.x, s.y - e.y, s.z - e.z];
     const d = Math.hypot(dx, dy, dz);
     if (d > config.drones.radius) continue;
     end(state, s, dx / (d || 1), dy / (d || 1), dz / (d || 1), 'drone', e);
-    if (!weapon.blast) hitDrone(e, weapon.strength);
+    if (!weapon.blast) hurt(state, e, weapon.strength);
     return true;
   }
   if (!weapon.gun) {
@@ -273,9 +302,10 @@ function onCar(state, s, car, weapon) {
   if (Math.abs(along) > type.length / 2 || Math.abs(across) > type.half) return false;
   const speed = Math.hypot(s.vx, s.vy, s.vz) || 1;
   end(state, s, -s.vx / speed, -s.vy / speed, -s.vz / speed, weapon.gun ? null : 'car', car);
-  // A blast counts for police by itself.
-  if (car.role !== 'police') hitCar(state, car);
-  else if (!weapon.blast) hitPolice(state, car, weapon.police);
+  // A blast counts for police by itself. A car that is shut down gives nothing more.
+  if (car.role === 'police') {
+    if (!weapon.blast && hitPolice(state, car, weapon.police, weapon.gun) && !weapon.gun) cover(state, car, s.color);
+  } else if (car.role !== 'wreck') hitCar(state, car);
   return true;
 }
 
@@ -289,8 +319,8 @@ function blast(state, s, weapon, world) {
     // A car is long: its middle can be farther from the place that was hit.
     const reach = weapon.blast + (e.kind === 'police' ? 1.8 : 0.3);
     if (!alive(e) || Math.hypot(e.x - x, e.y - y, e.z - z) >= reach || !clear(world, x, y, z, e.x, e.y, e.z)) continue;
-    if (e.kind === 'police') hitPolice(state, state.cars[e.slot], weapon.police);
-    else hitDrone(e, weapon.strength);
+    if (e.kind === 'police') hitPolice(state, state.cars[e.slot], weapon.police, weapon.gun);
+    else hurt(state, e, weapon.strength);
   }
   const { smash, smashGroups } = state;
   const speed = Math.hypot(s.vx, s.vz) || 1;

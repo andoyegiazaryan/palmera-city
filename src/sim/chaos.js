@@ -2,6 +2,7 @@
 // bumps or shoots, and police that he shoots. Crashes that others cause count nothing.
 import { config } from '../config.js';
 import { bodyOf } from '../state.js';
+import { shutDown } from './police.js';
 import { typeOf } from './types.js';
 
 // since: when the first star came. armed: the escape can start. away: seconds without police nearby.
@@ -37,17 +38,22 @@ export function hitCar(state, car) {
   addChaos(state, config.chaos.car);
 }
 
-// A police car was shot. damage: in hits of the paint blaster. One car gives points only for the hits it can take.
-export function hitPolice(state, car, damage) {
+// A police car was shot. damage: in hits of the paint blaster. gun: by a gun, not with paint. When it has
+// taken enough it is shut down, which gives some points more. Returns true then.
+export function hitPolice(state, car, damage, gun) {
   const { units } = state.police;
   for (let i = 0; i < units.length; i++) {
     const unit = units[i];
     if (!unit.on || state.cars[unit.slot] !== car) continue;
     const counted = Math.min(damage, config.police.hits - unit.hits);
-    if (counted <= 0) return;
     unit.hits += counted;
     addChaos(state, counted);
+    if (unit.hits < config.police.hits) return false;
+    addChaos(state, config.police.bonus);
+    shutDown(state, unit, car, gun);
+    return true;
   }
+  return false;
 }
 
 // Two cars hit each other. va, vb: how fast each one drove into the other.
@@ -68,6 +74,12 @@ function policeNear(state) {
     if (!units[i].on) continue;
     const car = state.cars[units[i].slot];
     if (Math.hypot(car.x - body.x, car.z - body.z) < config.chaos.near) return true;
+  }
+  // A drone that flies near has him too.
+  const { drones } = state.police;
+  for (let i = 0; i < drones.length; i++) {
+    const d = drones[i];
+    if (d.on && d.down === 0 && !d.leaving && Math.hypot(d.x - body.x, d.z - body.z) < config.chaos.near) return true;
   }
   return false;
 }
@@ -148,7 +160,10 @@ function bringHome(state, world) {
     if (unit.on) state.cars[unit.slot].on = false;
     unit.on = false;
   }
-  for (const other of state.cars) if (other !== car && near(other)) other.on = false;
+  for (const drone of state.police.drones) drone.on = false;
+  for (const unit of state.police.units) unit.hits = 0;
+  state.police.calm = state.police.droneCalm = 0;
+  for (const other of state.cars) if (other !== car && (other.role === 'wreck' || near(other))) other.on = false;
   for (const person of state.people) if (near(person)) person.on = false;
   // He gets the car that he drove last.
   Object.assign(car, { x, y, z, heading, on: true, role: 'player', vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, hit: 0, landed: 0, air: false, slip: 0, braking: false, stuck: 0 });

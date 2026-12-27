@@ -41,7 +41,7 @@ const hud = createHud();
 const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
 const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
 const drones = params.get('test') === '1' && params.has('drones') ? Number(params.get('drones')) : 1;
-const police = params.get('test') === '1' && params.has('police') ? Number(params.get('police')) : config.police.count;
+const police = params.get('test') === '1' && params.has('police') ? Number(params.get('police')) : config.police.cars.at(-1);
 const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
 const savedPerson = load('person');
@@ -153,12 +153,16 @@ function frame(now) {
 function useLevel() {
   const level = config.quality[quality.level];
   if (state.players[0].weapon !== weapon) { ({ weapon } = state.players[0]); save('weapon', weapon); }
-  const busy = state.chaos.stars ? level.chase : level;
-  input.cars = traffic ?? busy.traffic;
+  const { stars } = state.chaos;
+  const busy = stars ? level.chase : level;
+  // Police and traffic together are not too many cars: the more police, the less traffic.
+  input.cars = traffic ?? (stars ? Math.min(busy.traffic, busy.cars - Math.min(police, config.police.cars[stars - 1])) : busy.traffic);
+  input.most = level.chase.cars;
   input.types = busy.types;
   input.models = view.fleet.ready;
   input.people = people ?? busy.people;
   input.police = view.fleet.ready.police ? police : 0;
+  input.policeDrones = police && view.drones.ready ? config.police.drones.at(-1) : 0;
   input.looks = view.crowd.ready;
   input.weapons = view.gun.weapons;
   input.drones = view.drones.ready ? drones : 0;

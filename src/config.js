@@ -163,6 +163,9 @@ export const config = {
     shots: 16,
     splats: 100,
     colors: 6,
+    // The paint on a police car that is shut down: along and aside as shares of half its size, up as a share of its
+    // height, and the way out of the body (along, aside, up).
+    shut: [[0.55, 0, 0.55, 0, 0, 1], [0.05, 0, 1, 0, 0, 1], [-0.6, 0, 0.65, 0, 0, 1], [0.35, 1, 0.45, 0, 1, 0], [-0.4, 1, 0.45, 0, 1, 0], [0.35, -1, 0.45, 0, -1, 0], [-0.4, -1, 0.45, 0, -1, 0], [1, 0, 0.35, 1, 0, 0]],
   },
 
   // What people do about paint and guns, see sim/react.js.
@@ -191,6 +194,15 @@ export const config = {
     lying: 0.4,
     stays: 5,               // seconds from the last hit until it is gone
     back: 3,                // then the next one comes
+    leave: 8,               // up this fast when it flies away
+    gone: 30,               // and gone this high above the ground
+    // Police drones
+    chase: 5,               // they fly this high
+    share: 0.7,             // of the top speed of the player's car
+    foot: 5,                // while he walks. Running is faster
+    see: 45,                // closer than this they fly straight at him, when no house is between
+    ring: 8,                // and stay this far from him
+    turn: 2.5,
   },
 
   // Chaos points and stars, see sim/chaos.js. Only what the player does counts.
@@ -213,23 +225,41 @@ export const config = {
     // so the screen can get dark first. room: what stands this close to the garage goes. fine: share of the coins.
     caught: { gap: 3, slow: 1.95, time: 3, drain: 6, hold: 0.45, room: 9, fine: 0.1 },
     // The car itself, like the ones in carTypes. It is not there, so it is never traffic.
-    car: { acceleration: 11, grip: 10, gripFast: 6, steerSlow: 0.64, length: 4.56, half: 1.02, height: 1.5, axles: [1.25, -1.49], track: 0.77, wheel: 0.325, mass: 1.7 },
-    count: 1,               // cars at the same time
-    hits: 12,               // hits of the paint blaster that give points, per car
+    // It holds the road and pulls away better than the player's cars, or it would lose him at every corner.
+    car: { acceleration: 15, grip: 15, gripFast: 11, steerSlow: 0.64, length: 4.56, half: 1.02, height: 1.5, axles: [1.25, -1.49], track: 0.77, wheel: 0.325, mass: 1.7 },
+    cars: [1, 2, 2, 3, 4],  // at the same time
+    drones: [0, 0, 1, 2, 3],
+    hits: 12,               // hits of the paint blaster that shut a car down, and that give points
+    bonus: 3,               // points for shutting one down
+    replace: 20,            // seconds until another one may come instead
+    wreck: 8,               // seconds before a shut down car may go, when nobody looks
+    wreckPaint: 3,          // dark grey, see data/cars.js. Its lamps are off
+    lead: [30, 90, 3],      // a car that cuts him off aims this far ahead: least, most, and seconds of his drive
+    beside: 55,             // and this far to the side
+    cutFrom: 45,            // nearer than this it drives at him like the others
+    settle: 6,              // seconds it tries to find a place around a standing player
+    queue: 16,              // this near to him it waits behind another police car
     share: [0.65, 0.72, 0.8, 0.86, 0.92],   // of the top speed of the player's car
     look: [1.2, 0.9, 0.7, 0.5, 0.4],        // seconds between looks for the player
     delay: [2.5, 2, 1.5, 1, 1],             // seconds before the first car comes
     foot: 20,               // fastest while the player walks
     paint: 4,               // black, see data/cars.js
     appear: [65, 130],      // distance from the player, never closer
+    // With many stars it is harder to shake them. radio: a police car or drone this close tells all the others
+    // where he is, also around a corner. stray: a car farther than this comes again, ahead of him or behind,
+    // where nobody sees it (never while he is escaping). reach: how far away new cars start, at most.
+    radio: [0, 0, 70, 110, 400],
+    fresh: 1.5,             // seconds after that in which they expect him to drive on as before
+    stray: [200, 200, 170, 140, 105],
+    reach: [130, 130, 120, 110, 95],
     tries: 60,              // places that are tried at once
     every: 0.25,
     plan: 0.5,              // seconds between looks at the road map
     sight: 90,              // sees the player up to here, when no building is between
     close: 30,              // closer than this it drives straight at him
     gap: 1.6,               // free room it leaves in front of the player
-    turnSpeed: 9,
-    slowdown: 8,            // braking before turns and stops
+    turnSpeed: [9, 9, 10, 12, 17],   // with more stars they drive the corners harder
+    slowdown: [8, 8, 9, 11, 15],     // and brake later, before turns and stops
     stuck: 1.5,             // seconds with gas but without moving, then it drives back. Less than car.stuckTime
     back: 1.2,
     patience: 1,            // waits this long behind something, then drives around it
@@ -276,9 +306,10 @@ export const config = {
     // work: milliseconds per picture for building new blocks
     // traffic: number of cars. types: how many types are loaded. carDetail: here cars get the simple model.
     // people, personDetail: the same for people on the street
-    // chase: cars, types and people while there are stars, so police and its lights fit in
-    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 53, near: [160, 195], load: 180, remove: 240, ground: 110, palms: 200, trees: 240, lamps: 100, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, people: 6, personDetail: 14, chase: { traffic: 3, types: 3, people: 4 } },
-    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, ground: 180, palms: 330, trees: 330, lamps: 130, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, people: 12, personDetail: 30, chase: { traffic: 6, types: 5, people: 10 } },
+    // chase: cars, types and people while there are stars, so police and its lights fit in. cars: police and
+    // traffic together, at most. The first police car always comes.
+    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 53, near: [160, 195], load: 180, remove: 240, ground: 110, palms: 200, trees: 240, lamps: 100, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, people: 6, personDetail: 14, chase: { traffic: 3, types: 3, people: 4, cars: 7 } },
+    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, ground: 180, palms: 330, trees: 330, lamps: 130, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, people: 12, personDetail: 30, chase: { traffic: 6, types: 5, people: 10, cars: 12 } },
     anisotropy: 4,
     pixelRatio: 2,
     lowestPixelRatio: 1.5,

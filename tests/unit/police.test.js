@@ -106,7 +106,8 @@ describe('chaos points', () => {
       const car = chased(state, 50, 5.4, Math.PI / 2);
       const before = state.chaos.points;
       for (let i = 0; i < 40; i++) hitPolice(state, car, weapon.police);
-      assert.equal(state.chaos.points - before, config.police.hits, name);
+      // Its 12 hits, and the bonus for shutting it down.
+      assert.equal(state.chaos.points - before, config.police.hits + config.police.bonus, name);
     }
   });
 
