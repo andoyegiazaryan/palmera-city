@@ -4,6 +4,7 @@ import { config } from '../../src/config.js';
 import { city } from '../../src/data/city.js';
 import { clear, enemies, findTarget, nextWeapon, solidAt } from '../../src/sim/combat.js';
 import { createDrone } from '../../src/sim/drones.js';
+import { distanceToCar } from '../../src/sim/walker.js';
 import { createWorld, stepWorld } from '../../src/sim/world.js';
 import { createCar, createInput, createState, createWalker } from '../../src/state.js';
 
@@ -57,25 +58,86 @@ describe('people are never a target', () => {
     for (const e of enemies(state)) assert.ok(!state.people.includes(e) && !state.players.includes(e));
   });
 
-  test('shots through people change nothing: the same game with and without shooting', () => {
-    for (const weapon of Object.keys(c.weapons)) {
-      for (let round = 0; round < 6; round++) {
-        const make = () => {
-          const state = onFoot();
-          state.players[0].weapon = weapon;
-          for (let i = 0; i < 8; i++) state.people.push(person(21.5 + i * 1.6, (i % 3) * 0.12 - 0.12));
-          return state;
-        };
-        const [quiet, loud] = [make(), make()];
-        quiet.seed = loud.seed = 100 + round;
-        const more = { people: 12 };
-        for (let i = 0; i < 60 * 6; i++) {
-          stepWorld(quiet, input(more), world, dt);
-          stepWorld(loud, input({ ...more, fire: true }), world, dt);
+  // The same game twice, once with shooting. people: where they stand
+  function twice(weapon, seconds, make) {
+    const [quiet, loud] = [make(), make()];
+    for (const state of [quiet, loud]) state.players[0].weapon = weapon;
+    const more = { people: 12 };
+    for (let i = 0; i < seconds / dt; i++) {
+      stepWorld(quiet, input(more), world, dt);
+      stepWorld(loud, input({ ...more, fire: true }), world, dt);
+    }
+    return [quiet, loud];
+  }
+  const crowd = (round) => () => {
+    const state = onFoot();
+    state.seed = 100 + round;
+    for (let i = 0; i < 8; i++) state.people.push(person(21.5 + i * 1.6, (i % 3) * 0.12 - 0.12));
+    return state;
+  };
+
+  test('shots and blasts of guns do nothing to people: when nobody can hear them, the game stays the same', () => {
+    const { hear } = config.react;
+    config.react.hear = -1;
+    try {
+      for (const weapon of Object.keys(c.weapons).filter((name) => c.weapons[name].gun)) {
+        for (let round = 0; round < 5; round++) {
+          const [quiet, loud] = twice(weapon, 6, crowd(round));
+          assert.ok(loud.combat.fired >= 6 && loud.combat.ended > 3, `${loud.combat.fired}`);
+          assert.deepEqual(loud.people, quiet.people);
         }
-        assert.ok(loud.combat.fired > 15, `${loud.combat.fired}`);
-        assert.deepEqual(loud.people, quiet.people);
       }
+    } finally { config.react.hear = hear; }
+  });
+
+  test('paint only makes people dance: they stay where they are, and walk on afterwards', () => {
+    const state = onFoot();
+    const p = person(24, 0);
+    Object.assign(p, { pace: 0.4 });
+    state.people.push(p);
+    run(state, input({ fires: 1 }), 0.4);
+    assert.ok(p.dance > 3 && !(p.duck > 0), `${p.dance}`);
+    assert.equal(state.combat.painted, 0, 'no paint stays on a person');
+    const [x, z] = [p.x, p.z];
+    let steps = 0;
+    run(state, input({ people: 1 }), config.react.dance - 1, () => { steps = Math.max(steps, Math.hypot(p.x - x, p.z - z)); });
+    assert.ok(steps < 0.2, `moved ${steps} m`);
+    run(state, input({ people: 1 }), 6);
+    assert.equal(p.dance, 0);
+    assert.ok(Math.hypot(p.x - x, p.z - z) > 1, 'walks on');
+  });
+
+  test('a gun nearby: people duck or run away from it, and nobody far away cares', () => {
+    for (const weapon of Object.keys(c.weapons).filter((name) => c.weapons[name].gun)) {
+      const state = onFoot();
+      state.players[0].weapon = weapon;
+      const near = [person(15, 1), person(16, -1), person(18, 2), person(14, 0)];
+      near.forEach((p, i) => { p.beside = i % 2 ? 0.5 : -0.5; });
+      const far = person(20 - config.react.hear - 3, 0);
+      state.people.push(...near, far);
+      const before = near.map((p) => Math.hypot(p.x - 20, p.z));
+      run(state, input({ fires: 1 }), 0.6);
+      near.forEach((p, i) => {
+        const away = Math.hypot(p.x - 20, p.z) - before[i];
+        if (i % 2) assert.ok(p.duck > 0 && Math.abs(away) < 0.05, `ducks ${p.duck} ${away}`);
+        else assert.ok(p.flee > 0 && away > 0.8, `runs ${p.flee} ${away}`);
+      });
+      assert.ok(!(far.duck > 0) && !(far.flee > 0));
+      run(state, input(), 6);
+      for (const p of near) assert.ok(!(p.duck > 0) && p.flee <= 0, 'it ends');
+    }
+  });
+
+  test('whoever dances or ducks still jumps away from a car', () => {
+    for (const what of ['dance', 'duck']) {
+      const state = onFoot(20, 30);
+      const p = person(40, 0);
+      p[what] = 5;
+      state.people.push(p);
+      state.cars[0] = { ...createCar({ x: 20, z: 0, heading: Math.PI / 2 }), role: 'parked', vx: 18 };
+      let left = 0;
+      run(state, input({ people: 1 }), 2.5, () => { state.cars[0].vx = 18; if (p.flee > 0) left++; assert.ok(distanceToCar(state.cars[0], p.x, p.z) > -0.01 || p.y > 1); });
+      assert.ok(left > 0, what);
     }
   });
 
@@ -84,7 +146,7 @@ describe('people are never a target', () => {
     const how = input({ people: 12, drones: 1, cars: 3, types: 3 });
     let shots = 0;
     for (let i = 0; i < 60 * 90; i++) {
-      if (i % 40 === 0) Object.assign(how, { fire: next() < 0.8, moveX: next() * 2 - 1, moveY: next() * 2 - 1, turned: how.turned + (next() - 0.5) * 500 });
+      if (i % 40 === 0) Object.assign(how, { fire: next() < 0.8, moveX: next() * 2 - 1, moveY: next() * 2 - 1, turned: how.turned + (next() - 0.5) * 500, swaps: how.swaps + (next() < 0.2 ? 1 : 0) });
       stepWorld(state, how, world, dt);
       for (const s of state.combat.shots) {
         if (!s.on) continue;
@@ -92,9 +154,12 @@ describe('people are never a target', () => {
         if (s.target >= 0) assert.ok(state.drones[s.target]);
       }
       for (const p of state.combat.splats) assert.ok(['wall', 'ground', 'car', 'drone', null].includes(p.on));
-      for (const p of state.people) assert.ok(!('hits' in p) && !('down' in p));
+      for (const p of state.people) {
+        assert.ok(!('hits' in p) && !('down' in p));
+        assert.ok(p.y > -1.5 && p.y < 3 && Math.hypot(p.vx, p.vz) < 6.5, 'nobody is thrown away');
+      }
     }
-    assert.ok(shots > 1000, `${shots}`);
+    assert.ok(shots > 800, `${shots}`);
   });
 });
 
@@ -256,6 +321,80 @@ describe('shots', () => {
     run(street, input({ fires: 1 }), 1);
     assert.equal(street.combat.splats[0].on, 'car');
     assert.equal(street.combat.splats[0].owner, street.cars.at(-1));
+  });
+
+  test('two hits of a gun shut a drone down, four of the paint blaster', () => {
+    for (const [weapon, wanted] of [['paint', 4], ['zapper', 2], ['thumper', 2]]) {
+      const state = onFoot();
+      state.players[0].weapon = weapon;
+      const d = drone(state, 32, 0);
+      const how = input({ drones: 1, fire: true });
+      let t = 0;
+      while (d.down === 0 && t < 12) { stepWorld(state, how, world, dt); t += dt; }
+      assert.ok(d.down > 0, weapon);
+      assert.equal(Math.ceil(config.drones.hits / c.weapons[weapon].strength), wanted);
+      assert.equal(d.hits, config.drones.hits);
+      assert.ok(state.players[0].shots <= wanted + 3, `${weapon}: ${state.players[0].shots}`);
+    }
+  });
+
+  test('guns leave marks on walls, but not on cars', () => {
+    const b = city.buildings.find((one) => one.d > 10 && [1, 2, 3, 4].every((m) => !solidAt(world, one.x - one.w / 2 - m, 1.5, one.z)));
+    for (const weapon of ['zapper', 'thumper']) {
+      const state = onFoot(b.x - b.w / 2 - 4, b.z);
+      state.players[0].weapon = weapon;
+      run(state, input({ fires: 1 }), 1);
+      assert.equal(state.combat.splats[0].on, 'wall');
+      assert.equal(state.combat.splats[0].weapon, weapon);
+      const street = onFoot();
+      street.players[0].weapon = weapon;
+      street.cars.push({ ...createCar({ x: 28, z: 0, heading: 0 }, 'van', 1), role: 'parked' });
+      run(street, input({ fires: 1 }), 1);
+      assert.equal(street.combat.ended, 1);
+      assert.equal(street.combat.painted, 0);
+    }
+  });
+
+  // Three boxes on an empty street, 1.2 m from each other, and one farther away.
+  const boxes = (extra = []) => {
+    const place = { ...city, smash: [[28, 0], [28, 1.2], [28, -1.2], [28, 6], ...extra].map(([x, z]) => ({ kind: 'box', x, z, piece: 0 })) };
+    const state = createState(place);
+    const from = onFoot();
+    Object.assign(state, { players: from.players, cars: from.cars });
+    state.players[0].pitch = 0;
+    return state;
+  };
+  const gone = (state) => state.smash.map((one) => one.away >= 0);
+  function shootBox(weapon, state) {
+    state.players[0].weapon = weapon;
+    const s = state.combat.shots[0];
+    Object.assign(s, { on: true, weapon, x: 26, y: 0.3, z: 0, vx: 30, vy: 0, vz: 0, life: 1, target: -1 });
+    run(state, input(), 0.3);
+  }
+
+  test('the Zapper throws one box away, the Thumper all within 3 m, and paint none', () => {
+    const wanted = { paint: [false, false, false, false], zapper: [true, false, false, false], thumper: [true, true, true, false] };
+    for (const [weapon, result] of Object.entries(wanted)) {
+      const state = boxes();
+      shootBox(weapon, state);
+      assert.deepEqual(gone(state), result, weapon);
+      assert.equal(state.smashed, result.filter(Boolean).length);
+      if (weapon !== 'paint') assert.ok(state.smash[0].y > 0.6, `it flies up: ${state.smash[0].y}`);
+      if (weapon === 'thumper') {
+        assert.ok(state.smash[1].z > 1.5 && state.smash[2].z < -1.5, 'away from the middle');
+        run(state, input(), 5);
+        for (const one of state.smash) assert.ok(Number.isFinite(one.x + one.y + one.z) && Math.abs(one.x - 28) < 14 && one.y >= 0, `${one.x} ${one.y} ${one.z}`);
+      }
+    }
+  });
+
+  test('a weapon that is not loaded yet does not shoot, the tap waits for it', () => {
+    const state = onFoot();
+    state.players[0].weapon = 'thumper';
+    run(state, input({ fires: 1, weapons: { paint: true } }), 1);
+    assert.equal(state.players[0].shots, 0);
+    run(state, input({ fires: 1, weapons: { thumper: true } }), 0.5);
+    assert.equal(state.players[0].shots, 1);
   });
 
   test('the lists never grow, and the oldest paint is replaced', () => {

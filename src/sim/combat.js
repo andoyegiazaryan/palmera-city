@@ -1,8 +1,10 @@
 // Aiming and shooting. Weapons only know enemies(): drones, and later police cars. People and thieves are never
-// in that list, so nobody can aim at them, and shots fly past them without touching anything.
+// in that list, so nobody can aim at them. Shots of guns fly past them; paint makes them dance, see react.js.
 import { config } from '../config.js';
 import { pushOut } from './collision.js';
 import { hitDrone } from './drones.js';
+import { painted, personAt, scare } from './react.js';
+import { knock } from './smash.js';
 import { typeOf } from './types.js';
 
 const target = { x: 0, y: 0, z: 0 };
@@ -14,13 +16,13 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function createCombat() {
   const c = config.combat;
   return {
-    shots: Array.from({ length: c.shots }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, target: -1, color: 0, prev: { x: 0, y: 0, z: 0 } })),
+    shots: Array.from({ length: c.shots }, () => ({ on: false, weapon: 'paint', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, target: -1, color: 0, prev: { x: 0, y: 0, z: 0 } })),
     fired: 0,
-    // Paint that stays. on: wall, ground, car or drone. owner: the car or drone it sticks to.
-    splats: Array.from({ length: c.splats }, () => ({ on: null, owner: null, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, color: 0 })),
+    // Paint and the marks of guns that stay. on: wall, ground, car or drone. owner: the car or drone it sticks to.
+    splats: Array.from({ length: c.splats }, () => ({ on: null, weapon: 'paint', owner: null, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, color: 0 })),
     painted: 0,
     // Places where a shot ended, for the drops that fly around.
-    hits: Array.from({ length: 16 }, () => ({ x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, color: 0 })),
+    hits: Array.from({ length: 16 }, () => ({ weapon: 'paint', x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, color: 0 })),
     ended: 0,
   };
 }
@@ -119,7 +121,8 @@ function aimAndFire(state, player, input, world, dt) {
   if (player.driving) { player.target = -1; player.aiming = 0; player.asked = false; return; }
   player.target = findTarget(state, player, world);
   if (tapped) player.asked = true;
-  const firing = input.fire || player.asked;
+  const loaded = !input.weapons || input.weapons[player.weapon];
+  const firing = loaded && (input.fire || player.asked);
   player.aiming = firing ? c.aimTime : Math.max(0, player.aiming - dt);
   const enemy = enemies(state)[player.target];
   const up = player.y + c.muzzle.up;
@@ -135,6 +138,7 @@ function aimAndFire(state, player, input, world, dt) {
   player.asked = false;
   player.wait = weapon.every;
   shoot(state, player, enemy, weapon);
+  if (weapon.gun) scare(state, player.x, player.z, world);
 }
 
 function shoot(state, player, enemy, weapon) {
@@ -161,6 +165,7 @@ function shoot(state, player, enemy, weapon) {
   s.vx = (target.x / length) * weapon.speed;
   s.vy = (target.y / length) * weapon.speed;
   s.vz = (target.z / length) * weapon.speed;
+  s.weapon = player.weapon;
   s.color = combat.fired % config.combat.colors;
   s.life = config.combat.life;
   s.on = true;
@@ -169,7 +174,7 @@ function shoot(state, player, enemy, weapon) {
   player.shots++;
 }
 
-const STEPS = 4;                             // parts of one step, so nothing thin is jumped over
+const PART = 0.18;                           // meters; a step has several parts, so nothing thin is jumped over
 
 function fly(state, s, world, dt) {
   const c = config.combat;
@@ -188,10 +193,11 @@ function fly(state, s, world, dt) {
     s.vz += ((dz / d) * speed - s.vz) * k;
   } else s.vy -= c.gravity * dt;
 
-  for (let n = 0; n < STEPS; n++) {
-    s.x += (s.vx * dt) / STEPS;
-    s.y += (s.vy * dt) / STEPS;
-    s.z += (s.vz * dt) / STEPS;
+  const parts = Math.ceil((Math.hypot(s.vx, s.vy, s.vz) * dt) / PART);
+  for (let n = 0; n < parts; n++) {
+    s.x += (s.vx * dt) / parts;
+    s.y += (s.vy * dt) / parts;
+    s.z += (s.vz * dt) / parts;
     if (touch(state, s, world)) { s.on = false; return; }
   }
 }
@@ -199,6 +205,13 @@ function fly(state, s, world, dt) {
 // Returns true when the shot ends here.
 function touch(state, s, world) {
   const c = config.combat;
+  const weapon = c.weapons[s.weapon];
+  if (!stops(state, s, world, c, weapon)) return false;
+  if (weapon.blast) blast(state, s, weapon, world);
+  return true;
+}
+
+function stops(state, s, world, c, weapon) {
   const list = enemies(state);
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
@@ -207,10 +220,14 @@ function touch(state, s, world) {
     const d = Math.hypot(dx, dy, dz);
     if (d > config.drones.radius) continue;
     end(state, s, dx / (d || 1), dy / (d || 1), dz / (d || 1), 'drone', e);
-    hitDrone(e, 1);
+    if (!weapon.blast) hitDrone(e, weapon.strength);
     return true;
   }
-  for (let i = 0; i < state.cars.length; i++) if (onCar(state, s, state.cars[i])) return true;
+  if (!weapon.gun) {
+    const person = personAt(state, s.x, s.y, s.z);
+    if (person >= 0) { end(state, s, 0, 1, 0, null, null); painted(state.people[person]); return true; }
+  }
+  for (let i = 0; i < state.cars.length; i++) if (onCar(state, s, state.cars[i], weapon)) return true;
 
   const hit = solidAt(world, s.x, s.y, s.z);
   if (hit) {
@@ -220,7 +237,13 @@ function touch(state, s, world) {
     end(state, s, hit.nx, 0, hit.nz, hit.solid.r === undefined && s.y < c.highest ? 'wall' : null, null);
     return true;
   }
-  if (thingAt(state, s)) { end(state, s, 0, 1, 0, null, null); return true; }
+  const thing = thingAt(state, s);
+  if (thing >= 0) {
+    end(state, s, 0, 1, 0, null, null);
+    const speed = Math.hypot(s.vx, s.vz) || 1;
+    if (weapon.gun && !weapon.blast) knock(state, thing, s.vx / speed, s.vz / speed, 0.9);
+    return true;
+  }
   const ground = world.groundHeight(s.x, s.z);
   if (s.y > ground) return false;
   s.y = ground;
@@ -229,7 +252,7 @@ function touch(state, s, world) {
 }
 
 // A car is a box here. The picture finds the exact place on its body.
-function onCar(state, s, car) {
+function onCar(state, s, car, weapon) {
   if (!car.on || Math.abs(s.x - car.x) > 6 || Math.abs(s.z - car.z) > 6) return false;
   const type = typeOf(car);
   if (s.y < car.y || s.y > car.y + type.height) return false;
@@ -239,11 +262,39 @@ function onCar(state, s, car) {
   const across = (s.x - car.x) * cos - (s.z - car.z) * sin;
   if (Math.abs(along) > type.length / 2 || Math.abs(across) > type.half) return false;
   const speed = Math.hypot(s.vx, s.vy, s.vz) || 1;
-  end(state, s, -s.vx / speed, -s.vy / speed, -s.vz / speed, 'car', car);
+  end(state, s, -s.vx / speed, -s.vy / speed, -s.vz / speed, weapon.gun ? null : 'car', car);
   return true;
 }
 
-// Boxes, cones and other small things stop paint, but do not move.
+// Drones and small things around the place that was hit. Nobody on the street is asked, they only hear it.
+function blast(state, s, weapon, world) {
+  const { x, z } = s;
+  const y = s.y + 0.3;
+  const list = enemies(state);
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (alive(e) && Math.hypot(e.x - x, e.y - y, e.z - z) < weapon.blast + 0.3 && clear(world, x, y, z, e.x, e.y, e.z)) hitDrone(e, weapon.strength);
+  }
+  const { smash, smashGroups } = state;
+  const speed = Math.hypot(s.vx, s.vz) || 1;
+  for (let g = 0; g < smashGroups.length; g++) {
+    const { from, to, x0, x1, z0, z1 } = smashGroups[g];
+    if (x < x0 - 8 || x > x1 + 8 || z < z0 - 8 || z > z1 + 8) continue;
+    for (let i = from; i < to; i++) {
+      const t = smash[i];
+      const dx = t.x - x;
+      const dz = t.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d > weapon.blast || Math.abs(t.y - s.y) > weapon.blast || !clear(world, x, y, z, t.x, t.y + 0.3, t.z)) continue;
+      const strength = 1.5 - (0.8 * d) / weapon.blast;
+      if (d > 0.2) knock(state, i, dx / d, dz / d, strength);
+      else knock(state, i, s.vx / speed, s.vz / speed, strength);
+    }
+  }
+  scare(state, x, z, world);
+}
+
+// Boxes, cones and other small things stop every shot. The number of the thing, or -1.
 function thingAt(state, s) {
   const { smash, smashGroups } = state;
   for (let g = 0; g < smashGroups.length; g++) {
@@ -253,10 +304,10 @@ function thingAt(state, s) {
       const t = smash[i];
       const kind = config.smash.kinds[t.kind];
       if (kind.passable || s.y < t.y || s.y > t.y + kind.tall) continue;
-      if ((s.x - t.x) ** 2 + (s.z - t.z) ** 2 < (kind.r * 0.8) ** 2) return true;
+      if ((s.x - t.x) ** 2 + (s.z - t.z) ** 2 < (kind.r * 0.8) ** 2) return i;
     }
   }
-  return false;
+  return -1;
 }
 
 function end(state, s, nx, ny, nz, on, owner) {
@@ -265,9 +316,10 @@ function end(state, s, nx, ny, nz, on, owner) {
   hit.x = s.x; hit.y = s.y; hit.z = s.z;
   hit.nx = nx; hit.ny = ny; hit.nz = nz;
   hit.color = s.color;
-  if (!on) return;
+  hit.weapon = s.weapon;
+  if (!on || (on === 'drone' && config.combat.weapons[s.weapon].gun)) return;
   const p = combat.splats[combat.painted++ % combat.splats.length];
-  p.on = on; p.owner = owner;
+  p.on = on; p.owner = owner; p.weapon = s.weapon;
   p.x = s.x; p.y = s.y; p.z = s.z;
   p.nx = nx; p.ny = ny; p.nz = nz;
   p.color = s.color;
