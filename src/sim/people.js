@@ -156,7 +156,7 @@ function turnTo(p, heading, dt) {
 }
 
 // The first car that will come too close in a moment.
-function danger(state, p) {
+export function danger(state, p) {
   const c = config.people;
   for (let i = 0; i < state.cars.length; i++) {
     const car = state.cars[i];
@@ -173,7 +173,7 @@ function danger(state, p) {
   return null;
 }
 
-function leap(state, p, car, world) {
+export function leap(state, p, car, world) {
   const c = config.people;
   const speed = Math.hypot(car.vx, car.vz);
   // Sideways, away from the way of the car. To the other side when a wall is there.

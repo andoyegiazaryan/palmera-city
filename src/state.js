@@ -2,6 +2,7 @@
 import { config } from './config.js';
 import { createChaos } from './sim/chaos.js';
 import { createCombat } from './sim/combat.js';
+import { createFight } from './sim/thief.js';
 import { createPolice } from './sim/police.js';
 
 // type: see config.carTypes. paint: number of the color in data/cars.js. on: false when the place in the list is free.
@@ -29,6 +30,8 @@ export function createPlayer(car) {
     jumps: 0, actions: 0, turned: 0, fires: 0, swaps: 0, // how much of the counted input was already used
     // target: number of the enemy that is marked, or -1. aiming: seconds left. wait: until the next shot. shots: fired so far.
     weapon: 'paint', target: -1, aiming: 0, wait: 0, pitch: 0, asked: false, shots: 0,
+    // The fist fight, see sim/thief.js. fist: the shoot button is a fist. punch, hurt, down: seconds since it began, or -1.
+    fist: false, punch: -1, punches: 0, queued: false, landedPunch: false, hurt: -1, down: -1, taps: 0,
     prev: { x: 0, y: 0, z: 0, heading: 0, look: 0, view: 0 },
   };
 }
@@ -85,6 +88,7 @@ export function createState(city) {
     people: [],
     crowd: { wait: 0 },
     combat: createCombat(),
+    fight: createFight(),
     chaos: createChaos(),
     police: createPolice(),
     drones: [],
@@ -95,4 +99,4 @@ export function createState(city) {
 // jumps, actions, turned, fires and swaps only ever grow. So a very short tap is never lost, and nothing gets stuck.
 // cars, types and people: how many the quality level allows. models, looks and weapons: what is loaded, or null for all.
 // police: how many police cars may drive, 0 until their model is loaded.
-export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0, policeDrones: 0, most: 99 });
+export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0, policeDrones: 0, thieves: 0, most: 99 });

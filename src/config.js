@@ -206,6 +206,43 @@ export const config = {
   },
 
   // Chaos points and stars, see sim/chaos.js. Only what the player does counts.
+  // The thief and the fist fight, see sim/thief.js. Times in seconds, distances in meters.
+  thief: {
+    load: 2,                // his files load when the player walks, after this many seconds of play at the earliest
+    first: 120,             // never before this much of the game has passed
+    wait: [10, 30],         // then he comes after so long on foot
+    rest: 90,               // no other one for this long after a fight, also when he gave up
+    pair: 0.33,             // with High: how often a second one comes too
+    edge: 5,                // only in the city: not farther than this beyond its outer streets
+    appear: [24, 40],       // he comes from this far away, where nobody sees it
+    walk: 0.6,              // how far the joystick is pushed: he walks 2 m a second
+    taunt: [8, 1.4],        // at this distance he stops and shakes his fist this long
+    close: 2.2,             // here he puts up his fists
+    gap: 0.95,              // he stands this far from the player
+    room: 0.75,             // never closer
+    step: 1.6,              // how fast he steps in a fight
+    fist: [2, 2.4],         // the shoot button is a fist within the first, and stays one up to the second
+    punch: { time: 0.48, impact: 0.18, reach: 1.5, angle: 1.2, again: 1 },    // again: a counted hit, then none for so long
+    hits: 5,                // he gives up after so many
+    push: 0.4,              // a hit throws him back this far
+    reel: 0.62,
+    windup: 0.8,            // he lifts his arm so long before he hits
+    swing: { time: 0.62, impact: 0.17, reach: 1.45, angle: 1.1 },
+    attack: [1.8, 3.2, 4.6],  // his first attack after so long, then between these two
+    hearts: 5,
+    heal: 8,                // the hearts come back after so long without a hit, longer than between two of his hits
+    down: 1.75,             // the player sits and stands up again after a lost fight
+    sit: 1.5, dizzy: 2, getup: 1.35,
+    coins: 20,              // for a won fight
+    fine: 0.1,              // share of the coins for a lost one
+    far: [12, 10],          // farther than this for so long, and he gives up
+    lost: 45,               // farther than this he gives up at once
+    patience: 40,           // and after so long without reaching the player
+    gone: 25,               // running away, he disappears beyond this, when nobody looks
+    // The camera moves to the side of a fight: this far round, this fast. back: how far behind the player it stands.
+    camera: { side: 1.15, turn: 2.4, ease: 3, blocked: 0.4 },
+  },
+
   chaos: {
     smash: 1,
     car: 3,                 // bumping or shooting a car
@@ -296,6 +333,8 @@ export const config = {
     follow: 5.5,
     speedPull: 0.9,
     walk: { distance: 3.3, space: 0.28, height: 1.95, lookHeight: 1.3, lookAhead: 1.6 },
+    // In a fist fight: a little farther back, and it looks between the two. ease: how fast it changes over.
+    fight: { distance: 3.7, lookAhead: 0.5, ease: 3 },
   },
 
   quality: {
@@ -308,8 +347,8 @@ export const config = {
     // people, personDetail: the same for people on the street
     // chase: cars, types and people while there are stars, so police and its lights fit in. cars: police and
     // traffic together, at most. The first police car always comes.
-    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 53, near: [160, 195], load: 180, remove: 240, ground: 110, palms: 200, trees: 240, lamps: 100, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, people: 6, personDetail: 14, chase: { traffic: 3, types: 3, people: 4, cars: 7 } },
-    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, ground: 180, palms: 330, trees: 330, lamps: 130, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, people: 12, personDetail: 30, chase: { traffic: 6, types: 5, people: 10, cars: 12 } },
+    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 53, near: [160, 195], load: 180, remove: 240, ground: 110, palms: 200, trees: 240, lamps: 100, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, thieves: 1, people: 6, personDetail: 14, chase: { traffic: 3, types: 3, people: 4, cars: 7 } },
+    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, ground: 180, palms: 330, trees: 330, lamps: 130, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, thieves: 2, people: 12, personDetail: 30, chase: { traffic: 6, types: 5, people: 10, cars: 12 } },
     anisotropy: 4,
     pixelRatio: 2,
     lowestPixelRatio: 1.5,

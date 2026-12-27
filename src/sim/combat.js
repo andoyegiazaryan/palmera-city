@@ -156,7 +156,8 @@ function aimAndFire(state, player, input, world, dt) {
   const tapped = input.fires > player.fires;
   player.fires = input.fires;
   player.wait = Math.max(0, player.wait - dt);
-  if (player.driving) { player.target = -1; player.aiming = 0; player.asked = false; return; }
+  // Next to a thief, or down after a fight, the button does not shoot.
+  if (player.driving || player.fist || player.down >= 0) { player.target = -1; player.aiming = 0; player.asked = false; return; }
   player.target = findTarget(state, player, world);
   if (tapped) player.asked = true;
   const loaded = !input.weapons || input.weapons[player.weapon];

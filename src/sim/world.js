@@ -14,6 +14,7 @@ import { stepCar } from './car.js';
 import { stepCrashes } from './crash.js';
 import { createRoads } from './roads.js';
 import { stepSmash } from './smash.js';
+import { stepThief, stillDown } from './thief.js';
 import { driveTraffic, stepTraffic } from './traffic.js';
 
 // Distance to a block's outline: negative inside. The corners are rounded.
@@ -101,6 +102,7 @@ export function createWorld(city) {
   const pushWalker = (x, z, radius, feet) => (findDeepest(grid, x, z, radius, push, feet, feet) ? push : null);
 
   return {
+    size: city.size,
     grid,
     paths: createPaths(city.blocks, pushWalker, city.roads),
     garage: city.garage ?? city.spawn,
@@ -177,6 +179,7 @@ function pedalsOf(state, car, input, world, dt) {
 export function stepWorld(state, input, world, dt) {
   state.time += dt;
   if (state.chaos.held) input = Object.assign(still, input, { moveX: 0, moveY: 0, gas: false, brake: false, fire: false });
+  input = stillDown(state, input);
   for (let i = 0; i < state.players.length; i++) stepPlayer(state, state.players[i], input, world, dt);
   stepTraffic(state, input, world, dt);
   stepPolice(state, input, world, dt);
@@ -187,6 +190,7 @@ export function stepWorld(state, input, world, dt) {
   stepSmash(state, world, dt);
   stepDrones(state, input, world, dt);
   stepPoliceDrones(state, input, world, dt);
+  stepThief(state, input, world, dt);
   stepCombat(state, input, world, dt);
   stepChaos(state, dt);
   stepCaught(state, world, dt);
