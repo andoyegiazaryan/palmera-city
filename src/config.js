@@ -332,7 +332,7 @@ export const config = {
     duck: { siren: 0.65, important: 0.4, loops: 0.35 }, // engine under the siren, engine and loops under an important sound
     // A song of its own: one tone that slides slowly. full: seconds at full level, then down to after over fade.
     siren: { level: 0.2, low: 520, high: 720, rate: 0.55, deep: 0.5, bright: 1500, full: 5, fade: 4, after: 0.5, near: 10, far: 130 },
-    hum: { count: 2, level: 0.12, tone: 98, beat: 21, shake: 0.7, bright: 520, near: 3, far: 45 },
+    hum: { count: 2, level: 0.13, tone: 172, beat: 21, shake: 0.7, bright: 1100, near: 3, far: 45 },
     catch: { level: 0.26, low: 330, high: 740, beat: [5, 11] },
     // priority: 2 is always heard, 0 gives way. gap: no second one sooner. most: at once. vary: how much the tone changes.
     // tones: [wave, start, length, from Hz, to Hz, level]. noise: [start, length, from Hz, to Hz, sharpness, level].
@@ -351,7 +351,7 @@ export const config = {
       caught: { priority: 2, level: 1.15, hold: 0.65, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.2, 494, 494, 0.8], ['triangle', 0.2, 0.2, 392, 392, 0.8], ['triangle', 0.4, 0.45, 330, 311, 0.8]] },
       escape: { priority: 2, level: 1.15, hold: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.12, 523, 523, 0.7], ['triangle', 0.11, 0.12, 659, 659, 0.7], ['triangle', 0.22, 0.14, 784, 784, 0.7], ['triangle', 0.35, 0.45, 1047, 1047, 0.75]] },
       warn: { priority: 2, level: 1.1, hold: 0.65, gap: 0.5, most: 1, vary: 0, floor: 0.6, tones: [['triangle', 0, 0.18, 466, 466, 0.8], ['triangle', 0.22, 0.34, 349, 330, 0.8], ['sine', 0, 0.56, 233, 165, 0.4]] },
-      swish: { priority: 0, level: 0.9, gap: 0.1, most: 2, vary: 0.2, tones: [], noise: [[0, 0.13, 900, 2600, 1.6, 0.8]] },
+      swish: { priority: 0, level: 1.4, gap: 0.1, most: 2, vary: 0.2, tones: [], noise: [[0, 0.13, 900, 2600, 1.6, 0.8]] },
       punch: { priority: 1, level: 0.95, gap: 0.1, most: 2, vary: 0.14, tones: [['sine', 0, 0.13, 190, 65, 0.9], ['triangle', 0, 0.09, 380, 150, 0.55]], noise: [[0, 0.08, 1800, 800, 0.7, 1]] },
       hurt: { priority: 1, level: 0.85, gap: 0.2, most: 1, vary: 0.08, tones: [['sine', 0, 0.18, 135, 58, 0.9], ['triangle', 0, 0.14, 290, 120, 0.5]], noise: [[0, 0.11, 1200, 500, 0.7, 1]] },
       heart: { priority: 1, level: 0.6, gap: 0.2, most: 1, vary: 0, tones: [['triangle', 0.14, 0.2, 660, 420, 0.8]] },
