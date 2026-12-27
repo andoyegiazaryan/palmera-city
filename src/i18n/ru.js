@@ -16,4 +16,5 @@ export default {
   person: 'Игрок',
   personMan: 'Парень',
   personBoy: 'Мальчик',
+  escaped: 'Побег удался!',
 };

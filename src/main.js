@@ -37,10 +37,11 @@ const controls = createControls(input);
 const sound = createSound();
 const map = createMap(city);
 const hud = createHud();
-// For tests: ?traffic=0&people=0&drones=0
+// For tests: ?traffic=0&people=0&drones=0&police=0
 const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
 const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
 const drones = params.get('test') === '1' && params.has('drones') ? Number(params.get('drones')) : 1;
+const police = params.get('test') === '1' && params.has('police') ? Number(params.get('police')) : config.police.count;
 const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
 const savedPerson = load('person');
@@ -148,13 +149,16 @@ function frame(now) {
 }
 
 // How much traffic there is depends on the quality level. Only cars that are loaded can come.
+// With stars there is a little less of it, so the police fit in.
 function useLevel() {
   const level = config.quality[quality.level];
   if (state.players[0].weapon !== weapon) { ({ weapon } = state.players[0]); save('weapon', weapon); }
-  input.cars = traffic ?? level.traffic;
-  input.types = level.types;
+  const busy = state.chaos.stars ? level.chase : level;
+  input.cars = traffic ?? busy.traffic;
+  input.types = busy.types;
   input.models = view.fleet.ready;
-  input.people = people ?? level.people;
+  input.people = people ?? busy.people;
+  input.police = view.fleet.ready.police ? police : 0;
   input.looks = view.crowd.ready;
   input.weapons = view.gun.weapons;
   input.drones = view.drones.ready ? drones : 0;

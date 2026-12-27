@@ -10,6 +10,7 @@ import { createEffects } from './effects.js';
 import { createFleet } from './fleet.js';
 import { createGunView } from './gunView.js';
 import { createPersonView } from './personView.js';
+import { flashLamps } from './policeView.js';
 import { createMaterials, photo } from './materials.js';
 import { createShots } from './shots.js';
 import { HAZE, createLight, createSky, createSurroundings } from './surroundings.js';
@@ -112,6 +113,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       const vehicle = current.cars[player.car];
       const body = bodyOf(current, player);
       const { prev } = player;
+      flashLamps(current);
       fleet.update(alpha, dt, camera.position, look, level);
       crowd.update(alpha, dt, camera.position, look, level);
       person.update(player, alpha, dt);

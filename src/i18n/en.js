@@ -16,4 +16,5 @@ export default {
   person: 'Player',
   personMan: 'Man',
   personBoy: 'Boy',
+  escaped: 'You escaped!',
 };
