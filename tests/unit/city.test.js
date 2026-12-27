@@ -67,6 +67,8 @@ test('wild driving never leaves the city and never ends inside a building', () =
     const state = createState(city);
     const input = createInput();
     const car = state.cars[0];
+    // Every run begins in another part of the city.
+    if (run) Object.assign(car, world.nearestRoad((rnd() * 2 - 1) * city.size, (rnd() * 2 - 1) * city.size, run));
     let moved = 0;
     let still = 0;
     for (let i = 0; i < 60 * 60; i++) {
@@ -126,8 +128,8 @@ test('turned and mirrored copies keep their sides, directions and sizes', () => 
 });
 
 test('a block is never next to its copy', () => {
-  const blocks = city.pieces.filter((p) => p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120);
-  assert.ok(blocks.length >= 16);
+  const blocks = city.pieces.filter((p) => p.ground && p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120);
+  assert.equal(blocks.length, 62);                      // and the stadium takes two places
   for (const a of blocks) {
     for (const b of blocks) {
       if (a === b || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 121) continue;
@@ -136,33 +138,62 @@ test('a block is never next to its copy', () => {
   }
 });
 
-test('no two pieces of ground overlap, and every road lies on one', () => {
-  for (const { from, to } of city.roads) {
+test('two downtown blocks never touch, not even at a corner', () => {
+  // Their brick houses have the most details. Two of them at one crossing are too much for the iPhone 11.
+  const blocks = city.pieces.filter((p) => p.id.startsWith('downtown-'));
+  assert.ok(blocks.length >= 3);
+  for (const a of blocks) for (const b of blocks) assert.ok(a === b || Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)) > 121, `${a.id} and ${b.id}`);
+});
+
+test('every one of the 16 designs is used, and every block has its own name', () => {
+  const count = {};
+  for (const p of city.pieces.filter((p) => p.ground && p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120)) count[p.id.split('-')[0]] = (count[p.id.split('-')[0]] ?? 0) + 1;
+  assert.equal(count.tower, 1);
+  delete count.tower;
+  assert.equal(Object.keys(count).length, 16);
+  for (const [design, n] of Object.entries(count)) assert.ok(n >= 3 && n <= 5, `${design}: ${n}`);
+  assert.equal(new Set(city.pieces.map((p) => p.id)).size, city.pieces.length);
+});
+
+test('driving through the city takes more than 30 seconds, in both directions', () => {
+  for (const along of ['x', 'z']) {
+    const state = createState({ ...city, smash: [] });
+    const [car] = state.cars;
+    if (along === 'x') Object.assign(car, { x: city.size, z: -5.4, heading: -Math.PI / 2, vx: -30 });
+    else Object.assign(car, { x: 5.4, z: city.size, heading: Math.PI, vz: -30 });
+    while (car[along] > -city.size && state.time < 60) stepWorld(state, { ...createInput(), gas: true }, world, config.step);
+    assert.ok(state.time > 30 && state.time < 36, `${along}: ${state.time}`);
+  }
+});
+
+test('no two pieces of ground overlap, and every street of the city lies on one', () => {
+  for (const { from, to } of city.roads.filter((r) => r.kind === 'street')) {
     for (let t = 0.02; t < 1; t += 0.02) {
       const [x, z] = [from[0] + (to[0] - from[0]) * t + 1, from[1] + (to[1] - from[1]) * t + 1];
-      const under = city.pieces.filter(({ ground: g }) => x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1);
+      if (Math.max(Math.abs(x), Math.abs(z)) > city.size + 10) continue;             // on the way to the ring road
+      const under = city.pieces.filter(({ ground: g }) => g && x > g.x0 && x < g.x1 && z > g.z0 && z < g.z1);
       assert.equal(under.length, 1, `${x}, ${z}: ${under.map((p) => p.id)}`);
     }
   }
 });
 
 test('nothing solid stands on a road', () => {
-  for (const { from, to } of city.roads) {
+  for (const { from, to, width } of city.roads) {
     for (let i = 0; i <= 240; i++) {
       const [x, z] = [from[0] + ((to[0] - from[0]) * i) / 240, from[1] + ((to[1] - from[1]) * i) / 240];
-      assert.ok(!findDeepest(world.grid, x, z, 8, {}), `${x}, ${z}`);
+      assert.ok(!findDeepest(world.grid, x, z, Math.min(8, width / 2 + 0.5), {}), `${x}, ${z}`);
     }
   }
 });
 
 test('a car can drive onto the beach, into the shallow water, and back by itself', () => {
-  for (const z of [-150, 90]) {
+  for (const z of [-390, -150, 90, 330]) {
     const state = createState({ ...city, smash: [] });
     const [car] = state.cars;
-    Object.assign(car, { x: -240, z, heading: -Math.PI / 2, vx: -8 });
+    Object.assign(car, { x: -city.size, z, heading: -Math.PI / 2, vx: -8 });
     const input = { ...createInput(), gas: true };
     let deepest = 0;
-    for (let i = 0; i < 60 * 8; i++) {
+    for (let i = 0; i < 60 * 14; i++) {
       stepWorld(state, input, world, config.step);
       deepest = Math.max(deepest, world.waterDepth(car.x));
       assert.ok(car.x > city.limits.x0, `${car.x}`);
@@ -176,7 +207,9 @@ test('a car can drive onto the beach, into the shallow water, and back by itself
 });
 
 test('grass is grass, but not on its paths', () => {
-  assert.equal(world.onGrass(-30, 30), true);
-  assert.equal(world.onGrass(-60, 30), false);
+  // The park next to the middle of the city, and the path that crosses it.
+  const park = city.pieces.find((p) => p.id.startsWith('park-') && p.x === 60 && p.z === -60);
+  assert.equal(world.onGrass(park.x + 30, park.z + 30), true);
+  assert.equal(world.onGrass(park.x, park.z), false);
   assert.equal(world.onGrass(0, 0), false);
 });

@@ -29,6 +29,8 @@ export function createFollowCamera(world) {
     const free = freeDistance(position.x, position.z, sin, cos, wanted, space);
     room = free < room ? free : room + (free - room) * Math.min(1, dt * 3);
     camera.position.set(position.x - sin * room, height + up + (wanted - room) * side, position.z - cos * room);
+    // Next to a steep slope the camera stays above the grass.
+    camera.position.y = Math.max(camera.position.y, world.hill(camera.position.x, camera.position.z) + 0.7);
     target.set(position.x + sin * ahead, height + lookHeight, position.z + cos * ahead);
   }
 

@@ -39,16 +39,34 @@ function comeAndGo(state, input, world) {
     if (d > c.far + 25 || ((d > c.leave || count >= input.people) && hidden(state, world, p.x, p.z, 0.5))) p.on = false;
     else count++;
   }
+  if (count >= input.people) return;
+  findNear(world, x, z);
   for (let i = 0; i < (state.time < 1 ? 90 : 24) && count < input.people; i++) if (appear(state, input, world, x, z)) count++;
+}
+
+// The sidewalks where somebody could come, so a big city does not have emptier streets than a small one.
+const near = [];
+function findNear(world, x, z) {
+  const { points, ways } = world.paths;
+  const reach = config.people.far + 18;
+  near.length = 0;
+  for (let i = 0; i < ways.length; i++) {
+    if (ways[i].street) continue;
+    const a = points[ways[i].from];
+    const b = points[ways[i].to];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+    if (Math.hypot(a.x + dx * t - x, a.z + dz * t - z) < reach) near.push(i);
+  }
 }
 
 function appear(state, input, world, x, z) {
   const c = config.people;
   const { points, ways } = world.paths;
-  if (!ways.length) return false;
-  const number = Math.floor(random(state) * ways.length);
+  if (!near.length) return false;
+  const number = near[Math.floor(random(state) * near.length)];
   const way = ways[number];
-  if (way.street) return false;
   const [a, b] = [points[way.from], points[way.to]];
   const t = random(state);
   const px = a.x + (b.x - a.x) * t;

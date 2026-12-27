@@ -43,7 +43,7 @@ export function createProps(assets, city) {
   let leafMaterial;
   models.tree.traverse((o) => { if (o.isMesh && o.material.name === 'leaves') { leaves(o.material, time, 0.35, 0.12); leafMaterial = o.material; o.material.envMapIntensity = 0.55; o.material.color.setScalar(1.45); o.material.alphaToCoverage = true; } });
   crowd('trees', { near: models.tree.getObjectByName('tree'), far: models.tree.getObjectByName('tree_far') });
-  crowd('lamps', { near: models.lamp, distance: 130 });
+  crowd('lamps', { near: models.lamp });
   for (const name of STREET) crowd(name, { near: models[name], distance: 90 });
   crowd('aircons', { near: models.aircon, distance: 75, shadow: false });
   const shrubMaterial = models.shrub.getObjectByProperty('isMesh', true).material;
@@ -60,14 +60,15 @@ export function createProps(assets, city) {
   hedge.onBeforeCompile = () => {};
   hedge.customProgramCacheKey = () => 'hedge';
 
+  const ground = (piece, x, z) => (piece.raised({ x, z }) ? curb : city.height(x, z) - 0.05);
   // Palms and trees are visible from far away, so those of the whole city are always there.
   for (const piece of city.pieces) {
     const rnd = random(77 + piece.look);
     crowds.palms.add(piece.id, piece.palms.map(([x, z, size, angle]) => ({
-      x, z, y: x < city.shore ? beachHeight(city, x) - 0.05 : curb, angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
+      x, z, y: x < city.shore ? beachHeight(city, x) - 0.05 : ground(piece, x, z), angle, size, stretch: 0.92 + rnd() * 0.3, wide: 1.2, lean: [(rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.09],
       tint: new THREE.Color().setHSL(0.16 + rnd() * 0.05, 0.25, 0.72 + rnd() * 0.2),
     })));
-    crowds.trees.add(piece.id, piece.trees.map(([x, z, size, angle]) => ({ x, z, size, angle })));
+    crowds.trees.add(piece.id, piece.trees.map(([x, z, size, angle]) => ({ x, z, y: ground(piece, x, z), size, angle })));
   }
   const streetCrowds = ['lamps', 'shrubs', ...STREET].map((name) => crowds[name]);
   const list = Object.values(crowds);
@@ -85,8 +86,10 @@ export function createProps(assets, city) {
     removeAircons(id) { crowds.aircons.remove(id); },
     remove(id) { for (const c of streetCrowds) c.remove(id); },
     // Choosing what to draw every few pictures is enough. all: choose everything now
-    update(seconds, eye, look, { detail, plants }, all) {
-      crowds.palms.distance = crowds.trees.distance = plants;
+    update(seconds, eye, look, { detail, palms, trees, lamps }, all) {
+      crowds.palms.distance = palms;
+      crowds.trees.distance = trees;
+      crowds.lamps.distance = lamps;
       time.value = seconds;
       if (all) for (let i = 0; i < list.length; i++) list[i].update(eye, look, detail);
       else for (let i = 0; i < 3; i++) list[turn++ % list.length].update(eye, look, detail);

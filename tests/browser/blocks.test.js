@@ -11,7 +11,8 @@ async function ready(quality = 'standard') {
   return game;
 }
 
-// Drives through the streets at top speed for some minutes, turning at random crossings, and notes every
+// Drives one lap on the ring road, and then through the streets at top speed for some minutes, turning at
+// random crossings. Notes every
 // place where a block was missing. time: milliseconds for building per picture. Runs in the page.
 const tour = ({ minutes, fps, time, level: name }) => {
   // The same place with everything loaded, to compare memory before and after.
@@ -44,12 +45,24 @@ const tour = ({ minutes, fps, time, level: name }) => {
   let longest = 0;
   let changes = 0;
   let left = 120;
+  const { points, length } = city.ring;
+  const lap = Math.floor((length / 30) * fps);
+  let at = 0;
   // The first minute shows every kind of model once.
-  for (let i = -60 * fps; i < minutes * 60 * fps; i++) {
+  for (let i = -60 * fps; i < minutes * 60 * fps + lap; i++) {
     if (i === 0) { before = settled(); blocks.settle(place, level); missing = []; memory = []; longest = 0; }
-    place.x += (place.dx * 30) / fps;
-    place.z += (place.dz * 30) / fps;
-    left -= 30 / fps;
+    if (i >= 0 && i < lap) {
+      while (at < points.length - 2 && points[at + 1].s <= (i * 30) / fps) at++;
+      const [p, q] = [points[at], points[at + 1]];
+      const l = Math.hypot(q.x - p.x, q.z - p.z);
+      Object.assign(place, { x: p.x, z: p.z, dx: (q.x - p.x) / l, dz: (q.z - p.z) / l });
+      if (i === 0) blocks.settle(place, level);
+    } else {
+      if (i === lap) { Object.assign(place, { x: 0, z: 0, dx: 1, dz: 0 }); left = 120; blocks.settle(place, level); }
+      place.x += (place.dx * 30) / fps;
+      place.z += (place.dz * 30) / fps;
+      left -= 30 / fps;
+    }
     if (left <= 0) {
       place.x = Math.round(place.x / 120) * 120;
       place.z = Math.round(place.z / 120) * 120;
@@ -79,7 +92,7 @@ const tour = ({ minutes, fps, time, level: name }) => {
 describe('blocks', { concurrency: 3 }, () => {
   // A phone is slower than this computer, so here the loader only gets a part of its time.
   for (const [level, fps, time] of [['standard', 30, 2], ['high', 60, 1.5]]) {
-    test(`5 minutes at top speed: no block is missing nearby, and memory does not grow (${level})`, async () => {
+    test(`5 minutes at top speed: no block is missing nearby, also on the ring road, and memory does not grow (${level})`, async () => {
       const { page, errors, close } = await ready(level);
       try {
         const { missing, count, longest, changes, memory, before, after } = await page.evaluate(tour, { minutes: 5, fps, time, level });

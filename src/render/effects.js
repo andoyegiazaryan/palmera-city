@@ -33,7 +33,7 @@ function createMarks() {
   let next = 0;
   return {
     mesh,
-    update(car, strength) {
+    update(car, strength, hill) {
       const sin = Math.sin(car.heading);
       const cos = Math.cos(car.heading);
       let changed = false;
@@ -51,8 +51,9 @@ function createMarks() {
         const nz = d > 0.001 ? dx / d : -sin;
         const [ax, az, bx, bz] = [x + nx * wide, z + nz * wide, x - nx * wide, z - nz * wide];
         if (l.on && d < 3) {
-          const y = car.y + 0.02;
-          position.set([l.ax, y, l.az, l.bx, y, l.bz, ax, y, az, bx, y, bz], next * 12);
+          const base = car.y - hill(car.x, car.z) + 0.02;
+          const y = (px, pz) => base + hill(px, pz);
+          position.set([l.ax, y(l.ax, l.az), l.az, l.bx, y(l.bx, l.bz), l.bz, ax, y(ax, az), az, bx, y(bx, bz), bz], next * 12);
           for (let k = 0; k < 4; k++) color.set([0.012, 0.012, 0.012, strength], next * 16 + k * 4);
           next = (next + 1) % max;
           // Fade the oldest marks before they are used again.
@@ -140,12 +141,12 @@ export function createEffects(world) {
       const car = state.cars[state.players[0].car];
       useWheels(car);
       const speed = Math.hypot(car.vx, car.vz);
-      const depth = car.air ? 0 : world.waterDepth(car.x);
-      const sand = !car.air && world.onBeach(car.x);
+      const depth = car.air ? 0 : world.waterDepth(car.x, car.z);
+      const sand = !car.air && world.onBeach(car.x, car.z);
       const soft = sand || (!car.air && world.onGrass(car.x, car.z));
       const sliding = car.slip > config.effects.slipForMarks;
       const strength = car.air || soft ? 0 : car.braking && speed > 7 ? 0.55 : sliding ? Math.min(0.75, car.slip * 0.13) : 0;
-      if (dt > 0) marks.update(car, strength);
+      if (dt > 0) marks.update(car, strength, world.hill);
 
       wait -= dt;
       const sin = Math.sin(car.heading);

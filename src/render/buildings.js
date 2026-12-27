@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { lightweight, packNormals, random } from './mesh.js';
+import { writeLandmarks } from './landmarks.js';
+import { writeRails } from './ring.js';
 import { sidesOf } from './sides.js';
 import { church, container, fountain, gableRoof, glassTower, hall } from './special.js';
 
@@ -314,7 +316,8 @@ function brickHouse(b, facade, out, bricks) {
 // Writes the houses and walls of one piece of the city into the builders of its materials.
 // bricks: { walls: Map of PartBuilders, windows: [] }. aircons: places for the air conditioners.
 // Frames and railings are kept per quarter, because they are only drawn close to the camera.
-export function* writeBuildings(piece, facade, out, bricks, aircons) {
+// height: of the ground outside the city, for guard rails
+export function* writeBuildings(piece, facade, out, bricks, aircons, height) {
   for (const b of piece.buildings) {
     const frame = out.frames[(b.x > piece.x ? 1 : 0) + (b.z > piece.z ? 2 : 0)];
     if (b.style === 'brick') brickHouse(b, facade, out, bricks);
@@ -329,6 +332,8 @@ export function* writeBuildings(piece, facade, out, bricks, aircons) {
     yield;
   }
   for (const f of piece.fountains) fountain(f, out);
+  writeRails(piece, height, out.frames[0]);
+  if (piece.landmarks.length) writeLandmarks(piece, { ...out, frame: out.frames[1] });
   for (const w of piece.walls) {
     const [dx, dz] = [w.to[0] - w.from[0], w.to[1] - w.from[1]];
     const len = Math.hypot(dx, dz) + 0.22;

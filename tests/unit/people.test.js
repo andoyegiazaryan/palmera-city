@@ -58,9 +58,9 @@ describe('people on the street', () => {
         for (const beside of [-0.9, 0, 0.4]) {
           const state = createState({ ...city, smash: [] });
           for (let i = 0; i < 30; i++) stepWorld(state, input({ people: 0 }), world, dt);
-          state.cars[0] = createCar({ x: 42 + speed * 1.2, z: -12.2, heading: -Math.PI / 2 }, type);
+          state.cars[0] = createCar({ x: -158 + speed * 1.2, z: -12.2, heading: -Math.PI / 2 }, type);
           Object.assign(state.cars[0], { y: 0.14, vx: -speed });
-          const person = { x: 40, y: 0.14, z: -12.2 + beside, heading: 0, view: 0, vx: 0, vy: 0, vz: 0, air: false, landed: 0, steps: 0, jumps: 0, driving: false, prev: { x: 40, y: 0.14, z: 0, heading: 0 }, on: true, look: 'a', way: 0, pace: 0.4, beside: 0, flee: 0, fleeX: 0, fleeZ: 0, still: 0, tries: 0, turn: 0, turnFor: 0 };
+          const person = { x: -160, y: 0.14, z: -12.2 + beside, heading: 0, view: 0, vx: 0, vy: 0, vz: 0, air: false, landed: 0, steps: 0, jumps: 0, driving: false, prev: { x: -160, y: 0.14, z: 0, heading: 0 }, on: true, look: 'a', way: 0, pace: 0.4, beside: 0, flee: 0, fleeX: 0, fleeZ: 0, still: 0, tries: 0, turn: 0, turnFor: 0 };
           state.people = [person];
           const drive = input({ people: 12, gas: true, looks: {} });
           for (let i = 0; i < 150; i++) {

@@ -58,6 +58,8 @@ export function glassTower(b, out) {
       const u = Math.min(side.len - 0.04, Math.max(0.04, (i * bay) / 2));
       const p = 0.035;
       panel(out.frame, u - p, lobby, u + p, top, 0.13, 1, [0.3, 0.31, 0.32]);
+      // The ribs are only drawn close by. Behind them is a flat line that stays.
+      panel(out.concrete, u - p, lobby, u + p, top, 0.02, 2, [0.73, 0.75, 0.78]);
       for (const s of [-1, 1]) {
         out.frame.quad(at(u + s * p, lobby, s > 0 ? 0.13 : 0), at(u + s * p, lobby, s > 0 ? 0 : 0.13), at(u + s * p, top, s > 0 ? 0 : 0.13), at(u + s * p, top, s > 0 ? 0.13 : 0), [side.tx * s, 0, side.tz * s], [0, 0, 1, 0, 1, 1, 0, 1], [0.2, 0.205, 0.21]);
       }

@@ -3,7 +3,10 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { churchTower } from '../data/place.js';
+import { shapeOutline } from '../data/shape.js';
+import { CLEAR, writeFarLandmarks } from './landmarks.js';
 import { MeshBuilder, Numbers, random } from './mesh.js';
+import { doorLine, strip } from './ring.js';
 import { sidesOf } from './sides.js';
 
 const FLOOR = 3;
@@ -11,6 +14,7 @@ const { curb } = config.world;
 // Average colors of the photo textures, so near and far look the same.
 const ASPHALT = [0.095, 0.095, 0.095];
 const SIDEWALK = [0.269, 0.236, 0.197];
+const WALK = [0.66, 0.645, 0.61];      // with this color of the sidewalk
 const PATH = [0.293, 0.253, 0.2];
 const GRASS = [0.127, 0.149, 0.035];
 const PLASTER = 0.6;
@@ -28,33 +32,48 @@ const TALL = 4;                // the larger windows of brick houses
 const OFFICE = 5;              // all glass
 const RED = [0.25, 0.1, 0.06];
 const PAVERS = [0.21, 0.15, 0.1];
+const RAIL = [0.3, 0.31, 0.32];
 
 export function createDistantMaterial() {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   material.name = 'distant';
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('void main() {', `attribute vec3 cell;
-      varying vec2 vCell; varying float vKind;
-      void main() { vCell = cell.xy; vKind = cell.z;`);
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec2 vCell; varying float vKind;
+      varying vec2 vCell; varying float vKind; varying float vClear;
+      void main() { vCell = cell.xy; vClear = step( ${(CLEAR - 0.5).toFixed(1)}, cell.z ); vKind = cell.z - vClear * ${CLEAR.toFixed(1)};`);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec2 vCell; varying float vKind; varying float vClear;
       void main() { float glass = 0.0;`)
+      // Landmarks can be seen from everywhere in the city.
+      .replace('#include <fog_fragment>', `{
+        float hazy = fogDensity * vFogDepth * mix( 1.0, 0.5, vClear );
+        gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, 1.0 - exp( - hazy * hazy ) );
+      }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if ( vKind > 0.5 ) {
           // half: half width of a window, low and high: its edges, as parts of one bay and one floor
-          vec3 size = vKind < 1.5 ? vec3( 0.206, 0.317, 0.767 ) : vKind < 2.5 ? vec3( 0.3, 0.013, 0.75 ) : vKind < 3.5 ? vec3( 0.4, 0.117, 0.883 ) : vKind < 4.5 ? vec3( 0.31, 0.2, 0.88 ) : vec3( 0.475, 0.22, 0.985 );
+          vec3 size = vKind < 1.5 ? vec3( 0.206, 0.317, 0.767 ) : vKind < 2.5 ? vec3( 0.3, 0.013, 0.75 ) : vKind < 3.5 ? vec3( 0.4, 0.117, 0.883 ) : vKind < 4.5 ? vec3( 0.31, 0.2, 0.88 ) : vec3( 0.5, 0.22, 0.985 );
           vec2 wide = max( fwidth( vCell ), 1e-4 );
           vec2 at = fract( vCell );
           float x = clamp( ( size.x - abs( at.x - 0.5 ) ) / wide.x + 0.5, 0.0, 1.0 );
           float y = clamp( ( at.y - size.y ) / wide.y + 0.5, 0.0, 1.0 ) * clamp( ( size.z - at.y ) / wide.y + 0.5, 0.0, 1.0 );
           // So far away that a window is smaller than a pixel: only the average is left.
           float blur = smoothstep( 0.35, 0.9, max( wide.x, wide.y ) );
-          glass = mix( x * y, size.x * 2.0 * ( size.z - size.y ), blur );
           float room = fract( sin( dot( floor( vCell ), vec2( 12.99, 78.23 ) ) ) * 437.5 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vKind > 4.5 ? vec3( 0.155, 0.225, 0.262 ) * ( 0.94 + room * 0.14 ) : vec3( 0.2, 0.225, 0.24 ) * ( room < 0.25 ? 1.7 : 1.0 ), glass );
+          if ( vKind > 4.5 ) {
+            // A glass tower shines everywhere. Only the colors of panes, bands and thin ribs are different,
+            // because dull lines between the panes would glitter in the sun. 0.027: half the width of a rib
+            glass = 1.0;
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.155, 0.225, 0.262 ) * ( 0.94 + room * 0.14 ), mix( y, size.z - size.y, blur ) );
+            float rib = clamp( ( 0.027 - 0.5 + abs( at.x - 0.5 ) ) / wide.x + 0.5, 0.0, min( 1.0, 0.054 / wide.x ) );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.4, 0.41, 0.42 ), step( 1.0, vCell.y ) * mix( rib, 0.054, blur ) );
+          } else {
+            glass = mix( x * y, size.x * 2.0 * ( size.z - size.y ), blur );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.225, 0.24 ) * ( room < 0.25 ? 1.7 : 1.0 ), glass );
+          }
           // Brick houses have wide dark window frames.
           if ( vKind > 3.5 && vKind < 4.5 ) { diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.055 ), glass * 0.75 ); glass *= 0.45; }
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, 0.12, glass );')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, vKind > 4.5 ? 0.06 : 0.12, glass );')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix( metalnessFactor, 0.9, glass );');
   };
   return material;
@@ -82,6 +101,12 @@ class DistantBuilder extends MeshBuilder {
 
   flat(x0, z0, x1, z1, y, color) {
     this.face([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], color);
+  }
+
+  // Flat shape without dents. points: [x, z] pairs, clockwise seen from above
+  sheet(points, y, color) {
+    const p = points.toReversed().map(([x, z]) => [x, y, z]);
+    for (let i = 1; i + 1 < p.length; i += 2) this.face(p[0], p[i], p[i + 1], p[Math.min(i + 2, p.length - 1)], [0, 1, 0], color);
   }
 
   // Box along the line from one point to another.
@@ -154,7 +179,7 @@ class DistantBuilder extends MeshBuilder {
     const top = curb + b.floors * FLOOR + 2 - inset;
     for (const side of Object.values(sidesOf(small))) {
       const at = (u, y) => [side.x + side.tx * u, y, side.z + side.tz * u];
-      this.face(at(0, curb), at(side.len, curb), at(side.len, top), at(0, top), [side.nx, 0, side.nz], [0.07, 0.085, 0.095], OFFICE, 0, -0.5, Math.round(side.len / 3) * 2, (top - curb) / FLOOR - 0.5);
+      this.face(at(0, curb), at(side.len, curb), at(side.len, top), at(0, top), [side.nx, 0, side.nz], [0.1, 0.14, 0.16], OFFICE, 0, -0.5, Math.round(side.len / 3) * 2, (top - curb) / FLOOR - 0.5);
     }
     this.flat(b.x - small.w / 2, b.z - small.d / 2, b.x + small.w / 2, b.z + small.d / 2, top, scale(CONCRETE, 0.53));
     this.block(b.x, b.z, b.w * 0.4 - inset, b.d * 0.35 - inset, top, top + 2.6 - inset, scale(CONCRETE, 0.7));
@@ -276,9 +301,17 @@ class DistantBuilder extends MeshBuilder {
 
 // One block in the middle distance: seen from about 60 to 180 m.
 const middle = new DistantBuilder();
-export function buildMiddle(piece) {
+export function buildMiddle(piece, height) {
   const b = middle;
   b.reset();
+  for (const { from, to } of piece.rails) {
+    // A guard rail is a thin band with two sides.
+    const at = (p, y) => [p[0], height(...p) + y, p[1]];
+    const l = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const n = [-(to[1] - from[1]) / l, 0, (to[0] - from[0]) / l];
+    b.face(at(to, 0.42), at(from, 0.42), at(from, 0.75), at(to, 0.75), n, RAIL);
+    b.face(at(from, 0.42), at(to, 0.42), at(to, 0.75), at(from, 0.75), [-n[0], 0, -n[2]], RAIL);
+  }
   for (const house of piece.buildings) b.house(house, { rich: true });
   for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.7 : w.sea ? 0.3 : 0.24, w.pier ? -2.6 : curb, curb + w.height + 0.08, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   for (const p of piece.pools) {
@@ -302,44 +335,61 @@ export function buildMiddle(piece) {
   return b.empty ? null : b.build();
 }
 
-// The whole city and the skyline behind it as one mesh. It is always there, and lies a little lower
-// and further inside than the real blocks, so loaded blocks cover it.
+// The whole city and the skyline behind it. It is always there, and lies a little lower and further
+// inside than the real blocks, so loaded blocks cover it. Four meshes, one for each quarter of the
+// city, so the quarters behind the camera are not drawn.
 export function buildFar(city) {
-  const b = new DistantBuilder();
   const { size } = city;
-  b.flat(-size - 10, -size - 10, size + 10, size + 10, -0.05, ASPHALT);
+  const quarters = [0, 1, 2, 3].map(() => new DistantBuilder());
+  const quarterAt = (x, z) => quarters[(x > 0 ? 1 : 0) + (z > 0 ? 2 : 0)];
+  const half = (size + 10) / 2;
+  for (const x of [-half, half]) for (const z of [-half, half]) quarterAt(x, z).flat(x - half, z - half, x + half, z + half, -0.05, ASPHALT);
   for (const piece of city.pieces) {
-    for (const k of piece.blocks) b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, SIDEWALK);
+    const b = quarterAt(piece.x, piece.z);
+    const walk = SIDEWALK.map((v, k) => (v * piece.walk[k]) / WALK[k]);
+    if (piece.track) {
+      const { line, width, doors, paved, height } = piece.track;
+      const paint = (color) => (p, q, r, s) => b.face(p, q, r, s, [0, 1, 0], color);
+      strip(line, -width / 2, width / 2, -0.012, height, paint(ASPHALT));
+      for (const part of paved) strip(part, -17.6, -width / 2, -0.012, height, paint(PAVERS.map((v, k) => v * [1.42, 1.62, 1.66][k])));
+      for (const d of doors) if (d.length) strip(doorLine(d, width / 2, d.length), -d.half, d.half, -0.016, height, paint(ASPHALT));
+    }
+    for (const k of piece.blocks) if (k.shape) b.sheet(shapeOutline(k.shape, 0, 2), curb - 0.05, walk); else b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, walk);
     piece.areas.forEach((a, i) => {
-      b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, curb - 0.03 + i * 0.004, a.style === 'pavers' ? PAVERS.map((v, k) => v * (a.tint?.[k] ?? 1)) : { grass: GRASS, path: PATH }[a.style] ?? ASPHALT);
+      const [y, color] = [curb - 0.03 + i * 0.004, a.style === 'pavers' ? PAVERS.map((v, k) => v * (a.tint?.[k] ?? 1)) : { grass: GRASS, path: PATH }[a.style] ?? ASPHALT];
+      if (a.points) b.sheet(a.points, y, color);
+      else b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, y, color);
     });
     for (const house of piece.buildings) b.house(house, { inset: 0.4 });
+    if (piece.landmarks.length) writeFarLandmarks(piece, (...corners) => b.face(...corners));
     for (const c of piece.containers) b.crate(c, 0.15);
     for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.4 : 0.1, w.pier ? -2.6 : 0, curb + w.height - 0.05, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   }
-  addSkyline(b, size);
-  const mesh = new THREE.Mesh(b.build(), createDistantMaterial());
-  mesh.receiveShadow = true;
-  return mesh;
+  addSkyline(quarterAt, city);
+  const material = createDistantMaterial();
+  const meshes = quarters.map((b) => {
+    const mesh = new THREE.Mesh(b.build(), material);
+    mesh.receiveShadow = true;
+    return mesh;
+  });
+  return { meshes, material };
 }
 
-// Houses behind the ring road, and towers in the haze.
-function addSkyline(b, size) {
+// Houses on the other side of the harbor, and towers in the haze.
+function addSkyline(quarterAt, { size, harbor }) {
   const rnd = random(42);
   const tints = [[0.9, 0.87, 0.8], [0.8, 0.66, 0.54], [0.86, 0.8, 0.68], [0.76, 0.76, 0.76], [0.92, 0.9, 0.87]];
   const house = (x, z, w, d, floors) => {
+    const b = quarterAt(x, z);
     b.block(x, z, w, d, 0, floors * 3.1, scale(tints[Math.floor(rnd() * tints.length)], PLASTER), floors > 14 && rnd() < 0.5 ? SHOP : WINDOWS, floors);
     b.block(x + w * 0.1, z, w * 0.3, d * 0.3, floors * 3.1, floors * 3.1 + 3, scale(tints[0], PLASTER * 0.8));
   };
-  const edge = size + 44;
-  for (let at = -size + 2; at < size + 40; at += 21) {
-    house(at, -edge - 12 - rnd() * 14, 18, 16, 5 + Math.floor(rnd() * 9));
-    house(at, edge + 12 + rnd() * 14, 18, 16, 5 + Math.floor(rnd() * 8));
-    house(edge + 14 + rnd() * 14, at - 28, 16, 18, 5 + Math.floor(rnd() * 9));
-  }
+  for (let at = -size * 0.55; at < size + 40; at += 24) house(at, harbor.other + 22 + rnd() * 16, 18, 16, 4 + Math.floor(rnd() * 9));
   for (let i = 0; i < 44; i++) {
     const a = -1.45 + (i / 43) * 2.9 + (rnd() - 0.5) * 0.05;
     const r = size * 1.42 + 70 + rnd() * 210;
-    house(Math.cos(a) * r + 20, Math.sin(a) * r, 18 + rnd() * 14, 18 + rnd() * 12, 9 + Math.floor(rnd() ** 2 * 30));
+    const [x, z] = [Math.cos(a) * r + 20, Math.sin(a) * r];
+    // Not in the water.
+    house(x, z > size && x < harbor.east + 40 ? harbor.other + 60 + rnd() * 150 : z, 18 + rnd() * 14, 18 + rnd() * 12, 9 + Math.floor(rnd() ** 2 * 30));
   }
 }

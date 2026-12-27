@@ -13,7 +13,7 @@ page.on('response', (r) => { bytes += Number(r.headers()['content-length'] ?? 0)
 await page.goto(`${url}?test=1&quality=standard&traffic=0&people=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
 const result = await page.evaluate(async ([part, parts]) => {
-  const { state, view } = window.__game;
+  const { state, view, city } = window.__game;
   const c = state.cars[0];
   // Five other cars of the four largest types stand in view, near and far.
   const others = ['limo', 'pickup', 'van', 'limo', 'pickup'].map((type, i) => Object.assign(structuredClone(c), { type, paint: i + 1, role: 'parked' }));
@@ -26,7 +26,19 @@ const result = await page.evaluate(async ([part, parts]) => {
   const crowd = [[7, 6], [10, -7], [13, 7], [18, -8], [26, 8], [40, -8]];
   const line = [[9, -3.6], [16, 3.6], [21, -3.6], [32, 3.6], [48, 0]];
   const worst = { calls: 0, visible: 0, withShadows: 0 };
-  for (const [x, z] of [[40, -5], [0, 0], [-60, -5], [-120, 0], [5, 60], [5, -60], [120, 0], [115, 90], [60, -115], [-60, 125], [235, -235], [40, 60], [50, -50], [-80, -70], [-60, 50], [-235, -100], [120, 180], [-120, -180], [180, 120], [-180, 235]].filter((_, i) => i % parts === part)) {
+  // Every crossing, and the middle of every street.
+  const places = [[40, -5], [115, 90], [-80, -70]];
+  for (let x = -city.size; x <= city.size; x += 120) {
+    for (let z = -city.size; z <= city.size; z += 120) places.push([x, z], [x + 5, z + 60], [x + 60, z - 5]);
+  }
+  // The diagonal streets, in the middle of the blocks and just before the crossings.
+  for (const { diagonal: d } of city.pieces) if (d) for (const s of [-50, 0, 50]) places.push([d.x + d.dx * s - d.dz * 5.4, d.z + d.dz * s + d.dx * 5.4]);
+  // The landmarks, also from inside.
+  for (const l of city.landmarks) for (const [x, z] of [[0, 0], [-40, 6], [30, 32], [-30, -32], [-90, 0], [80, 0]]) if (l.kind !== 'tower' || z) places.push([l.x + x, l.z + z]);
+  // Every 100 m of the ring road, in the lane next to the city.
+  const { points } = city.ring;
+  for (let i = 0; i < points.length; i += 50) places.push([points[i].x + points[i].rx * 5.4, points[i].z + points[i].rz * 5.4]);
+  for (const [x, z] of places.filter(([x, z], i) => i % parts === part && Math.abs(x) <= city.limits.x1 && z <= city.limits.z1 && !(x > city.size && Math.abs(z % 120) === 5) && !(z > city.size && x % 120 === 5))) {
     for (let a = 0; a < 16; a++) {
       // The second round is on foot, next to the car.
       const player = state.players[0];
@@ -46,6 +58,7 @@ const result = await page.evaluate(async ([part, parts]) => {
         Object.assign(p.prev, { x: p.x, y: p.y, z: p.z, heading: h });
       });
       view.renderer.shadowMap.autoUpdate = true;
+      view.applyQuality();                   // all plants and lamps are chosen again, not only some of them
       view.draw(state, 1, 10);
       const all = view.stats();
       view.renderer.shadowMap.autoUpdate = false;

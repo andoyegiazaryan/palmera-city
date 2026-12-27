@@ -1,5 +1,8 @@
 import { config } from '../config.js';
+import { shapeOutline } from '../data/shape.js';
+import { MOUTH, diagonalsAt, reachOf } from '../data/streets.js';
 import { random } from './mesh.js';
+import { writeDiagonal, writeDiagonalWear, writeRing, writeRingWear } from './ring.js';
 
 const WHITE = [0.74, 0.73, 0.69];
 const YELLOW = [0.78, 0.47, 0.05];
@@ -8,12 +11,14 @@ const { curb } = config.world;
 
 // Outline of a block with round corners, moved inwards by inset.
 function outline(block, inset) {
-  const r = Math.max(0.05, block.corner - inset);
+  if (block.shape) return shapeOutline(block.shape, inset);
   const hw = block.w / 2 - inset;
   const hd = block.d / 2 - inset;
-  const steps = block.corner > 1 ? 8 : 1;
   const points = [];
   for (const [sx, sz, start] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) {
+    const corner = block.corner[start] ?? block.corner;
+    const r = Math.max(0.05, corner - inset);
+    const steps = corner > 1 ? 8 : 1;
     for (let i = 0; i <= steps; i++) {
       const a = (start + i / steps) * (Math.PI / 2);
       points.push([block.x + sx * (hw - r) + Math.cos(a) * r, block.z + sz * (hd - r) + Math.sin(a) * r]);
@@ -25,21 +30,27 @@ function outline(block, inset) {
 // The flat parts of one piece of the city, which can be seen from far away.
 export function* writeGround(piece, streets, out) {
   const g0 = piece.ground;
-  out.asphalt.floor(g0.x0, g0.z0, g0.x1, g0.z1, 0, 2.7);
+  if (g0) out.asphalt.floor(g0.x0, g0.z0, g0.x1, g0.z1, 0, 2.7);
+  if (piece.track) writeRing(piece, out);
 
   const walk = out.sidewalk;
   for (const block of piece.blocks) {
-    walk.fan(block.x, block.z, outline(block, CURB), curb, 3, [0.66, 0.645, 0.61]);
+    const [x, z] = block.shape?.middle ?? [block.x, block.z];
+    walk.fan(x, z, outline(block, CURB), curb, 3, piece.walk);
   }
 
+  let paved = false;
   for (const g of piece.areas) {
+    // points: the shape, when a diagonal street cuts the area
     const [x0, z0, x1, z1] = [g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2];
-    if (g.style === 'grass') out.grass.floor(x0, z0, x1, z1, curb + 0.02, 3.4, [0.5, 0.68, 0.36]);
-    else if (g.style === 'pavers') out.pavers.floor(x0, z0, x1, z1, curb + 0.024, 2.4, g.tint ?? [1, 0.97, 0.92]);
-    else if (g.style === 'path') out.sidewalk.floor(x0, z0, x1, z1, curb + 0.032, 3, [0.72, 0.69, 0.62]);
-    else out.asphalt.floor(x0, z0, x1, z1, curb + 0.02, 2.7, [0.86, 0.86, 0.87]);
+    const lay = (builder, y, scale, tint) => (g.points ? builder.sheet(g.points, curb + y, scale, tint) : builder.floor(x0, z0, x1, z1, curb + y, scale, tint));
+    if (g.style === 'grass') lay(out.grass, g.mown ? 0.032 : paved ? 0.028 : 0.02, 3.4, g.mown ? [0.64, 0.84, 0.44] : [0.5, 0.68, 0.36]);
+    else if (g.style === 'pavers') { paved = true; lay(out.pavers, 0.024, 2.4, g.tint ?? [1, 0.97, 0.92]); }
+    else if (g.style === 'path') lay(out.sidewalk, 0.032, 3, [0.72, 0.69, 0.62]);
+    else lay(out.asphalt, 0.02, 2.7, [0.86, 0.86, 0.87]);
   }
   yield;
+  if (piece.diagonal) writeDiagonal(piece, MOUTH, out.paint);
   writePaint(piece, streets, out.paint);
 }
 
@@ -49,6 +60,8 @@ export function* writeGroundDetails(piece, streets, out) {
   writePools(piece, out);
   writeRamps(piece, out.wood);
   yield;
+  if (piece.track) writeRingWear(piece, out.decal);
+  if (piece.diagonal) writeDiagonalWear(piece, out.decal);
   writeWear(piece, streets, out.decal);
 }
 
@@ -72,13 +85,13 @@ function writeCurb(block, curbs) {
 }
 
 // Places where two roads meet, with the directions that have a road.
-function junctions(roads) {
+function junctions(streets, roads) {
   const list = [];
-  for (const h of roads.filter((r) => r.from[1] === r.to[1])) {
-    for (const v of roads.filter((r) => r.from[0] === r.to[0])) {
+  for (const h of streets.filter((r) => r.from[1] === r.to[1])) {
+    for (const v of streets.filter((r) => r.from[0] === r.to[0])) {
       const [x, z] = [v.from[0], h.from[1]];
       if (x < h.from[0] || x > h.to[0] || z < v.from[1] || z > v.to[1]) continue;
-      list.push({ x, z, e: x < h.to[0], w: x > h.from[0], s: z < v.to[1], n: z > v.from[1], width: h.width });
+      list.push({ x, z, e: x < h.to[0], w: x > h.from[0], s: z < v.to[1], n: z > v.from[1], width: h.width, diagonals: diagonalsAt(roads, x, z) });
     }
   }
   return list;
@@ -87,17 +100,22 @@ function junctions(roads) {
 // Cuts the roads at their junctions. Every part belongs to the first piece that it touches.
 export function splitStreets(city) {
   const streets = new Map(city.pieces.map((p) => [p.id, { sections: [], junctions: [] }]));
-  const ownerOf = (x, z) => streets.get(city.pieces.find(({ ground: g }) => x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1).id);
-  const cross = junctions(city.roads);
+  const ownerOf = (x, z) => streets.get(city.pieces.find(({ ground: g }) => g && x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1).id);
+  const roads = city.roads.filter((r) => r.kind === 'street');
+  const cross = junctions(roads, city.roads);
   for (const j of cross) ownerOf(j.x, j.z).junctions.push(j);
-  for (const road of city.roads) {
+  for (const road of roads) {
     const vertical = road.from[0] === road.to[0];
     const c = vertical ? road.from[0] : road.from[1];
-    const cuts = cross.filter((j) => (vertical ? j.x : j.z) === c).map((j) => (vertical ? j.z : j.x))
-      .filter((v) => v >= road.from[vertical ? 1 : 0] && v <= road.to[vertical ? 1 : 0]).sort((p, q) => p - q);
+    const along = vertical ? 'z' : 'x';
+    const cuts = cross.filter((j) => (vertical ? j.x : j.z) === c).filter((j) => j[along] >= road.from[vertical ? 1 : 0] && j[along] <= road.to[vertical ? 1 : 0])
+      .sort((p, q) => p[along] - q[along]);
+    const reach = (j, way) => reachOf(j.diagonals, vertical ? 0 : way, vertical ? way : 0, road.width / 2);
     for (let i = 0; i + 1 < cuts.length; i++) {
-      const mid = (cuts[i] + cuts[i + 1]) / 2;
-      ownerOf(vertical ? c : mid, vertical ? mid : c).sections.push({ vertical, c, from: cuts[i], to: cuts[i + 1], width: road.width });
+      const [from, to] = [cuts[i][along], cuts[i + 1][along]];
+      const mid = (from + to) / 2;
+      // free: how far the crossings at both ends reach into this part
+      ownerOf(vertical ? c : mid, vertical ? mid : c).sections.push({ vertical, c, from, to, width: road.width, free: [reach(cuts[i], 1), reach(cuts[i + 1], -1)] });
     }
   }
   return streets;
@@ -109,13 +127,13 @@ const PARK = 7.3;
 function writePaint(piece, streets, b) {
   const S = 3.1;
   const y = 0.012;
-  for (const { vertical, c, from: start, to: end, width } of streets.sections) {
+  for (const { vertical, c, from: start, to: end, width, free } of streets.sections) {
     const h = width / 2;
     const mark = (side, from, to, thick, color) => {
       if (vertical) b.floor(c + side - thick / 2, from, c + side + thick / 2, to, y, S, color);
       else b.floor(from, c + side - thick / 2, to, c + side + thick / 2, y, S, color);
     };
-    const [from, to] = [start + h + 5.6, end - h - 5.6];
+    const [from, to] = [start + free[0] + 5.6, end - free[1] - 5.6];
     mark(-0.16, from, to, 0.12, YELLOW);
     mark(0.16, from, to, 0.12, YELLOW);
     for (const s of [-1, 1]) {
@@ -135,7 +153,8 @@ function writePaint(piece, streets, b) {
     const h = j.width / 2;
     for (const [open, dx, dz] of [[j.e, 1, 0], [j.w, -1, 0], [j.s, 0, 1], [j.n, 0, -1]]) {
       if (!open) continue;
-      const [x, z] = [j.x + dx * (h + 3.2), j.z + dz * (h + 3.2)];
+      const reach = reachOf(j.diagonals, dx, dz, h);
+      const [x, z] = [j.x + dx * (reach + 3.2), j.z + dz * (reach + 3.2)];
       const bars = Math.floor((h - 0.9) / 1.02);
       for (let i = -bars; i <= bars; i++) {
         const o = i * 1.02;
@@ -143,11 +162,12 @@ function writePaint(piece, streets, b) {
         else b.floor(x - 1.5, z + o - 0.26, x + 1.5, z + o + 0.26, y, S, WHITE);
       }
       // Stop line in the lanes that drive towards the crossing.
-      const [near, far, line] = [0.3, PARK, h + 5.5];
+      const [near, far, line] = [0.3, PARK, reach + 5.5];
       if (dx) b.floor(j.x + dx * line - 0.22, j.z + (dx > 0 ? -far : near), j.x + dx * line + 0.22, j.z + (dx > 0 ? -near : far), y, S, WHITE);
       else b.floor(j.x + (dz > 0 ? near : -far), j.z + dz * line - 0.22, j.x + (dz > 0 ? far : -near), j.z + dz * line + 0.22, y, S, WHITE);
     }
   }
+  if (piece.landmarks.some((l) => l.kind === 'stadium')) writePitch(piece, b);
   // Parking bays along the two long sides.
   for (const p of piece.areas) {
     if (p.style !== 'parking' || p.plain) continue;
@@ -159,6 +179,20 @@ function writePaint(piece, streets, b) {
       for (let z = p.z - p.d * 0.3; z < p.z + p.d * 0.3; z += 2.75) b.floor(x - 4.8, z - 0.05, x + 4.8, z + 0.05, curb + 0.034, S, WHITE);
       b.floor(x - 0.05, p.z - p.d * 0.3, x + 0.05, p.z + p.d * 0.3, curb + 0.034, S, WHITE);
     }
+  }
+}
+
+// White lines of the football pitch.
+function writePitch({ x, z }, b) {
+  const y = curb + 0.036;
+  const line = (x0, z0, x1, z1) => b.floor(x + Math.min(x0, x1) - 0.07, z + Math.min(z0, z1) - 0.07, x + Math.max(x0, x1) + 0.07, z + Math.max(z0, z1) + 0.07, y, 3.1, WHITE);
+  const frame = (x0, z0, x1, z1) => { line(x0, z0, x1, z0); line(x0, z1, x1, z1); line(x0, z0, x0, z1); line(x1, z0, x1, z1); };
+  frame(-45, -21, 45, 21);
+  line(0, -21, 0, 21);
+  for (const s of [-1, 1]) { frame(s * 45, -12, s * 32, 12); frame(s * 45, -6, s * 40, 6); b.floor(x + s * 36 - 0.2, z - 0.2, x + s * 36 + 0.2, z + 0.2, y, 3.1, WHITE); }
+  for (let i = 0; i < 28; i++) {
+    const at = (k, r) => { const a = (-k / 28) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; };
+    b.quad(at(i, 7.07), at(i + 1, 7.07), at(i + 1, 6.93), at(i, 6.93), [0, 1, 0], [0, 0, 0.5, 0, 0.5, 0.05, 0, 0.05], WHITE);
   }
 }
 

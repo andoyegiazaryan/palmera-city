@@ -103,7 +103,7 @@ describe('traffic', () => {
       }
       assert.equal(most, cars);
       assert.equal(kinds, types);
-      assert.ok(all.size >= 7, `only ${all.size} types in 150 seconds`);
+      assert.ok(all.size >= types + 1, `only ${all.size} types in 150 seconds`);
       assert.ok(state.cars.length <= cars + 4);
     }
   });
@@ -138,14 +138,39 @@ describe('traffic', () => {
     const state = createState(city);
     let known = new Set();
     for (let i = 0; i < 60 * 120; i++) {
+      const { rescues } = state.cars[0];
       stepWorld(state, input({ gas: i % 300 < 200 }), world, dt);
       const [player] = state.cars;
+      // A rescued car is suddenly somewhere else, maybe closer to a new car.
+      if (player.rescues > rescues) { known = new Set(others(state)); continue; }
       for (const car of others(state)) {
         if (known.has(car) || state.time < 1.1) continue;
         const d = Math.hypot(car.x - player.x, car.z - player.z);
         assert.ok(d > 44, `${d}`);
       }
       known = new Set(others(state));
+    }
+  });
+
+  test('the streets around the player are full, also far from the middle and while driving fast', () => {
+    for (const [x, z] of [[0, 0], [-city.size, 300], [city.size, -city.size], [360, 360]]) {
+      const state = createState({ ...city, smash: [] });
+      const [car] = state.cars;
+      Object.assign(car, { x, z });
+      let [cars, people, steps] = [0, 0, 0];
+      let way = -1;
+      for (let i = 0; i < 60 * 60; i++) {
+        // Up and down a street at 25 m/s.
+        if (Math.abs(car.z + (way * 25) / 60) > city.size) way = -way;
+        Object.assign(car, { x: x - 5.4 * way, z: car.z + (way * 25) / 60, heading: way > 0 ? 0 : Math.PI, vx: 0, vz: way * 25 });
+        stepWorld(state, input({ cars: 5, people: 6 }), world, dt);
+        if (i < 600) continue;
+        steps++;
+        cars += others(state).length;
+        people += state.people.filter((p) => p.on).length;
+      }
+      assert.ok(cars / steps > 3.2, `${(cars / steps).toFixed(1)} cars at ${x}, ${z}`);
+      assert.ok(people / steps > 2.5, `${(people / steps).toFixed(1)} people at ${x}, ${z}`);
     }
   });
 
@@ -182,11 +207,11 @@ describe('traffic', () => {
       for (let i = 0; i < 600 && !others(state).length; i++) stepWorld(state, controls, world, dt);
       const next = others(state)[round % others(state).length];
       Object.assign(next, { vx: 0, vz: 0 });
-      Object.assign(player, { x: next.x + Math.cos(next.heading) * 1.5, z: next.z - Math.sin(next.heading) * 1.5, vx: 0, vz: 0 });
+      Object.assign(player, { x: next.x + Math.cos(next.heading) * 1.5, z: next.z - Math.sin(next.heading) * 1.5, y: next.y, vx: 0, vz: 0 });
       stepWorld(state, controls, world, dt);
       controls.actions++;
       for (let i = 0; i < 5; i++) stepWorld(state, controls, world, dt);
-      assert.equal(player.driving, true, `round ${round}`);
+      assert.equal(player.driving, true, `round ${round}, the car is at ${next.x.toFixed(0)}, ${next.y.toFixed(1)}, ${next.z.toFixed(0)}`);
       assert.equal(state.cars[player.car].role, 'player');
       assert.ok(state.cars[player.car].on);
       taken.add(state.cars[player.car].type);

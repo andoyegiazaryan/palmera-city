@@ -1,6 +1,8 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
 import { stepChaos } from './chaos.js';
+import { PIER, onPier } from '../data/landmarks.js';
+import { shapeDistance } from '../data/shape.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
 import { stepCombat } from './combat.js';
 import { stepDrones } from './drones.js';
@@ -16,11 +18,13 @@ import { driveTraffic, stepTraffic } from './traffic.js';
 
 // Distance to a block's outline: negative inside. The corners are rounded.
 export function blockDistance(block, x, z) {
-  const hw = block.w / 2 - block.corner;
-  const hd = block.d / 2 - block.corner;
+  if (block.shape) return shapeDistance(block.shape, x, z);
+  const corner = typeof block.corner === 'number' ? block.corner : block.corner[z > block.z ? (x > block.x ? 0 : 1) : x > block.x ? 3 : 2];
+  const hw = block.w / 2 - corner;
+  const hd = block.d / 2 - corner;
   const dx = Math.abs(x - block.x) - hw;
   const dz = Math.abs(z - block.z) - hd;
-  return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - block.corner;
+  return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0) - corner;
 }
 
 // Height of a ramp under a point, or -1 when the point is next to it. It rises along its local z.
@@ -35,19 +39,53 @@ export function rampHeight(ramp, x, z) {
   return (along / ramp.d + 0.5) * ramp.h;
 }
 
+// True when a point is in a shape without dents.
+function inShape(points, x, z) {
+  for (let i = 0; i < points.length; i++) {
+    const [p, q] = [points[i], points[(i + 1) % points.length]];
+    if ((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0]) < 0) return false;
+  }
+  return true;
+}
+
+// True when a point is in a turned box {x, z, w, d, angle}.
+function inBox(box, x, z) {
+  const cos = Math.cos(box.angle);
+  const sin = Math.sin(box.angle);
+  const dx = x - box.x;
+  const dz = z - box.z;
+  return Math.abs(dx * cos - dz * sin) < box.w / 2 && Math.abs(dx * sin + dz * cos) < box.d / 2;
+}
+
 export function createWorld(city) {
   const grid = createGrid(city.solids, config.world.gridCell);
   const tall = createGrid(city.solids.filter((s) => s.tall), config.world.gridCell);
   const blocksAt = createLookup(city.blocks, config.world.lookupCell);
   const rampsAt = createLookup(city.ramps ?? [], config.world.gridCell);
   const areasAt = createLookup(city.areas ?? [], config.world.lookupCell);
+  // The roads outside the outer streets of the city. Next to them is grass.
+  const inner = city.size + 10;
+  const outside = (x, z) => Math.abs(x) > inner || Math.abs(z) > inner;
+  const roadsAt = createLookup((city.ring ? city.roads : []).map(({ from, to, width }) => ({
+    x: (from[0] + to[0]) / 2, z: (from[1] + to[1]) / 2, w: width, d: Math.hypot(to[0] - from[0], to[1] - from[1]) + 4, angle: Math.atan2(to[0] - from[0], to[1] - from[1]),
+  })).filter((r) => outside(r.x, r.z) || r.d > inner * 2), config.world.lookupCell);
+  const onRoad = (x, z) => {
+    const list = roadsAt(x, z);
+    for (let i = 0; i < list.length; i++) if (inBox(list[i], x, z)) return true;
+    return false;
+  };
   const spot = { nx: 0, nz: 0, depth: 0 };
   const push = { nx: 0, nz: 0, depth: 0 };
 
   const { beach, shore } = city;
-  const onBeach = (x) => beach !== undefined && x < shore - 0.4;
+  // The hills outside the city. 0 where the ground is flat
+  const hill = city.height ?? (() => 0);
+  // z is needed only for the pier, which stands over the beach.
+  const onDeck = (x, z) => z !== undefined && x < shore + 1 && onPier(city.pier, x, z);
+  const onBeach = (x, z) => beach !== undefined && x < shore - 0.4 && !onDeck(x, z);
 
   const flat = (x, z) => {
+    if (onDeck(x, z)) return PIER.y;
     if (onBeach(x)) return beachHeight(city, x);
     const blocks = blocksAt(x, z);
     for (let i = 0; i < blocks.length; i++) if (blockDistance(blocks[i], x, z) < 0) return config.world.curb;
@@ -64,24 +102,27 @@ export function createWorld(city) {
 
   return {
     grid,
-    paths: createPaths(city.blocks, pushWalker),
+    paths: createPaths(city.blocks, pushWalker, city.roads),
     roads: createRoads(city.roads),
-    groundHeight: (x, z) => flat(x, z) + Math.max(0, ramp(x, z)),
-    onRamp: (x, z) => ramp(x, z) >= 0,
+    hill,
+    groundHeight: (x, z) => flat(x, z) + hill(x, z) + Math.max(0, ramp(x, z)),
+    // On slopes the car follows the ground exactly, not softly as over a curb.
+    onRamp: (x, z) => ramp(x, z) >= 0 || hill(x, z) > 0.001,
     onBeach,
     // How deep the water is here, in meters. 0 on land.
-    waterDepth: (x) => (onBeach(x) ? Math.max(0, beach.sea - beachHeight(city, x)) : 0),
+    waterDepth: (x, z) => (onBeach(x, z) ? Math.max(0, beach.sea - beachHeight(city, x)) : 0),
     // True on grass that has no path or parking on top of it.
     onGrass(x, z) {
       const areas = areasAt(x, z);
       let grass = false;
       for (let i = 0; i < areas.length; i++) {
         const a = areas[i];
-        if (Math.abs(x - a.x) >= a.w / 2 || Math.abs(z - a.z) >= a.d / 2) continue;
+        if (Math.abs(x - a.x) >= a.w / 2 || Math.abs(z - a.z) >= a.d / 2 || (a.points && !inShape(a.points, x, z))) continue;
         if (a.style !== 'grass') return false;
         grass = true;
       }
-      return grass;
+      if (grass || !city.ring || !outside(x, z) || onBeach(x)) return grass;
+      return z < city.harbor.quay - 10 && flat(x, z) === 0 && !onRoad(x, z);
     },
     blocked: (x, z) => findDeepest(grid, x, z, 0.15, spot, 0),
     // Writes the push that frees somebody on foot, or returns null. feet: height of the feet
@@ -96,7 +137,9 @@ export function createWorld(city) {
         const dx = road.to[0] - road.from[0];
         const dz = road.to[1] - road.from[1];
         const len = Math.hypot(dx, dz);
-        const at = Math.max(road.width / 2 + 2, Math.min(len - road.width / 2 - 2, ((x - road.from[0]) * dx + (z - road.from[1]) * dz) / len));
+        // Not on a crossing. The short pieces of the ring road have none.
+        const free = Math.min(len / 2, road.width / 2 + 2);
+        const at = Math.max(free, Math.min(len - free, ((x - road.from[0]) * dx + (z - road.from[1]) * dz) / len));
         const cx = road.from[0] + (dx / len) * at;
         const cz = road.from[1] + (dz / len) * at;
         const distance = Math.hypot(x - cx, z - cz);
@@ -107,6 +150,7 @@ export function createWorld(city) {
         const lane = road.width >= 16 ? 5.4 : 2.9;
         best = { distance, x: cx - Math.cos(direction) * lane, z: cz + Math.sin(direction) * lane, heading: direction };
       }
+      if (best) best.y = flat(best.x, best.z) + hill(best.x, best.z);
       return best;
     },
   };

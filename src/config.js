@@ -247,7 +247,7 @@ export const config = {
 
   // detail: pixels per meter of the drawn city. radius: meters from the middle to the edge.
   // below: where the player is, from top to bottom, so he sees more of what is ahead.
-  map: { detail: 2, size: 108, radius: 95, below: 0.62, perSecond: 30 },
+  map: { detail: 1.2, size: 108, radius: 95, below: 0.62, perSecond: 30 },
 
   controls: { steerPixels: 64, walkPixels: 50, deadZone: 0.06 },
 
@@ -265,13 +265,15 @@ export const config = {
 
   quality: {
     // load, remove: distance to the edge of a block. near: the same for its close-up models,
-    // which are shown closer than detail. plants: how far palms and trees are drawn.
+    // which are shown closer than detail. From the middle of a street the next blocks begin at 60 m, so
+    // detail with its margin of 6 m stays below that: then only two blocks need all details, not six.
+    // ground: farther away the simple city draws the ground. palms, trees, lamps: how far they are drawn.
     // work: milliseconds per picture for building new blocks
     // traffic: number of cars. types: how many types are loaded. carDetail: here cars get the simple model.
     // people, personDetail: the same for people on the street
     // chase: cars, types and people while there are stars, so police and its lights fit in
-    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 60, near: [160, 195], load: 180, remove: 240, plants: 240, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, people: 6, personDetail: 14, chase: { traffic: 3, types: 3, people: 4 } },
-    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, plants: 330, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, people: 12, personDetail: 30, chase: { traffic: 6, types: 5, people: 10 } },
+    standard: { fps: 30, shadowMap: 1024, shadowRange: 40, detail: 53, near: [160, 195], load: 180, remove: 240, ground: 110, palms: 200, trees: 240, lamps: 100, work: 6, bloom: false, dust: 0.6, traffic: 5, types: 4, carDetail: 22, people: 6, personDetail: 14, chase: { traffic: 3, types: 3, people: 4 } },
+    high: { fps: 60, shadowMap: 2048, shadowRange: 60, detail: 120, near: [220, 260], load: 280, remove: 350, ground: 180, palms: 330, trees: 330, lamps: 130, work: 4, bloom: true, dust: 1, traffic: 8, types: 6, carDetail: 45, people: 12, personDetail: 30, chase: { traffic: 6, types: 5, people: 10 } },
     anisotropy: 4,
     pixelRatio: 2,
     lowestPixelRatio: 1.5,

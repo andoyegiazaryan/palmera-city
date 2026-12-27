@@ -1,12 +1,14 @@
 // The small map while playing, and the full map in the pause menu. Both use one picture of the
 // city, drawn once from the city data. North (-z) is up.
 import { config } from '../config.js';
+import { PIER, stadiumLine, towerPlan } from '../data/landmarks.js';
+import { shapeOutline } from '../data/shape.js';
 import { bodyOf } from '../state.js';
 
 const COLORS = {
-  sea: '#79b4cb', shallow: '#a5cfd6', sand: '#e7d6a9', land: '#c6c1b2', road: '#64676a', line: '#d9b64a', block: '#ddd8cb',
+  sea: '#79b4cb', shallow: '#a5cfd6', sand: '#e7d6a9', land: '#a9bd84', road: '#64676a', line: '#d9b64a', block: '#ddd8cb',
   grass: '#9dbb78', pavers: '#cfc3b0', path: '#d9cfba', parking: '#a5a6a5', pool: '#62b9d2', tree: '#6f9a55', hedge: '#7da35f',
-  plaster: '#c49f80', brick: '#b0765c', glass: '#8ea5b5', hall: '#a39c92', church: '#c98f5f', container: '#7f8f98', edge: '#00000038',
+  plaster: '#c49f80', brick: '#b0765c', glass: '#8ea5b5', hall: '#a39c92', church: '#c98f5f', container: '#7f8f98', tower: '#4f86ab', stadium: '#e9e6de', pier: '#b08d63', edge: '#00000038',
 };
 
 // Everything that does not move. scale: pixels per meter
@@ -37,7 +39,21 @@ function drawCity(city, scale) {
     const dry = near[0] + ((far[0] - near[0]) * (beach.sea - near[1])) / (far[1] - near[1]);
     fill(COLORS.sand, shore - dry / 2, z0 + side / 2, dry, side);
   }
-  g.lineCap = 'square';
+  if (city.harbor) {
+    const { corner, quay, east, other, inlet } = city.harbor;
+    fill(COLORS.sea, 0, (inlet.z + quay) / 2, inlet.half * 2, quay - inlet.z + 1);
+    fill(COLORS.sea, (corner.x + east) / 2, (quay + other) / 2, east - corner.x, other - quay);
+    // Water around the round corner of the harbor
+    g.fillStyle = COLORS.sea;
+    g.beginPath();
+    g.moveTo(corner.x, quay);
+    g.arc(corner.x, corner.z, corner.r, Math.PI / 2, Math.PI);
+    g.lineTo(x0, corner.z);
+    g.lineTo(x0, z0 + side);
+    g.lineTo(corner.x, z0 + side);
+    g.fill();
+  }
+  g.lineCap = 'round';
   const roads = (color, width) => {
     g.strokeStyle = color;
     for (const r of city.roads) {
@@ -50,13 +66,19 @@ function drawCity(city, scale) {
   };
   roads(COLORS.road);
   roads(COLORS.line, 0.7);
+  const shape = (points) => { g.beginPath(); points.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.fill(); };
   g.fillStyle = COLORS.block;
   for (const b of city.blocks) {
+    if (b.shape) { shape(shapeOutline(b.shape, 0, 4)); continue; }
     g.beginPath();
-    g.roundRect ? g.roundRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, b.corner) : g.rect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
+    g.roundRect ? g.roundRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, typeof b.corner === 'number' ? b.corner : [2, 3, 0, 1].map((i) => b.corner[i])) : g.rect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
     g.fill();
   }
-  for (const a of city.areas) fill(COLORS[a.style] ?? COLORS.path, a.x, a.z, a.w, a.d);
+  for (const a of city.areas) {
+    g.fillStyle = COLORS[a.style] ?? COLORS.path;
+    if (a.points) shape(a.points);
+    else fill(g.fillStyle, a.x, a.z, a.w, a.d);
+  }
   for (const p of city.pools) fill(COLORS.pool, p.x, p.z, p.w, p.d);
   dots(COLORS.pool, city.fountains.map((f) => [f.x, f.z, f.r]), 1);
   g.strokeStyle = COLORS.hedge;
@@ -75,6 +97,18 @@ function drawCity(city, scale) {
     g.rotate(-(c.angle ?? 0));
     fill(COLORS.container, 0, 0, 6, 2.4);
     g.restore();
+  }
+  for (const l of city.landmarks) {
+    const at = (points) => points.map(([x, z]) => [l.x + x, l.z + z]);
+    if (l.kind === 'tower') { g.fillStyle = COLORS.tower; shape(at(towerPlan(17))); g.stroke(); }
+    if (l.kind === 'stadium') {
+      const line = stadiumLine();
+      for (const [out, color] of [[19, COLORS.stadium], [0, COLORS.grass]]) { g.fillStyle = color; shape(at(line.map((p) => [p.x + p.nx * out, p.z + p.nz * out]))); g.stroke(); }
+    }
+    if (l.kind === 'pier') {
+      fill(COLORS.pier, l.x - PIER.length / 2, l.z, PIER.length, PIER.half * 2);
+      fill(COLORS.pier, l.x - PIER.length - PIER.head.length / 2, l.z, PIER.head.length, PIER.head.half * 2);
+    }
   }
   dots(COLORS.tree, city.palms, 1.5);
   return { canvas, x0, z0, side };
@@ -96,14 +130,18 @@ function arrow(g, size) {
   g.fill();
 }
 
+// Dots for others: the simulation can put them into state.marks as { x, z, kind }.
+const MARKS = { police: '#2f6fe0', drone: '#d43c3c', thief: '#8a3fc0' };
+const markDot = (kind) => (g, size) => carDot(g, size, MARKS[kind]);
+
 // The player's own car, while he walks.
-function carDot(g, size) {
+function carDot(g, size, color = '#fff') {
   g.beginPath();
   g.arc(0, 0, size, 0, 7);
   g.lineWidth = size * 0.55;
   g.strokeStyle = '#2b2622';
   g.stroke();
-  g.fillStyle = '#fff';
+  g.fillStyle = color;
   g.fill();
 }
 
@@ -140,6 +178,7 @@ export function createMap(city) {
       if (city.beach) {
         g.fillStyle = COLORS.sea;
         g.fillRect(city.shore - city.beach.width - 400 - body.x, -400, 400, 800);
+        if (city.harbor) g.fillRect(city.shore - 400 - body.x, city.harbor.quay - body.z, 400 + city.harbor.east - city.shore, 400);
       }
       // Only the part around the player is copied.
       const reach = c.radius * 1.75;
@@ -148,6 +187,12 @@ export function createMap(city) {
       const w = Math.min(picture.canvas.width - sx, reach * 2 * c.detail);
       const h = Math.min(picture.canvas.height - sz, reach * 2 * c.detail);
       g.drawImage(picture.canvas, sx, sz, w, h, picture.x0 + sx / c.detail - body.x, picture.z0 + sz / c.detail - body.z, w / c.detail, h / c.detail);
+      for (const m of state.marks ?? []) {
+        g.save();
+        g.translate(m.x - body.x, m.z - body.z);
+        markDot(m.kind)(g, (4.5 * ratio) / scale);
+        g.restore();
+      }
       const car = state.cars[player.car];
       if (!player.driving) {
         // Far away it stays at the edge, so he always finds his car. The middle of the map is ahead of him.
@@ -182,6 +227,7 @@ export function createMap(city) {
         f.restore();
       };
       const player = state.players[0];
+      for (const m of state.marks ?? []) mark({ x: m.x, z: m.z, heading: 0 }, markDot(m.kind));
       if (!player.driving) mark(state.cars[player.car], carDot);
       mark(bodyOf(state, player), arrow);
     },
