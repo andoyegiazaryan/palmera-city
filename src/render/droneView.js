@@ -11,6 +11,7 @@ export function createDroneView(loading, world) {
   const spots = createPool(contactShadow(1.7, 1.7, true), (mesh) => { mesh.renderOrder = 3; });
   spots.reserve(ROOM);
   let mesh = null;
+  let cold = true;                           // not on the graphics card yet
   const base = new THREE.Matrix4();
   const m = new THREE.Matrix4();
   const tilt = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -23,8 +24,8 @@ export function createDroneView(loading, world) {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
-    mesh.visible = false;
     source.material.envMapIntensity = 1.2;
+    mesh.visible = false;
     group.add(mesh, spots.group);
   });
 
@@ -34,7 +35,9 @@ export function createDroneView(loading, world) {
     update(state, alpha) {
       if (!mesh) return;
       let count = 0;
-      for (const d of state.drones) {
+      const { drones } = state.police;
+      for (let i = 0; i < state.drones.length + drones.length; i++) {
+        const d = i < state.drones.length ? state.drones[i] : drones[i - state.drones.length];
         if (!d.on || count >= ROOM) continue;
         const p = d.prev;
         const x = lerp(p.x, d.x, alpha);
@@ -56,6 +59,16 @@ export function createDroneView(loading, world) {
         one.count = count;
         one.visible = count > 0;
         if (count) one.instanceMatrix.needsUpdate = true;
+      }
+      // With the first crime it is drawn once, too small to see, so that the picture does not stop when the
+      // first police drone comes.
+      if (cold && state.chaos.points > 0) {
+        cold = false;
+        if (count) return;
+        mesh.setMatrixAt(0, m.makeScale(0, 0, 0));
+        mesh.count = 1;
+        mesh.visible = true;
+        mesh.instanceMatrix.needsUpdate = true;
       }
     },
   };

@@ -9,7 +9,8 @@ export function addLamps(shader) {
   shader.uniforms.lamps = lamps;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying float vLamp;')
-    .replace('#include <color_vertex>', '#include <color_vertex>\nvLamp = color.b;');
+    // A car that is shut down has a lighter paint than the black one of the police: its lamps are off.
+    .replace('#include <color_vertex>', '#include <color_vertex>\nvLamp = color.b;\n#ifdef USE_INSTANCING_COLOR\nvLamp *= step( instanceColor.r, 0.05 );\n#endif');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform vec2 lamps;\nvarying float vLamp;')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ( vLamp > 0.75 ) totalEmissiveRadiance += vec3( 0.03, 0.12, 1.0 ) * lamps.y;\nelse if ( vLamp > 0.25 ) totalEmissiveRadiance += vec3( 0.26, 0.0, 0.0 ) * lamps.x;');

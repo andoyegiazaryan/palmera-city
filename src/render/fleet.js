@@ -9,7 +9,7 @@ import { createPool } from './crowd.js';
 import { addLamps } from './policeView.js';
 
 const ROOM = 14;                             // cars in the game at the same time, at most
-const POLICE = 4;                            // police cars at the same time, at most
+const POLICE = 8;                            // police cars at the same time, shut down ones too, at most
 const RETRY = 5000;                          // milliseconds until a car that could not be loaded is tried again
 const VIEW = Math.cos(1.12);
 const lerp = THREE.MathUtils.lerp;
@@ -67,7 +67,9 @@ export function createFleet(assets, state, height) {
     // Police cars have dark windows that nobody looks through: they are part of the body.
     model.glass = type === 'police' ? null : part('near', glass, false, most);
     model.wheel = part('wheel', solid, true, most * 4);
-    model.simple = part('far', solid, true, most);
+    // Police cars far away cast no real shadow, only the soft one on the ground.
+    model.simple = part('far', solid, type !== 'police', most);
+    model.cold = type === 'police';          // not on the graphics card yet
     group.add(model.group);
     models.set(type, model);
     ready[type] = true;
@@ -124,6 +126,19 @@ export function createFleet(assets, state, height) {
     slope.set(-Math.atan2(forward - back, front - rear), heading, Math.atan2(left - right, type.track * 2));
   }
 
+  // The number of the police car nearest to the camera, or -1.
+  function nearestPolice(eye) {
+    let best = -1;
+    let least = Infinity;
+    for (let i = 0; i < state.cars.length; i++) {
+      const car = state.cars[i];
+      if (!car.on || car.type !== 'police') continue;
+      const d = (car.x - eye.x) ** 2 + (car.z - eye.z) ** 2;
+      if (d < least) { least = d; best = i; }
+    }
+    return best;
+  }
+
   const screen = { position: new THREE.Vector3(), heading: 0 };
   return {
     group, ready, screen,
@@ -133,6 +148,7 @@ export function createFleet(assets, state, height) {
     update(alpha, dt, eye, look, level) {
       chooseModels();
       const mine = state.cars[state.players[0].car];
+      const closest = nearestPolice(eye);
       let dark = 0;
       for (const model of models.values()) if (model) model.near = model.far = model.wheels = 0;
       for (let i = 0; i < state.cars.length; i++) {
@@ -166,9 +182,10 @@ export function createFleet(assets, state, height) {
         flat.setFromEuler(slope);
         spot.set(0, 0.055, type.middle).applyMatrix4(own);
         spots.mesh.setMatrixAt(dark++, m.compose(spot, flat, size.set(type.half * 3.2, 1, type.length * 1.29)));
-        if (car !== mine && d > level.carDetail) {
+        // Of the police cars only the nearest one is drawn in detail: the others are simple, also up close.
+        if (car !== mine && (d > level.carDetail || (car.type === 'police' && i !== closest))) {
           set(model.simple, model.far++, own, paints[car.paint]);
-          if (d < level.shadowRange + 12) model.shadow = true;
+          if (car.type !== 'police' && d < level.shadowRange + 12) model.shadow = true;
           continue;
         }
         body.makeRotationFromEuler(tilt.set(lean.pitch, 0, -lean.roll)).premultiply(own);
@@ -186,6 +203,12 @@ export function createFleet(assets, state, height) {
       show(spots, dark);
       for (const model of models.values()) {
         if (!model) continue;
+        // With the first crime the police cars are drawn once, too small to see, so that the picture does not
+        // stop when the first one comes.
+        if (model.cold && state.chaos.points > 0) {
+          model.cold = false;
+          if (!model.near && !model.far) { model.pools.forEach(prepare); continue; }
+        }
         show(model.body.pool, model.near);
         if (model.glass) show(model.glass.pool, model.near);
         show(model.wheel.pool, model.wheels);
@@ -198,6 +221,13 @@ export function createFleet(assets, state, height) {
       screen.heading = lerp(p.heading, mine.heading, alpha);
     },
   };
+
+  function prepare({ mesh }) {
+    mesh.setMatrixAt(0, m.makeScale(0, 0, 0));
+    mesh.count = 1;
+    mesh.visible = true;
+    mesh.instanceMatrix.needsUpdate = true;
+  }
 
   function show({ mesh }, count) {
     mesh.count = count;

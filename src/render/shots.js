@@ -5,6 +5,7 @@ import { typeOf } from '../sim/types.js';
 
 export const PAINTS = [0x00a8c6, 0xe5007e, 0xff8a00, 0x7cc200, 0xffcf00, 0x6a35c9].map((hex) => new THREE.Color(hex));
 const SMOKE = new THREE.Color(0x4a4a4a);
+const DARK_SMOKE = new THREE.Color(0x242424);            // of a whole car
 const DROPS = 200;
 const MARK = new THREE.Color(0x1d1916);
 const SPARK = new THREE.Color(4, 1.9, 0.4);
@@ -242,6 +243,7 @@ export function createShots(cars, drones) {
     if (moving) place.matrix.premultiply(m.copy(placeOf(splat.owner, splat.on, alpha)).invert());
     place.on = splat.on;
     place.owner = splat.owner;
+    place.born = splat.owner?.born;
     splats.mesh.setColorAt(number % length, gun ? MARK : PAINTS[splat.color]);
     splats.place.setXY(number % length, gun ? 2 / 3 : (number % 2) / 3, (Math.floor(number / 2) % 2) * 0.5);
     splats.place.needsUpdate = splats.mesh.instanceColor.needsUpdate = true;
@@ -281,18 +283,31 @@ export function createShots(cars, drones) {
       for (painted = Math.max(painted, combat.painted - combat.splats.length); painted < combat.painted; painted++) stick(state, painted, alpha);
       for (ended = Math.max(ended, combat.ended - combat.hits.length); ended < combat.ended; ended++) burst(combat.hits[ended % combat.hits.length], amount);
 
-      // Drones that are shut down smoke a little.
+      // What is shut down smokes a little: drones, and police cars that guns stopped, with a spark now and then.
       smoke -= dt;
       if (smoke <= 0) {
         smoke = 0.09 / amount;
-        for (const d of state.drones) if (d.on && d.down > 0) drops.add(d.x, d.y + 0.35, d.z, (Math.random() - 0.5) * 0.5, 1.1, (Math.random() - 0.5) * 0.5, 0.65, 1.1, SMOKE, 0.4, -0.3);
+        const { drones } = state.police;
+        for (let i = 0; i < state.drones.length + drones.length; i++) {
+          const d = i < state.drones.length ? state.drones[i] : drones[i - state.drones.length];
+          if (d.on && d.down > 0) drops.add(d.x, d.y + 0.35, d.z, v(0.5), 1.1, v(0.5), 0.65, 1.1, SMOKE, 0.4, -0.3);
+        }
+        for (let i = 0; i < state.cars.length; i++) {
+          const car = state.cars[i];
+          if (!car.on || car.role !== 'wreck' || car.broken !== 'gun') continue;
+          const x = car.x + Math.sin(car.heading) * 1.3;
+          const z = car.z + Math.cos(car.heading) * 1.3;
+          // Thicker than the smoke of a small drone, so it is seen over a whole car.
+          for (let n = 0; n < 2; n++) drops.add(x + v(0.8), car.y + 0.9, z + v(0.8), v(0.4), 0.8 + Math.random() * 0.6, v(0.4), 1.1, 1.6, DARK_SMOKE, 0.58, -0.3);
+          if (Math.random() < 0.3) for (let n = 0; n < 6; n++) drops.add(x + v(1), car.y + 0.9, z + v(1), v(4), 2 + v(2), v(4), 0.07, 0.35, SPARK);
+        }
       }
       drops.update(dt);
 
       let any = false;
       for (let i = 0; i < stuck.length; i++) {
         const place = stuck[i];
-        if (place.owner && !place.owner.on) place.on = null;
+        if (place.owner && (!place.owner.on || place.owner.born !== place.born)) place.on = null;
         if (!place.on) splats.mesh.setMatrixAt(i, m.makeScale(0, 0, 0));
         else {
           any = true;
