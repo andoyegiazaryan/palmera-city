@@ -3,7 +3,7 @@ import { config } from '../config.js';
 // The numbers of every car type: config.car with the differences of the type.
 // circles: places of the round bumpers along the car, for hits.
 const table = {};
-for (const [name, own] of Object.entries(config.carTypes)) {
+for (const [name, own] of Object.entries({ ...config.carTypes, police: config.police.car })) {
   const type = { middle: 0, ...config.car, ...own, name };
   type.radius = type.half;
   const reach = type.length / 2 - type.radius;
