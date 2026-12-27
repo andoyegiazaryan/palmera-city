@@ -18,6 +18,7 @@
 #fire.fist svg > :not(.fist) { display: none; }
 #fire.fist .fist { display: block; }
 #fire.fist.held { background: var(--yellow); }
+#fire.away { visibility: hidden; }          /* a finger that is still on it is not lost */
 
 /* The hearts in a fight, where the stars are */
 #hearts { position: fixed; top: calc(var(--top) + 6px); left: 50%; transform: translateX(-50%); display: none; gap: 4px; pointer-events: none; }

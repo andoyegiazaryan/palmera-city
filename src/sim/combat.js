@@ -134,7 +134,7 @@ export function nextWeapon(weapon, ready) {
 function swap(player, input) {
   const taps = input.swaps - player.swaps;
   player.swaps = input.swaps;
-  if (player.driving) return;
+  if (player.driving || player.peace) return;
   const before = player.weapon;
   for (let i = 0; i < taps; i++) player.weapon = nextWeapon(player.weapon, input.weapons);
   if (player.weapon === before) return;
@@ -156,12 +156,18 @@ function aimAndFire(state, player, input, world, dt) {
   const tapped = input.fires > player.fires;
   player.fires = input.fires;
   player.wait = Math.max(0, player.wait - dt);
-  // Next to a thief, or down after a fight, the button does not shoot.
-  if (player.driving || player.fist || player.down >= 0) { player.target = -1; player.aiming = 0; player.asked = false; return; }
+  // Next to a thief, after a fight while the other one is still near, or down, the button does not shoot.
+  if (player.driving || player.fist || player.peace || player.down >= 0) {
+    player.target = -1; player.aiming = 0; player.asked = false;
+    player.stale = input.fire;
+    return;
+  }
+  // A button that was held all that time shoots only after it was let go.
+  player.stale &&= input.fire;
   player.target = findTarget(state, player, world);
   if (tapped) player.asked = true;
   const loaded = !input.weapons || input.weapons[player.weapon];
-  const firing = loaded && (input.fire || player.asked);
+  const firing = loaded && ((input.fire && !player.stale) || player.asked);
   player.aiming = firing ? c.aimTime : Math.max(0, player.aiming - dt);
   const enemy = enemies(state)[player.target];
   const up = player.y + c.muzzle.up;

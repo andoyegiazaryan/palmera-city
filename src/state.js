@@ -30,8 +30,10 @@ export function createPlayer(car) {
     jumps: 0, actions: 0, turned: 0, fires: 0, swaps: 0, // how much of the counted input was already used
     // target: number of the enemy that is marked, or -1. aiming: seconds left. wait: until the next shot. shots: fired so far.
     weapon: 'paint', target: -1, aiming: 0, wait: 0, pitch: 0, asked: false, shots: 0,
-    // The fist fight, see sim/thief.js. fist: the shoot button is a fist. punch, hurt, down: seconds since it began, or -1.
-    fist: false, punch: -1, punches: 0, queued: false, landedPunch: false, hurt: -1, down: -1, taps: 0,
+    // The fist fight, see sim/thief.js. fist: the shoot button is a fist. punch, hurt, down, cheer: seconds since it
+    // began, or -1. peace: no weapon, because somebody who has given up, or won, is still near. stale: the button has
+    // been held since then, so it does not shoot yet.
+    fist: false, punch: -1, punches: 0, queued: false, landedPunch: false, hurt: -1, down: -1, taps: 0, peace: false, stale: false, cheer: -1,
     prev: { x: 0, y: 0, z: 0, heading: 0, look: 0, view: 0 },
   };
 }

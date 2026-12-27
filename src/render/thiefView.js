@@ -53,7 +53,7 @@ export function createThiefView(load, moves, state, person) {
   function fists(player, dt) {
     const body = person.object.children.find((o) => o.getObjectByName('R_Hand'));
     if (!body) return;
-    const want = !player.driving && (player.fist || player.punch >= 0 || player.hurt >= 0) && !(player.down >= 0) ? 1 : 0;
+    const want = !player.driving && (player.fist || player.punch >= 0 || player.hurt >= 0 || player.cheer >= 0) && !(player.down >= 0) ? 1 : 0;
     closed += (want - closed) * Math.min(1, dt * 14);
     if (closed < 0.01) closed = 0;
     let close = hands.get(body);

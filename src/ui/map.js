@@ -227,9 +227,12 @@ export function createMap(city) {
         f.restore();
       };
       const player = state.players[0];
-      for (const m of state.marks ?? []) mark({ x: m.x, z: m.z, heading: 0 }, markDot(m.kind));
+      const dot = (m) => mark({ x: m.x, z: m.z, heading: 0 }, markDot(m.kind));
+      for (const m of state.marks ?? []) if (m.kind !== 'thief') dot(m);
       if (!player.driving) mark(state.cars[player.car], carDot);
       mark(bodyOf(state, player), arrow);
+      // A thief is always close to the player, so his dot lies on top of the arrow.
+      for (const m of state.marks ?? []) if (m.kind === 'thief') dot(m);
     },
   };
 }

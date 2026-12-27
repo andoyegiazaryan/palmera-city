@@ -23,7 +23,7 @@ export const createFight = () => ({
 // mode: come, taunt, stand, windup, swing, reel, sit, dizzy, getup, run. t: seconds in it.
 export const createThief = (x, y, z, heading) => ({
   ...createWalker(x, y, z, heading), on: true, kind: 'thief', mode: 'come', t: 0, age: 0, hits: 0, safe: 0,
-  next: 0, taunted: false, dodged: false, struck: false, far: 0, flee: 0, fleeX: 0, fleeZ: 0, fleeing: 0,
+  next: 0, done: false, taunted: false, dodged: false, struck: false, far: 0, flee: 0, fleeX: 0, fleeZ: 0, fleeing: 0,
   to: { x, z }, look: 0, stuck: 0, turn: 0,
 });
 
@@ -63,6 +63,11 @@ export function stepThief(state, input, world, dt) {
     if (FIGHTING[thief.mode] && Math.abs(thief.y - player.y) < 1.5 && d < nearest) { nearest = d; near = thief; }
   }
   punches(state, input, near, nearest, dt);
+  player.peace = keepsPeace(state);
+  if (player.peace) player.queued = false;
+  // Glad for a moment, unless he drives off or another one is already at him.
+  const another = near !== null && FIGHTING[near.mode] && nearest <= c.fist[1];
+  if (player.cheer >= 0 && (player.driving || another || (player.cheer += dt) >= c.cheer)) player.cheer = -1;
   if (player.hurt >= 0 && (player.hurt += dt) >= c.reel) player.hurt = -1;
   if (player.down >= 0 && (player.down += dt) >= c.down) player.down = -1;
   fight.since += dt;
@@ -297,7 +302,16 @@ function strike(state, thief, facing, far) {
   fight.lost++;
   player.down = 0;
   player.hurt = -1;
-  for (const other of fight.thieves) if (other.on) { to(other, 'run'); fight.rest = c.rest; }
+  for (const other of fight.thieves) if (other.on) { to(other, 'run'); other.done = true; fight.rest = c.rest; }
+}
+
+// The fight is over: nobody points a weapon at somebody who has given up, or goes after the winner with one. Only
+// when he is far enough is it back. With stars it is needed, so then only right next to him it is not.
+function keepsPeace(state) {
+  const c = config.thief;
+  const player = state.players[0];
+  const near = state.chaos.stars ? c.fist[1] : c.away;
+  return state.fight.thieves.some((t) => t.on && t.done && Math.hypot(t.x - player.x, t.z - player.z) < near);
 }
 
 // Away from the player, until nobody sees him any more.
@@ -345,6 +359,8 @@ function hit(state, thief) {
   thief.safe = c.punch.again;
   if (++thief.hits >= c.hits) {
     to(thief, 'sit');
+    thief.done = true;
+    state.players[0].cheer = 0;
     fight.won++;
     state.coins += c.coins;
     return;

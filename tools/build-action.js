@@ -967,6 +967,13 @@ const threatAt = (t) => {
   });
 };
 
+// Glad after a win: the right fist goes up and pumps twice. Only the upper body is used, so it stands up straight.
+const CHEER_DOWN = pose({
+  hips: [0, 0, 0], hipTurn: 0, hipLean: 0, chest: [0, 0, 0], head: [0, 0, 0],
+  handL: [0.27, 0.84, 0.03], elbowL: [1, 0, -0.4], palmL: [-1, 0, 0], handR: [-0.27, 0.84, 0.03], elbowR: [-1, 0, -0.4], palmR: [1, 0, 0],
+});
+const cheerAt = (height, out) => pose({ chest: [-4, 6, 0], head: [0, 12, 0], handR: [-0.34, height, out], elbowR: [-1, -0.4, 0], palmR: [0.3, 0, 1] }, CHEER_DOWN);
+
 // Each move: its time, and poses at some moments. It begins and ends where the next one can start.
 const MOVES_OF_A_FIGHT = {
   guard: [1.2, [[0, GUARD], [0.3, pose({ hips: [0.015, -0.085, 0.01], handL: [0.13, 1.355, 0.42], handR: [-0.14, 1.38, 0.28], chest: [-10, 11, 0] })],
@@ -1017,6 +1024,7 @@ const MOVES_OF_A_FIGHT = {
   dizzy: [2, Array.from({ length: 9 }, (_, i) => [i / 4, dizzyAt(i / 8)])],
   // While he comes and waits: the fist high beside his head, shaken twice a second. Seen from far away.
   threat: [1, Array.from({ length: 9 }, (_, i) => [i / 8, threatAt(i / 8)])],
+  cheer: [1.2, [[0, CHEER_DOWN], [0.22, cheerAt(1.9, 0.12)], [0.4, cheerAt(1.55, 0.24)], [0.58, cheerAt(1.92, 0.12)], [0.85, cheerAt(1.88, 0.14)], [1.2, CHEER_DOWN]]],
   getup: [1.35, [[0, dizzyAt(0)],
     [0.28, pose({ knees: 1.6, hips: [0, -0.73, -0.28], hipLean: 4, chest: [0, 36, 0], head: [0, 0, 0], handL: [0.34, 0.14, -0.2], handR: [-0.34, 0.16, -0.14], elbowR: [-0.8, 0.2, -0.8], palmR: [0, -1, 0], footL: [0.18, 0.02, 0], footR: [-0.2, -0.14, 0] }, SIT)],
     [0.62, pose({ hips: [0, -0.5, -0.16], hipTurn: -10, hipLean: 26, chest: [0, 34, 0], head: [0, -18, 0], handL: [0.24, 0.42, 0.18], elbowL: [1, -0.2, -0.3], palmL: [0, -1, 0], handR: [-0.3, 0.16, 0.12], elbowR: [-1, 0, -0.3], palmR: [0, -1, 0], footL: [0.17, 0.1, 0], turnL: -4, footR: [-0.19, -0.2, 0], turnR: -30, heelR: 30 })],

@@ -233,6 +233,8 @@ export const config = {
     heal: 8,                // the hearts come back after so long without a hit, longer than between two of his hits
     down: 1.75,             // the player sits and stands up again after a lost fight
     sit: 1.5, dizzy: 2, getup: 1.35,
+    away: 8,                // no weapon in the player's hands while somebody he has beaten, or lost to, is nearer
+    cheer: 1.5,             // how long the player is glad after a win
     coins: 20,              // for a won fight
     fine: 0.1,              // share of the coins for a lost one
     far: [12, 10],          // farther than this for so long, and he gives up

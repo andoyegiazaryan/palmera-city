@@ -34,7 +34,9 @@ function actOf(body, clock) {
     const name = body.punches % 2 ? 'punch_l' : 'punch_r';
     return { name, time: body.punch, stretch: c.punch.time };
   }
-  return body.fist ? { name: 'guard', time: clock } : null;
+  if (body.fist) return { name: 'guard', time: clock };
+  // Glad after a win, once the last punch is over.
+  return body.cheer >= 0 ? { name: 'cheer', time: Math.max(0, body.cheer - (c.punch.time - c.punch.impact)), upper: true } : null;
 }
 
 export function createMover(model, moves, female = false) {

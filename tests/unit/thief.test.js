@@ -281,6 +281,108 @@ describe('the fight', () => {
   });
 });
 
+describe('no weapon near somebody who has given up, or won', () => {
+  const far = (state) => Math.hypot(state.fight.thieves[0].x - state.players[0].x, state.fight.thieves[0].z - state.players[0].z);
+  // A fight that is about to end: one punch more, or one hit more.
+  function ending(how, weapon) {
+    const state = onFoot();
+    state.players[0].weapon = weapon;
+    const thief = thiefAt(state);
+    if (how === 'won') { thief.hits = c.hits - 1; thief.next = 99; }
+    else { state.fight.hearts = 1; thief.next = 0.1; }
+    return state;
+  }
+  const over = (state) => state.fight.won + state.fight.lost > 0;
+
+  for (const how of ['won', 'lost']) for (const weapon of Object.keys(config.combat.weapons)) {
+    test(`a fight ${how} with the ${weapon}: fast tapping shoots nothing until he is away, and nothing later`, () => {
+      const state = ending(how, weapon);
+      const [player] = state.players;
+      const keys = input();
+      let near = 0;
+      let step = 0;
+      run(state, keys, 40, () => {
+        if (step++ % 4 === 0 && (!over(state) || player.fist || player.peace)) tap(keys);
+        if (step % 30 === 0 && player.peace) keys.swaps++;
+        if (over(state) && state.fight.thieves[0].on && far(state) < c.away - 0.2) { near++; assert.equal(player.peace, true); }
+        return !over(state) || player.peace || player.fist || player.punch >= 0;
+      });
+      assert.ok(over(state));
+      assert.ok(near > 60, `${near}`);
+      assert.equal(player.peace, false);
+      assert.ok(!state.fight.thieves[0].on || far(state) >= c.away - 0.1);
+      assert.equal(state.combat.fired, 0);
+      assert.equal(player.queued, false);
+      run(state, keys, 3);
+      assert.equal(state.combat.fired, 0, 'no tap was kept');
+      assert.equal(player.weapon, weapon);
+      tap(keys);
+      run(state, keys, 1);
+      assert.equal(state.combat.fired, 1, 'and it shoots again');
+    });
+  }
+
+  test('a button held all that time shoots only after it was let go', () => {
+    const state = ending('won', 'paint');
+    const [player] = state.players;
+    const keys = input({ fire: true });
+    keys.fires++;
+    run(state, keys, 1);
+    tap(keys);
+    run(state, keys, 30, () => !over(state) || player.peace);
+    assert.equal(player.peace, false);
+    run(state, keys, 2);
+    assert.equal(state.combat.fired, 0);
+    keys.fire = false;
+    run(state, keys, 0.1);
+    keys.fire = true;
+    run(state, keys, 1);
+    assert.ok(state.combat.fired > 0);
+  });
+
+  test('walking away from the sitting thief brings the weapon back', () => {
+    const state = ending('won', 'paint');
+    const [player] = state.players;
+    const keys = input();
+    tap(keys);
+    run(state, keys, 1);
+    keys.moveY = -1;
+    run(state, keys, 6, () => player.peace);
+    assert.equal(player.peace, false);
+    const thief = state.fight.thieves[0];
+    assert.ok(thief.mode === 'sit' || thief.mode === 'dizzy', thief.mode);
+    assert.ok(far(state) >= c.away - 0.1);
+  });
+
+  test('with stars it is back as soon as he is not right next to him', () => {
+    const state = ending('won', 'paint');
+    const [player] = state.players;
+    const keys = input({ police: 0 });
+    tap(keys);
+    run(state, keys, 0.5);
+    Object.assign(state.chaos, { stars: 2, points: 30, since: state.time });
+    run(state, keys, 0.1);
+    assert.equal(player.peace, true);
+    keys.moveY = -1;
+    run(state, keys, 2, () => player.peace);
+    assert.equal(player.peace, false);
+    assert.ok(far(state) < c.away - 2, `${far(state)}`);
+  });
+
+  test('he is glad for a moment after a win, and not after a loss', () => {
+    for (const how of ['won', 'lost']) {
+      const state = ending(how, 'paint');
+      const keys = input();
+      if (how === 'won') tap(keys);
+      run(state, keys, 10, () => !over(state));
+      run(state, keys, 0.5);
+      assert.equal(state.players[0].cheer >= 0, how === 'won', how);
+      run(state, keys, c.cheer);
+      assert.equal(state.players[0].cheer, -1);
+    }
+  });
+});
+
 describe('when a thief comes', () => {
   // Waits on foot. Returns the thieves that came, with what was true at that moment.
   function wait(state, how, seconds) {

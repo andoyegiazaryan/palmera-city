@@ -14,12 +14,16 @@ export function createHud() {
   let weapon = null;
   let choice = false;
   let punching = false;
+  let away = false;
 
   // Only shown when there is another weapon to take.
   function showWeapon(player, ready) {
-    const more = !player.driving && !player.fist && nextWeapon(player.weapon, ready) !== player.weapon;
+    const more = !player.driving && !player.fist && !player.peace && nextWeapon(player.weapon, ready) !== player.weapon;
     if (more !== choice) { choice = more; button.classList.toggle('on', more); }
     if (player.fist !== punching) { punching = player.fist; fire.classList.toggle('fist', punching); }
+    // After a fight there is nothing to shoot at for a moment, so there is no button.
+    const peace = !player.driving && !player.fist && player.peace;
+    if (peace !== away) { away = peace; fire.classList.toggle('away', away); }
     if (player.weapon === weapon) return;
     weapon = player.weapon;
     fire.classList.toggle('gun', Boolean(config.combat.weapons[weapon].gun));
