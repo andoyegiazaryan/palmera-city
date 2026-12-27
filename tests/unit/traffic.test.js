@@ -207,11 +207,11 @@ describe('traffic', () => {
       for (let i = 0; i < 600 && !others(state).length; i++) stepWorld(state, controls, world, dt);
       const next = others(state)[round % others(state).length];
       Object.assign(next, { vx: 0, vz: 0 });
-      Object.assign(player, { x: next.x + Math.cos(next.heading) * 1.5, z: next.z - Math.sin(next.heading) * 1.5, vx: 0, vz: 0 });
+      Object.assign(player, { x: next.x + Math.cos(next.heading) * 1.5, z: next.z - Math.sin(next.heading) * 1.5, y: next.y, vx: 0, vz: 0 });
       stepWorld(state, controls, world, dt);
       controls.actions++;
       for (let i = 0; i < 5; i++) stepWorld(state, controls, world, dt);
-      assert.equal(player.driving, true, `round ${round}`);
+      assert.equal(player.driving, true, `round ${round}, the car is at ${next.x.toFixed(0)}, ${next.y.toFixed(1)}, ${next.z.toFixed(0)}`);
       assert.equal(state.cars[player.car].role, 'player');
       assert.ok(state.cars[player.car].on);
       taken.add(state.cars[player.car].type);

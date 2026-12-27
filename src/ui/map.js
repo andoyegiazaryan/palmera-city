@@ -1,6 +1,7 @@
 // The small map while playing, and the full map in the pause menu. Both use one picture of the
 // city, drawn once from the city data. North (-z) is up.
 import { config } from '../config.js';
+import { shapeOutline } from '../data/shape.js';
 import { bodyOf } from '../state.js';
 
 const COLORS = {
@@ -63,13 +64,19 @@ function drawCity(city, scale) {
   };
   roads(COLORS.road);
   roads(COLORS.line, 0.7);
+  const shape = (points) => { g.beginPath(); points.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.fill(); };
   g.fillStyle = COLORS.block;
   for (const b of city.blocks) {
+    if (b.shape) { shape(shapeOutline(b.shape, 0, 4)); continue; }
     g.beginPath();
     g.roundRect ? g.roundRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, typeof b.corner === 'number' ? b.corner : [2, 3, 0, 1].map((i) => b.corner[i])) : g.rect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d);
     g.fill();
   }
-  for (const a of city.areas) fill(COLORS[a.style] ?? COLORS.path, a.x, a.z, a.w, a.d);
+  for (const a of city.areas) {
+    g.fillStyle = COLORS[a.style] ?? COLORS.path;
+    if (a.points) shape(a.points);
+    else fill(g.fillStyle, a.x, a.z, a.w, a.d);
+  }
   for (const p of city.pools) fill(COLORS.pool, p.x, p.z, p.w, p.d);
   dots(COLORS.pool, city.fountains.map((f) => [f.x, f.z, f.r]), 1);
   g.strokeStyle = COLORS.hedge;

@@ -1,5 +1,6 @@
 // Turns designs and a layout into pieces with positions in the city.
 import { config } from '../config.js';
+import { boxOf, clip, clipLine, roundShape, shapeDistance } from './shape.js';
 
 const LISTS = ['blocks', 'areas', 'buildings', 'containers', 'fountains', 'ramps', 'walls', 'rails', 'hedges', 'pools', 'palms', 'trees', 'lamps', 'props', 'smash'];
 
@@ -9,8 +10,51 @@ const AWNINGS = [[0.60, 0.14, 0.10], [0.12, 0.30, 0.42], [0.16, 0.36, 0.20], [0.
 const SIDES = ['s', 'e', 'n', 'w'];                  // in the order of quarter turns
 const clean = (v) => Math.round(v * 1e4) / 1e4;
 
+// A diagonal street through a block: the sidewalks get a new shape, and what stands in the way is taken out.
+// cut: direction of the street. palms: with palms and benches beside it
+const HALF = 8;                 // half the width of the street
+const WALK = 4.5;               // its sidewalks
+function cutPiece(piece, cut) {
+  const { x, z } = piece;
+  const line = { x, z, dx: cut.dx, dz: cut.dz };
+  const [nx, nz] = [-cut.dz, cut.dx];
+  const side = (px, pz) => (px - x) * nx + (pz - z) * nz;
+  const halves = (r, free) => [1, -1].map((s) => clip(
+    [[r.x + r.w / 2, r.z + r.d / 2], [r.x - r.w / 2, r.z + r.d / 2], [r.x - r.w / 2, r.z - r.d / 2], [r.x + r.w / 2, r.z - r.d / 2]],
+    nx * s, nz * s, (x * nx + z * nz) * s + free,
+  )).filter((points) => points.length > 2);
+  piece.blocks = piece.blocks.flatMap((b) => halves(b, HALF).map((points) => ({ ...boxOf(points), shape: roundShape(points, (angle) => (angle < 1.2 ? 2.5 : b.corner)) })));
+  piece.areas = piece.areas.flatMap((a) => halves(a, HALF + WALK).map((points) => ({ ...a, ...boxOf(points), points })));
+  // Houses that are too close move back a little.
+  for (const h of piece.buildings) {
+    const s = side(h.x, h.z);
+    const push = HALF + WALK + 1.5 + (h.w * Math.abs(nx) + h.d * Math.abs(nz)) / 2 - Math.abs(s);
+    if (push > 0) { h.x += nx * Math.sign(s) * push; h.z += nz * Math.sign(s) * push; }
+  }
+  // free: distance to the curb of the new street
+  const stays = (px, pz, free) => Math.abs(side(px, pz)) > HALF + free && piece.blocks.some((b) => shapeDistance(b.shape, px, pz) < -0.7);
+  piece.stays = (px, pz, free) => stays(px, pz, free) || (Math.max(Math.abs(px - x), Math.abs(pz - z)) > 50 && Math.abs(side(px, pz)) > HALF + 14);
+  const clear = (px, pz) => piece.buildings.every((h) => Math.abs(px - h.x) > h.w / 2 + 2.2 || Math.abs(pz - h.z) > h.d / 2 + 2.2);
+  for (const name of ['palms', 'trees']) piece[name] = piece[name].filter(([px, pz]) => stays(px, pz, WALK + 1) && clear(px, pz));
+  piece.lamps = piece.lamps.filter(([px, pz]) => stays(px, pz, 2));
+  piece.props = piece.props.filter((p) => stays(p.x, p.z, 3));
+  piece.containers = piece.containers.filter((c) => stays(c.x, c.z, WALK + 3.6));
+  piece.ramps = piece.ramps.filter((r) => stays(r.x, r.z, WALK + 14));
+  piece.hedges = piece.hedges.flatMap((h) => clipLine(h.from, h.to, line, HALF + WALK).map(([from, to]) => ({ ...h, from, to })));
+  // New things beside the street. at: along it, and from its middle to one side
+  const at = (along, across) => [clean(x + cut.dx * along + nx * across), clean(z + cut.dz * along + nz * across)];
+  for (const s of [-1, 1]) {
+    const face = Math.atan2(-nx * s, -nz * s);
+    for (const a of [-39, -13, 13, 39]) piece.lamps.push([...at(a + s * 3, s * (HALF + 0.9)), face]);
+    if (!cut.palms) continue;
+    for (let i = 0; i < 6; i++) piece.palms.push([...at(-45 + i * 18, s * (HALF + 2.1)), 0.92 + ((i * 7) % 6) * 0.03, i * 1.7 + s]);
+    for (const a of [-27, 27]) { const [px, pz] = at(a, s * (HALF + 3.6)); piece.props.push({ model: 'bench', x: px, z: pz, angle: face }); }
+  }
+  piece.diagonal = line;
+}
+
 // turn: quarter turns to the left, seen from above. mirror: left and right are swapped first.
-function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) {
+function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0, cut = null }) {
   const at = (px, pz) => {
     let [a, b] = [mirror ? -px : px, pz];
     for (let i = 0; i < turn; i++) [a, b] = [b, -a];
@@ -62,6 +106,7 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
       return out;
     }),
   };
+  if (cut) cutPiece(piece, cut);
   // Everything of this piece lies in here. Used to measure how far away it is.
   const all4 = piece.blocks.map((k) => ({ x0: k.x - k.w / 2, x1: k.x + k.w / 2, z0: k.z - k.d / 2, z1: k.z + k.d / 2 }));
   if (piece.ground) all4.push(piece.ground);
@@ -72,10 +117,10 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
     z0: Math.min(...all4.map((k) => k.z0)), z1: Math.max(...all4.map((k) => k.z1)),
   };
   // Things on the sidewalk stand higher than things on the road.
-  const raised = (s) => piece.blocks.some((k) => Math.abs(s.x - k.x) < k.w / 2 && Math.abs(s.z - k.z) < k.d / 2);
+  const raised = (s) => piece.blocks.some((k) => (k.shape ? shapeDistance(k.shape, s.x, s.z) < 0 : Math.abs(s.x - k.x) < k.w / 2 && Math.abs(s.z - k.z) < k.d / 2));
   // Plants outside the sidewalks stand on the grass.
   piece.raised = raised;
-  piece.smash = all('smash', turned).map((s) => ({ ...s, piece: id, y: (s.y ?? 0) + (raised(s) ? config.world.curb : 0) }));
+  piece.smash = all('smash', turned).filter((s) => !cut || piece.stays(s.x, s.z, 1.5)).map((s) => ({ ...s, piece: id, y: (s.y ?? 0) + (raised(s) ? config.world.curb : 0) }));
   piece.solids = solidsOf(piece);
   return piece;
 }

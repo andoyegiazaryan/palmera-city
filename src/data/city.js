@@ -723,19 +723,20 @@ const designs = {
 // size: from the middle of the city to the middle line of the outer streets.
 const size = 480;
 // The blocks, from the north-west to the south-east. After the name: quarter turns, and m for mirrored.
+// \ and / at the end: a diagonal street goes through this block.
 // Rules: a block is never next to its copy, and two downtown blocks do not even touch at a corner,
 // because their brick houses have the most details. The two western columns look at the sea.
 // For now church and alleys in the first row stand where the stadium comes, and the square in the
 // middle where the tallest tower comes.
 const plan = [
   ['beachhotels 0', 'cafes 2m', 'church 2', 'alleys 1m', 'villas 0', 'homes 3m', 'terraces 2', 'villas 1m'],
-  ['market 2m', 'beachhotels 0', 'downtown 1', 'shopping 0m', 'offices 3', 'park 0m', 'villas 3', 'homes 2m'],
-  ['cafes 0', 'market 0', 'shopping 2', 'offices 1m', 'downtown 0', 'terraces 1m', 'park 0', 'villas 3m'],
-  ['beachhotels 2m', 'cafes 0', 'downtown 3', 'square 0m', 'park 3', 'homes 2m', 'terraces 1', 'park 0m'],
+  ['market 2m', 'beachhotels 0', 'downtown 1', 'shopping 0m', 'offices 3', 'park 0m\\', 'villas 3', 'homes 2m'],
+  ['cafes 0', 'market 0', 'shopping 2', 'offices 1m', 'downtown 0', 'terraces 1m', 'park 0\\', 'villas 3m'],
+  ['beachhotels 2m', 'cafes 0', 'downtown 3', 'square 0m', 'park 3', 'homes 2m', 'terraces 1', 'park 0m\\'],
   ['market 0', 'beachhotels 2m', 'offices 2', 'shopping 1m', 'downtown 0', 'square 3m', 'homes 2', 'terraces 1m'],
-  ['cafes 2m', 'market 2m', 'alleys 3', 'square 2m', 'church 1', 'coveredmarket 0m', 'warehouses 3', 'containers 2m'],
-  ['alleys 2', 'church 1m', 'coveredmarket 0', 'alleys 3m', 'containers 2', 'warehouses 1m', 'containers 0', 'warehouses 3m'],
-  ['square 3', 'coveredmarket 2m', 'alleys 1', 'church 0m', 'warehouses 3', 'containers 2m', 'warehouses 1', 'containers 0m'],
+  ['cafes 2m', 'market 2m', 'alleys 3', 'square 2m', 'church 1', 'coveredmarket 0m', 'warehouses 3', 'containers 2m/'],
+  ['alleys 2', 'church 1m', 'coveredmarket 0', 'alleys 3m', 'containers 2', 'warehouses 1m', 'containers 0/', 'warehouses 3m'],
+  ['square 3', 'coveredmarket 2m', 'alleys 1', 'church 0m', 'warehouses 3', 'containers 2m/', 'warehouses 1', 'containers 0m'],
 ];
 const steps = plan.map((_, i) => -size + 60 + i * 120);
 
@@ -849,6 +850,16 @@ const along = (name, side, design, sign, colors, at) => steps.map((v, i) => {
   return { id: `${name}-${i + 1}`, design: gate === undefined ? kind : `${kind}Gate`, ...at(v), mirror: gate !== undefined && (gate > v ? 1 : -1) !== sign, colors: colors + i };
 });
 
+// Park Avenue goes through three parks from the villas down to the ring road, Harbor Road through the port.
+const cutOf = (how, design) => {
+  const way = how.endsWith('\\') ? 1 : how.endsWith('/') ? -1 : 0;
+  return way && { dx: Math.SQRT1_2 * way, dz: Math.SQRT1_2, palms: design === 'park' };
+};
+const diagonals = [
+  { from: [120, -360], to: [size, 0], width: 16, kind: 'diagonal' },
+  { from: [size, 120], to: [120, size], width: 16, kind: 'diagonal' },
+];
+
 const copies = {};
 const layout = [
   ...plan.flatMap((line, j) => line.map((text, i) => {
@@ -856,7 +867,7 @@ const layout = [
     // Every copy has other wall colors and small details.
     const colors = copies[design] ?? 0;
     copies[design] = colors + 1;
-    return { id: `${design}-${colors + 1}`, design, x: steps[i], z: steps[j], turn: Number(how[0]), mirror: how[1] === 'm', colors };
+    return { id: `${design}-${colors + 1}`, design, x: steps[i], z: steps[j], turn: Number(how[0]), mirror: how[1] === 'm', colors, cut: cutOf(how, design) };
   })),
   ...along('north', 'north', () => 'edge', 1, 0, (v) => ({ x: v, z: -size - 27, turn: 0 })),
   ...along('east', 'east', () => 'edge', 1, 2, (v) => ({ x: size + 27, z: v, turn: 3 })),
@@ -880,7 +891,7 @@ const lines = [-size, ...steps.map((v) => v + 60)];
 const roads = lines.flatMap((v) => [
   { from: [doors.west.includes(v) ? -size - 55 : -size, v], to: [doors.east.includes(v) ? size + 110 : size, v], width: 20, kind: 'street' },
   { from: [v, doors.north.includes(v) ? -size - 110 : -size], to: [v, doors.south.includes(v) ? size + 55 : size], width: 20, kind: 'street' },
-]).concat(ring.roads, lane.roads);
+]).concat(diagonals, ring.roads, lane.roads);
 
 export const city = place({
   spawn: { x: 40, z: -5.4, heading: W },

@@ -138,6 +138,12 @@ export class MeshBuilder {
     });
   }
 
+  // Flat shape on the ground without dents. points: [x, z] pairs, clockwise seen from above
+  sheet(points, y, scale, tint) {
+    const list = points.toReversed();
+    this.polygon(list.map(([x, z]) => [x, y, z]), UP, list.map(([x, z]) => [x / scale, -z / scale]), tint);
+  }
+
   // Flat shape around a middle. points: [x, z] pairs. scale: meters per texture tile
   fan(x, z, points, y, scale, tint) {
     const at = this.corner(x, y, z, UP, x / scale, -z / scale, tint[0], tint[1], tint[2]);

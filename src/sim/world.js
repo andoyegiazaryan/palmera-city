@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
+import { shapeDistance } from '../data/shape.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
 import { createPaths } from './paths.js';
 import { stepPeople } from './people.js';
@@ -12,6 +13,7 @@ import { driveTraffic, stepTraffic } from './traffic.js';
 
 // Distance to a block's outline: negative inside. The corners are rounded.
 export function blockDistance(block, x, z) {
+  if (block.shape) return shapeDistance(block.shape, x, z);
   const corner = typeof block.corner === 'number' ? block.corner : block.corner[z > block.z ? (x > block.x ? 0 : 1) : x > block.x ? 3 : 2];
   const hw = block.w / 2 - corner;
   const hd = block.d / 2 - corner;
@@ -30,6 +32,15 @@ export function rampHeight(ramp, x, z) {
   const along = dx * sin + dz * cos;
   if (Math.abs(across) > ramp.w / 2 || Math.abs(along) > ramp.d / 2) return -1;
   return (along / ramp.d + 0.5) * ramp.h;
+}
+
+// True when a point is in a shape without dents.
+function inShape(points, x, z) {
+  for (let i = 0; i < points.length; i++) {
+    const [p, q] = [points[i], points[(i + 1) % points.length]];
+    if ((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0]) < 0) return false;
+  }
+  return true;
 }
 
 // True when a point is in a turned box {x, z, w, d, angle}.
@@ -83,7 +94,7 @@ export function createWorld(city) {
 
   return {
     grid,
-    paths: createPaths(city.blocks, pushWalker),
+    paths: createPaths(city.blocks, pushWalker, city.roads),
     roads: createRoads(city.roads),
     hill,
     groundHeight: (x, z) => flat(x, z) + hill(x, z) + Math.max(0, ramp(x, z)),
@@ -98,7 +109,7 @@ export function createWorld(city) {
       let grass = false;
       for (let i = 0; i < areas.length; i++) {
         const a = areas[i];
-        if (Math.abs(x - a.x) >= a.w / 2 || Math.abs(z - a.z) >= a.d / 2) continue;
+        if (Math.abs(x - a.x) >= a.w / 2 || Math.abs(z - a.z) >= a.d / 2 || (a.points && !inShape(a.points, x, z))) continue;
         if (a.style !== 'grass') return false;
         grass = true;
       }

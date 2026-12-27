@@ -69,6 +69,42 @@ function corners(d, half, height, draw) {
   }
 }
 
+// Yellow lines in the middle and, on wide roads, white dashes between the lanes.
+function writeLanes(part, half, height, b) {
+  for (const s of [-0.16, 0.16]) strip(part, s - 0.06, s + 0.06, LINE, height, flat(b, PAINT, YELLOW));
+  if (half < 7) return;
+  for (const s of [-3.6, 3.6]) {
+    for (let v = part[0].s + 2; v + 3 <= part.at(-1).s; v += 7.5) strip([along(part, v), along(part, v + 3)], s - 0.06, s + 0.06, LINE, height, flat(b, PAINT, WHITE));
+  }
+}
+
+// Crosswalk at one place of the road.
+function writeZebra(p, half, height, b) {
+  const bars = Math.floor((half - 0.8) / 1.02);
+  const bar = [-1.5, 1.5].map((v) => ({ ...p, x: p.x + p.rz * v, z: p.z - p.rx * v }));
+  for (let i = -bars; i <= bars; i++) strip(bar, i * 1.02 - 0.26, i * 1.02 + 0.26, LINE, height, flat(b, PAINT, WHITE));
+}
+
+// Lines on the part of a diagonal street inside one block. mouth: how far the crossings reach into it
+const level = () => 0;
+export function writeDiagonal({ diagonal: { x, z, dx, dz } }, mouth, b) {
+  const half = 8;
+  const at = (s) => ({ x: x + dx * s, z: z + dz * s, rx: -dz, rz: dx, s });
+  const end = 60 * Math.SQRT2 - mouth;
+  writeLanes([at(5.6 - end), at(end - 5.6)], half, level, b);
+  for (const way of [-1, 1]) {
+    writeZebra(at(way * (end - 3.2)), half, level, b);
+    // Stop line in the lanes that drive towards the crossing.
+    const [near, far] = way > 0 ? [0.3, half - 0.6] : [0.6 - half, -0.3];
+    strip([at(way * (end - 5.5) - 0.22), at(way * (end - 5.5) + 0.22)], near, far, LINE, level, flat(b, PAINT, WHITE));
+  }
+}
+
+export function writeDiagonalWear({ diagonal: { x, z, dx, dz } }, b) {
+  const end = 60 * Math.SQRT2;
+  writeWear([-end, end].map((s) => ({ x: x + dx * s, z: z + dz * s, rx: -dz, rz: dx, s })), 16, level, b, 22.5);
+}
+
 // Surface and lines, which can be seen from far away.
 export function writeRing({ track }, out) {
   const { line, width, doors, zebras, height, mouth } = track;
@@ -99,24 +135,14 @@ export function writeRing({ track }, out) {
   const crossings = [...doors.map((d) => [d.s - 13, d.s + 13]), ...zebras.map((s) => [s - 5.4, s + 5.4])];
   if (mouth) crossings.push([0, 16], [line.at(-1).s - 7, line.at(-1).s]);
   for (const part of open(line, crossings)) {
-    for (const s of [-0.16, 0.16]) cover(part, s - 0.06, s + 0.06, LINE, paint(YELLOW));
-    if (half < 7) continue;
-    for (const s of [-3.6, 3.6]) {
-      for (let v = part[0].s + 2; v + 3 <= part.at(-1).s; v += 7.5) cover([along(part, v), along(part, v + 3)], s - 0.06, s + 0.06, LINE, paint(WHITE));
-    }
+    writeLanes(part, half, height, out.paint);
   }
   // Lines at the edges. The one on the city side stops where streets come in.
   const edge = half - 0.45;
   const gaps = mouth ? [[0, mouth], [line.at(-1).s - ROUND, line.at(-1).s]] : [];
   for (const part of open(line, gaps)) cover(part, -edge - 0.08, -edge + 0.08, LINE, paint(WHITE));
   for (const part of open(line, [...gaps, ...doors.map((d) => [d.s - d.half - 7, d.s + d.half + 7])])) cover(part, edge - 0.08, edge + 0.08, LINE, paint(WHITE));
-  for (const s of zebras) {
-    const p = along(line, s);
-    for (let i = -7; i <= 7; i++) {
-      const bar = [-1.5, 1.5].map((v) => ({ ...p, x: p.x + p.rz * v, z: p.z - p.rx * v }));
-      cover(bar, i * 1.02 - 0.26, i * 1.02 + 0.26, LINE, paint(WHITE));
-    }
-  }
+  for (const s of zebras) writeZebra(along(line, s), half, height, out.paint);
   for (const d of doors) {
     const mark = (a, b, l, r, color) => cover(doorLine(d, a, b), l, r, LINE, paint(color));
     mark(half + 1.6, half + 2.04, -d.half + 0.6, -0.3, WHITE);
@@ -129,12 +155,15 @@ export function writeRing({ track }, out) {
 }
 
 // Dark tracks of tires and dirt at the edges, for close by.
-export function writeRingWear({ track }, b) {
-  const { line, width, height } = track;
+export const writeRingWear = ({ track }, b) => writeWear(track.line, track.width, track.height, b);
+
+// curb: the dirt at the edges begins so far from both ends
+function writeWear(line, width, height, b, curb = 0) {
+  const edges = curb ? [along(line, line[0].s + curb), along(line, line.at(-1).s - curb)] : line;
   const band = (middle, reach, dark, y) => {
     for (const s of [-1, 1]) {
       const alpha = s > 0 ? [dark, 0, 0, dark] : [0, dark, dark, 0];
-      strip(line, middle + (s > 0 ? 0 : -reach), middle + (s > 0 ? reach : 0), y, height, flat(b, 2.5, [0.25, 0.25, 0.25], [1, 1, 1, 1], alpha));
+      strip(Math.abs(middle) === width / 2 ? edges : line, middle + (s > 0 ? 0 : -reach), middle + (s > 0 ? reach : 0), y, height, flat(b, 2.5, [0.25, 0.25, 0.25], [1, 1, 1, 1], alpha));
     }
   };
   for (const s of [-1, 1]) {

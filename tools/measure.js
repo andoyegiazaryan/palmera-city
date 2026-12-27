@@ -31,6 +31,8 @@ const result = await page.evaluate(async ([part, parts]) => {
   for (let x = -city.size; x <= city.size; x += 120) {
     for (let z = -city.size; z <= city.size; z += 120) places.push([x, z], [x + 5, z + 60], [x + 60, z - 5]);
   }
+  // The diagonal streets, in the middle of the blocks and just before the crossings.
+  for (const { diagonal: d } of city.pieces) if (d) for (const s of [-50, 0, 50]) places.push([d.x + d.dx * s - d.dz * 5.4, d.z + d.dz * s + d.dx * 5.4]);
   // Every 100 m of the ring road, in the lane next to the city.
   const { points } = city.ring;
   for (let i = 0; i < points.length; i += 50) places.push([points[i].x + points[i].rx * 5.4, points[i].z + points[i].rz * 5.4]);

@@ -147,7 +147,7 @@ test('two downtown blocks never touch, not even at a corner', () => {
 
 test('every one of the 16 designs is used, and every block has its own name', () => {
   const count = {};
-  for (const p of city.pieces.filter((p) => p.blocks.some((b) => b.w === 100 && b.d === 100))) count[p.id.split('-')[0]] = (count[p.id.split('-')[0]] ?? 0) + 1;
+  for (const p of city.pieces.filter((p) => p.ground && p.ground.x1 - p.ground.x0 === 120 && p.ground.z1 - p.ground.z0 === 120)) count[p.id.split('-')[0]] = (count[p.id.split('-')[0]] ?? 0) + 1;
   assert.equal(Object.keys(count).length, 16);
   for (const [design, n] of Object.entries(count)) assert.ok(n >= 3 && n <= 5, `${design}: ${n}`);
   assert.equal(new Set(city.pieces.map((p) => p.id)).size, city.pieces.length);

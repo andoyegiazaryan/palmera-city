@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { churchTower } from '../data/place.js';
+import { shapeOutline } from '../data/shape.js';
 import { MeshBuilder, Numbers, random } from './mesh.js';
 import { doorLine, strip } from './ring.js';
 import { sidesOf } from './sides.js';
@@ -93,6 +94,12 @@ class DistantBuilder extends MeshBuilder {
 
   flat(x0, z0, x1, z1, y, color) {
     this.face([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], color);
+  }
+
+  // Flat shape without dents. points: [x, z] pairs, clockwise seen from above
+  sheet(points, y, color) {
+    const p = points.toReversed().map(([x, z]) => [x, y, z]);
+    for (let i = 1; i + 1 < p.length; i += 2) this.face(p[0], p[i], p[i + 1], p[Math.min(i + 2, p.length - 1)], [0, 1, 0], color);
   }
 
   // Box along the line from one point to another.
@@ -339,9 +346,11 @@ export function buildFar(city) {
       for (const part of paved) strip(part, -17.6, -width / 2, -0.012, height, paint(PAVERS.map((v, k) => v * [1.42, 1.62, 1.66][k])));
       for (const d of doors) if (d.length) strip(doorLine(d, width / 2, d.length), -d.half, d.half, -0.016, height, paint(ASPHALT));
     }
-    for (const k of piece.blocks) b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, SIDEWALK);
+    for (const k of piece.blocks) if (k.shape) b.sheet(shapeOutline(k.shape, 0, 2), curb - 0.05, SIDEWALK); else b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, SIDEWALK);
     piece.areas.forEach((a, i) => {
-      b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, curb - 0.03 + i * 0.004, a.style === 'pavers' ? PAVERS.map((v, k) => v * (a.tint?.[k] ?? 1)) : { grass: GRASS, path: PATH }[a.style] ?? ASPHALT);
+      const [y, color] = [curb - 0.03 + i * 0.004, a.style === 'pavers' ? PAVERS.map((v, k) => v * (a.tint?.[k] ?? 1)) : { grass: GRASS, path: PATH }[a.style] ?? ASPHALT];
+      if (a.points) b.sheet(a.points, y, color);
+      else b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, y, color);
     });
     for (const house of piece.buildings) b.house(house, { inset: 0.4 });
     for (const c of piece.containers) b.crate(c, 0.15);

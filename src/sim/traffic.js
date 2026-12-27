@@ -85,7 +85,7 @@ function appear(state, input, world, x, z) {
   const number = near[Math.floor(random(state) * near.length)];
   const e = edges[number];
   // Not on a crossing. On the short edges of a curve everywhere.
-  const s = e.length > e.half * 2 + 24 ? e.half + 8 + random(state) * (e.length - e.half * 2 - 24) : (0.2 + random(state) * 0.6) * e.length;
+  const s = e.length > e.enter + e.leave + 24 ? e.leave + 8 + random(state) * (e.length - e.enter - e.leave - 24) : (0.2 + random(state) * 0.6) * e.length;
   const { x: px, z: pz, heading } = point(e, s, e.lane, spot);
   const d = Math.hypot(px - x, pz - z);
   if (state.time < 1 ? d < 28 || d > c.leave : d < c.appear[0] || d > c.far + 15) return false;
@@ -167,7 +167,7 @@ export function driveTraffic(state, index, world, dt) {
   let pace = car.pace;
   if (Math.abs(side) > 0.35) pace = Math.min(pace, c.turnSpeed);
   if (way && !way.straight) pace = Math.min(pace, Math.sqrt(c.turnSpeed ** 2 + 2 * c.slowdown * Math.max(0, way.at - 7 - s)));
-  const stopAt = e.length - e.half - 6 - type.length / 2;
+  const stopAt = e.length - e.enter - 6 - type.length / 2;
   const room = roomAhead(state, car, type, tx / far, tz / far);
   if (!mayCross(state, index, car, world, e, s, stopAt, room < 12 && behind)) pace = Math.min(pace, Math.sqrt(2 * c.slowdown * Math.max(0, stopAt - s)));
   const free = pace;
@@ -209,7 +209,7 @@ function place(edges, e, way, at, lane) {
 function mayCross(state, index, car, world, e, s, stopAt, blocked) {
   const { crossings } = state.traffic;
   const { nodes } = world.roads;
-  if (car.cross >= 0 && car.cross !== e.to && s > e.half + 4) letGo(state, index, car);
+  if (car.cross >= 0 && car.cross !== e.to && s > e.leave + 4) letGo(state, index, car);
   if (nodes[e.to].out.length < 3) return true;
   if (s < stopAt - 12) { car.came = 0; return true; }
   const owner = crossings[e.to] ?? -1;

@@ -1,6 +1,9 @@
+import { diagonalsAt, reachOf } from '../data/streets.js';
+
 // The streets as a network: crossings (nodes) and directed lanes between them (edges).
 // x, z of an edge: where it starts. dx, dz: its direction. Right of it is (-dz, dx).
-// kind: street, ring or lane. Curves are chains of short edges. joint: true when the edge ends inside such a curve,
+// enter: so far before its end the crossing begins. leave: so far after its start the last crossing ends.
+// kind: street, diagonal, ring or lane. Curves are chains of short edges. joint: true when the edge ends inside such a curve,
 // where only one way leads on.
 export function createRoads(roads) {
   const nodes = [];
@@ -42,12 +45,17 @@ export function createRoads(roads) {
       }
     }
   }
+  for (const e of edges) {
+    e.leave = reachOf(diagonalsAt(roads, nodes[e.from].x, nodes[e.from].z), e.dx, e.dz, e.half);
+    e.enter = reachOf(diagonalsAt(roads, nodes[e.to].x, nodes[e.to].z), -e.dx, -e.dz, e.half);
+  }
   // Where a car can go at the end of an edge. at: place on this edge where the two lanes cross. begin: the same on the next one.
   for (const e of edges) {
-    e.joint = nodes[e.to].out.length === 2 && e.kind !== 'street';
+    e.joint = nodes[e.to].out.length === 2 && (e.kind === 'ring' || e.kind === 'lane');
     for (const i of nodes[e.to].out) {
       const n = edges[i];
-      if (n.to === e.from) continue;
+      // Not back, and not around the very sharp corner beside a diagonal street.
+      if (n.to === e.from || e.dx * n.dx + e.dz * n.dz < -0.3) continue;
       const cross = e.dx * n.dz - e.dz * n.dx;
       // A soft bend of a curve is not a turn: nobody brakes there.
       const straight = Math.abs(cross) < (e.joint ? 0.5 : e.kind === 'ring' && n.kind === 'ring' ? 0.35 : 0.05);

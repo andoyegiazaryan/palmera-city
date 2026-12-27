@@ -1,6 +1,8 @@
 import { config } from '../config.js';
+import { shapeOutline } from '../data/shape.js';
+import { MOUTH, diagonalsAt, reachOf } from '../data/streets.js';
 import { random } from './mesh.js';
-import { writeRing, writeRingWear } from './ring.js';
+import { writeDiagonal, writeDiagonalWear, writeRing, writeRingWear } from './ring.js';
 
 const WHITE = [0.74, 0.73, 0.69];
 const YELLOW = [0.78, 0.47, 0.05];
@@ -9,6 +11,7 @@ const { curb } = config.world;
 
 // Outline of a block with round corners, moved inwards by inset.
 function outline(block, inset) {
+  if (block.shape) return shapeOutline(block.shape, inset);
   const hw = block.w / 2 - inset;
   const hd = block.d / 2 - inset;
   const points = [];
@@ -32,17 +35,21 @@ export function* writeGround(piece, streets, out) {
 
   const walk = out.sidewalk;
   for (const block of piece.blocks) {
-    walk.fan(block.x, block.z, outline(block, CURB), curb, 3, [0.66, 0.645, 0.61]);
+    const [x, z] = block.shape?.middle ?? [block.x, block.z];
+    walk.fan(x, z, outline(block, CURB), curb, 3, [0.66, 0.645, 0.61]);
   }
 
   for (const g of piece.areas) {
+    // points: the shape, when a diagonal street cuts the area
     const [x0, z0, x1, z1] = [g.x - g.w / 2, g.z - g.d / 2, g.x + g.w / 2, g.z + g.d / 2];
-    if (g.style === 'grass') out.grass.floor(x0, z0, x1, z1, curb + 0.02, 3.4, [0.5, 0.68, 0.36]);
-    else if (g.style === 'pavers') out.pavers.floor(x0, z0, x1, z1, curb + 0.024, 2.4, g.tint ?? [1, 0.97, 0.92]);
-    else if (g.style === 'path') out.sidewalk.floor(x0, z0, x1, z1, curb + 0.032, 3, [0.72, 0.69, 0.62]);
-    else out.asphalt.floor(x0, z0, x1, z1, curb + 0.02, 2.7, [0.86, 0.86, 0.87]);
+    const lay = (builder, y, scale, tint) => (g.points ? builder.sheet(g.points, curb + y, scale, tint) : builder.floor(x0, z0, x1, z1, curb + y, scale, tint));
+    if (g.style === 'grass') lay(out.grass, 0.02, 3.4, [0.5, 0.68, 0.36]);
+    else if (g.style === 'pavers') lay(out.pavers, 0.024, 2.4, g.tint ?? [1, 0.97, 0.92]);
+    else if (g.style === 'path') lay(out.sidewalk, 0.032, 3, [0.72, 0.69, 0.62]);
+    else lay(out.asphalt, 0.02, 2.7, [0.86, 0.86, 0.87]);
   }
   yield;
+  if (piece.diagonal) writeDiagonal(piece, MOUTH, out.paint);
   writePaint(piece, streets, out.paint);
 }
 
@@ -53,6 +60,7 @@ export function* writeGroundDetails(piece, streets, out) {
   writeRamps(piece, out.wood);
   yield;
   if (piece.track) writeRingWear(piece, out.decal);
+  if (piece.diagonal) writeDiagonalWear(piece, out.decal);
   writeWear(piece, streets, out.decal);
 }
 
@@ -76,13 +84,13 @@ function writeCurb(block, curbs) {
 }
 
 // Places where two roads meet, with the directions that have a road.
-function junctions(roads) {
+function junctions(streets, roads) {
   const list = [];
-  for (const h of roads.filter((r) => r.from[1] === r.to[1])) {
-    for (const v of roads.filter((r) => r.from[0] === r.to[0])) {
+  for (const h of streets.filter((r) => r.from[1] === r.to[1])) {
+    for (const v of streets.filter((r) => r.from[0] === r.to[0])) {
       const [x, z] = [v.from[0], h.from[1]];
       if (x < h.from[0] || x > h.to[0] || z < v.from[1] || z > v.to[1]) continue;
-      list.push({ x, z, e: x < h.to[0], w: x > h.from[0], s: z < v.to[1], n: z > v.from[1], width: h.width });
+      list.push({ x, z, e: x < h.to[0], w: x > h.from[0], s: z < v.to[1], n: z > v.from[1], width: h.width, diagonals: diagonalsAt(roads, x, z) });
     }
   }
   return list;
@@ -93,16 +101,20 @@ export function splitStreets(city) {
   const streets = new Map(city.pieces.map((p) => [p.id, { sections: [], junctions: [] }]));
   const ownerOf = (x, z) => streets.get(city.pieces.find(({ ground: g }) => g && x >= g.x0 && x <= g.x1 && z >= g.z0 && z <= g.z1).id);
   const roads = city.roads.filter((r) => r.kind === 'street');
-  const cross = junctions(roads);
+  const cross = junctions(roads, city.roads);
   for (const j of cross) ownerOf(j.x, j.z).junctions.push(j);
   for (const road of roads) {
     const vertical = road.from[0] === road.to[0];
     const c = vertical ? road.from[0] : road.from[1];
-    const cuts = cross.filter((j) => (vertical ? j.x : j.z) === c).map((j) => (vertical ? j.z : j.x))
-      .filter((v) => v >= road.from[vertical ? 1 : 0] && v <= road.to[vertical ? 1 : 0]).sort((p, q) => p - q);
+    const along = vertical ? 'z' : 'x';
+    const cuts = cross.filter((j) => (vertical ? j.x : j.z) === c).filter((j) => j[along] >= road.from[vertical ? 1 : 0] && j[along] <= road.to[vertical ? 1 : 0])
+      .sort((p, q) => p[along] - q[along]);
+    const reach = (j, way) => reachOf(j.diagonals, vertical ? 0 : way, vertical ? way : 0, road.width / 2);
     for (let i = 0; i + 1 < cuts.length; i++) {
-      const mid = (cuts[i] + cuts[i + 1]) / 2;
-      ownerOf(vertical ? c : mid, vertical ? mid : c).sections.push({ vertical, c, from: cuts[i], to: cuts[i + 1], width: road.width });
+      const [from, to] = [cuts[i][along], cuts[i + 1][along]];
+      const mid = (from + to) / 2;
+      // free: how far the crossings at both ends reach into this part
+      ownerOf(vertical ? c : mid, vertical ? mid : c).sections.push({ vertical, c, from, to, width: road.width, free: [reach(cuts[i], 1), reach(cuts[i + 1], -1)] });
     }
   }
   return streets;
@@ -114,13 +126,13 @@ const PARK = 7.3;
 function writePaint(piece, streets, b) {
   const S = 3.1;
   const y = 0.012;
-  for (const { vertical, c, from: start, to: end, width } of streets.sections) {
+  for (const { vertical, c, from: start, to: end, width, free } of streets.sections) {
     const h = width / 2;
     const mark = (side, from, to, thick, color) => {
       if (vertical) b.floor(c + side - thick / 2, from, c + side + thick / 2, to, y, S, color);
       else b.floor(from, c + side - thick / 2, to, c + side + thick / 2, y, S, color);
     };
-    const [from, to] = [start + h + 5.6, end - h - 5.6];
+    const [from, to] = [start + free[0] + 5.6, end - free[1] - 5.6];
     mark(-0.16, from, to, 0.12, YELLOW);
     mark(0.16, from, to, 0.12, YELLOW);
     for (const s of [-1, 1]) {
@@ -140,7 +152,8 @@ function writePaint(piece, streets, b) {
     const h = j.width / 2;
     for (const [open, dx, dz] of [[j.e, 1, 0], [j.w, -1, 0], [j.s, 0, 1], [j.n, 0, -1]]) {
       if (!open) continue;
-      const [x, z] = [j.x + dx * (h + 3.2), j.z + dz * (h + 3.2)];
+      const reach = reachOf(j.diagonals, dx, dz, h);
+      const [x, z] = [j.x + dx * (reach + 3.2), j.z + dz * (reach + 3.2)];
       const bars = Math.floor((h - 0.9) / 1.02);
       for (let i = -bars; i <= bars; i++) {
         const o = i * 1.02;
@@ -148,7 +161,7 @@ function writePaint(piece, streets, b) {
         else b.floor(x - 1.5, z + o - 0.26, x + 1.5, z + o + 0.26, y, S, WHITE);
       }
       // Stop line in the lanes that drive towards the crossing.
-      const [near, far, line] = [0.3, PARK, h + 5.5];
+      const [near, far, line] = [0.3, PARK, reach + 5.5];
       if (dx) b.floor(j.x + dx * line - 0.22, j.z + (dx > 0 ? -far : near), j.x + dx * line + 0.22, j.z + (dx > 0 ? -near : far), y, S, WHITE);
       else b.floor(j.x + (dz > 0 ? near : -far), j.z + dz * line - 0.22, j.x + (dz > 0 ? far : -near), j.z + dz * line + 0.22, y, S, WHITE);
     }
