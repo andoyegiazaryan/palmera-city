@@ -1,12 +1,16 @@
 // Turns the models of step 3 (weapons, drone, police car) into small game models without words, logos or red smears.
-// node tools/build-action.js               all; reads .cache/action/, writes assets/models/
-// node tools/build-action.js drone         only this one: paint, zapper, thumper, drone or police
+// Also makes the thief from a Microsoft Rocketbox person, and the moves of the fist fight.
+// node tools/build-action.js               all; reads .cache/action/ and .cache/rocketbox/, writes assets/models/
+// node tools/build-action.js drone         only this one: paint, zapper, thumper, drone, police, thief or fight
 // node tools/build-action.js all pictures  also writes the cleaned pictures to screenshots/, to check them
 //
 // The original files stay in .cache/ and are never committed.
 import { mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { compactPrimitive } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import * as THREE from 'three';
+import { TGALoader } from 'three/examples/jsm/loaders/TGALoader.js';
 import { copyPrimitive, finish, getBounds, io, newModel, reduce, reduceHard, setTexture, sharp, triangles, weldPrimitive } from './lib/model.js';
 
 const DIR = '.cache/action';
@@ -601,5 +605,608 @@ async function buildPolice() {
 }
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
+// ---------- people of Microsoft Rocketbox: the thief and the fist fight
+
+const ROCKETBOX = '.cache/rocketbox';
+const CM = 0.01;
+// Bones that move in the game: [name, parent]. The same as in build-people.js.
+const SIDES = (s) => [
+  [`${s}_Clavicle`, 'Neck'], [`${s}_UpperArm`, `${s}_Clavicle`], [`${s}_Forearm`, `${s}_UpperArm`], [`${s}_Hand`, `${s}_Forearm`],
+  [`${s}_Thigh`, 'Spine'], [`${s}_Calf`, `${s}_Thigh`], [`${s}_Foot`, `${s}_Calf`], [`${s}_Toe0`, `${s}_Foot`],
+];
+const BONES = [['Root', null], ['Pelvis', 'Root'], ['Spine', 'Pelvis'], ['Spine1', 'Spine'], ['Spine2', 'Spine1'], ['Neck', 'Spine2'], ['Head', 'Neck'], ...SIDES('L'), ...SIDES('R')];
+const NAMES = BONES.map(([name]) => name);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const Q = () => new THREE.Quaternion();
+const boneName = (name, prefix = 'Bip01') => (name === prefix ? 'Root' : name.replace(`${prefix}_`, ''));
+const rad = (degrees) => (degrees * Math.PI) / 180;
+
+async function readFbx(file) {
+  // The FBX loader wants to load pictures like a browser. They are read separately.
+  globalThis.window ??= globalThis;
+  globalThis.document ??= { createElementNS: () => ({ addEventListener() {}, removeEventListener() {}, set src(_) {} }) };
+  const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
+  const b = await readFile(`${ROCKETBOX}/${file}`);
+  const scene = new FBXLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '');
+  scene.updateMatrixWorld(true);
+  return scene;
+}
+async function tga(file) {
+  const b = await readFile(file);
+  return new TGALoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+}
+// One picture of a Rocketbox clip: { turns: { bone: quaternion }, place: the root in meters }
+async function still(clip, at) {
+  const scene = await readFbx(`animations/${clip}.max.fbx`);
+  const [{ tracks }] = scene.animations;
+  const turns = {};
+  for (const t of tracks) if (t.name.endsWith('.quaternion')) turns[boneName(t.name.split('.')[0])] = Q().fromArray(t.values, at * 4);
+  const root = tracks.find((t) => t.name === 'Bip01.position');
+  return { turns, place: V().fromArray(root.values, at * 3).multiplyScalar(CM) };
+}
+
+// Fingers 2 to 5 close into the hand, the thumb lies across them.
+function closeHands(scene) {
+  const find = (name) => scene.getObjectByName(`Bip01_${name}`);
+  const at = (bone) => bone.getWorldPosition(V());
+  for (const side of ['L', 'R']) {
+    const across = at(find(`${side}_Finger4`)).sub(at(find(`${side}_Finger1`))).normalize();
+    const curl = (bone, angle) => {
+      const parent = bone.parent.getWorldQuaternion(Q());
+      bone.quaternion.premultiply(parent.clone().invert().multiply(Q().setFromAxisAngle(across, angle)).multiply(parent));
+      scene.updateMatrixWorld(true);
+    };
+    // The way that brings the tip of the middle finger to the base of the thumb.
+    const tip = () => at(find(`${side}_Finger22`)).distanceTo(at(find(`${side}_Finger0`)));
+    const open = find(`${side}_Finger2`).quaternion.clone();
+    curl(find(`${side}_Finger2`), 0.8);
+    const one = tip();
+    find(`${side}_Finger2`).quaternion.copy(open);
+    scene.updateMatrixWorld(true);
+    curl(find(`${side}_Finger2`), -0.8);
+    const sign = tip() < one ? -1 : 1;
+    find(`${side}_Finger2`).quaternion.copy(open);
+    scene.updateMatrixWorld(true);
+    for (let n = 1; n <= 4; n++) {
+      curl(find(`${side}_Finger${n}`), sign * rad(72));
+      curl(find(`${side}_Finger${n}1`), sign * rad(88));
+      curl(find(`${side}_Finger${n}2`), sign * rad(60));
+    }
+    // The thumb lies across the closed fingers. The places are in the frame of the hand, in centimeters.
+    const hand = find(`${side}_Hand`);
+    const z = side === 'L' ? -1 : 1;
+    const aim = (bone, way, x, y, out) => {
+      const want = hand.localToWorld(V(x, y, out * z)).sub(at(bone)).normalize();
+      const parent = bone.parent.getWorldQuaternion(Q());
+      bone.quaternion.premultiply(parent.clone().invert().multiply(Q().setFromUnitVectors(way.normalize(), want)).multiply(parent));
+      scene.updateMatrixWorld(true);
+    };
+    const to = (from, next) => at(find(`${side}_${next}`)).sub(at(find(`${side}_${from}`)));
+    aim(find(`${side}_Finger0`), to('Finger0', 'Finger01'), 5.4, 2.6, 4.4);
+    aim(find(`${side}_Finger01`), to('Finger01', 'Finger02'), 7.5, 3.9, 3.8);
+    const last = find(`${side}_Finger02`);
+    aim(last, V(1, 0, 0).applyQuaternion(last.getWorldQuaternion(Q())), 9.2, 4.6, 2.2);
+  }
+}
+
+// For every pixel of a picture: where on the body it is (in cm), and a number from each corner. null: not used.
+function places(mesh, group, size, of) {
+  const g = mesh.geometry;
+  const map = new Array(size * size).fill(null);
+  const corner = (v) => {
+    const p = mesh.applyBoneTransform(v, V().fromBufferAttribute(g.attributes.position, v)).applyMatrix4(mesh.matrixWorld);
+    return { x: g.attributes.uv.getX(v) * size, y: (1 - g.attributes.uv.getY(v)) * size, p, extra: of(v, p) };
+  };
+  for (const { start, count, materialIndex } of g.groups) {
+    if (materialIndex !== group) continue;
+    for (let t = start; t < start + count; t += 3) {
+      const [a, b, c] = [corner(t), corner(t + 1), corner(t + 2)];
+      const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+      if (Math.abs(area) < 1e-9) continue;
+      for (let y = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y))); y <= Math.min(size - 1, Math.ceil(Math.max(a.y, b.y, c.y))); y++) {
+        for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))); x <= Math.min(size - 1, Math.ceil(Math.max(a.x, b.x, c.x))); x++) {
+          const [px, py] = [x + 0.5, y + 0.5];
+          const u = ((b.x - px) * (c.y - py) - (c.x - px) * (b.y - py)) / area;
+          const v = ((c.x - px) * (a.y - py) - (a.x - px) * (c.y - py)) / area;
+          const w = 1 - u - v;
+          if (u < -0.02 || v < -0.02 || w < -0.02) continue;
+          map[y * size + x] = { p: V().addScaledVector(a.p, u).addScaledVector(b.p, v).addScaledVector(c.p, w), extra: a.extra.map((n, k) => n * u + b.extra[k] * v + c.extra[k] * w) };
+        }
+      }
+    }
+  }
+  return map;
+}
+
+const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (data, i, color, amount) => { for (let c = 0; c < 3; c++) data[i * 3 + c] += (color[c] - data[i * 3 + c]) * amount; };
+const gray = (data, i) => 0.299 * data[i * 3] + 0.587 * data[i * 3 + 1] + 0.114 * data[i * 3 + 2];
+const STRIPE = 8.5;                          // cm
+const WHITE = [232, 229, 222];
+const BLACK = [24, 24, 27];
+
+// A black and white striped shirt and dark trousers. The stripes follow the body: level on the chest and back,
+// rings around the arms. The folds of the old sweater stay.
+function paintShirt(mesh, data) {
+  const bones = mesh.skeleton.bones;
+  const at = (name) => bones.find((b) => b.name === `Bip01_${name}`).getWorldPosition(V());
+  const arm = Object.fromEntries(['L', 'R'].map((s) => [s, { from: at(`${s}_UpperArm`), way: at(`${s}_Hand`).sub(at(`${s}_UpperArm`)).normalize() }]));
+  const { skinIndex, skinWeight } = mesh.geometry.attributes;
+  const map = places(mesh, 0, SIZE, (v, p) => {
+    let weight = 0;
+    for (let k = 0; k < 4; k++) if (/UpperArm|Forearm|Hand|Finger/.test(bones[skinIndex.getComponent(v, k)].name)) weight += skinWeight.getComponent(v, k);
+    const side = arm[p.x > 0 ? 'L' : 'R'];
+    return [weight, p.clone().sub(side.from).dot(side.way)];
+  });
+  const mark = new Uint8Array(SIZE * SIZE);
+  const shirt = (i) => {
+    const [r, g] = [data[i * 3], data[i * 3 + 1]];
+    return map[i].p.y > 70 && gray(data, i) > 92 && r - g < 31;              // light, and not skin
+  };
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < SIZE * SIZE; i++) if (map[i] && shirt(i)) { sum += gray(data, i); count++; }
+  const usual = sum / count;
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const here = map[i];
+    if (!here) continue;
+    mark[i] = 1;
+    if (shirt(i)) {
+      const [weight, along] = here.extra;
+      const coord = weight > 0.5 ? along : here.p.y;
+      const wave = ((coord / STRIPE / 2) % 1 + 1) % 1;                        // 0 to 1 over one white and one black
+      const black = smooth(-0.03, 0.03, Math.sin(wave * Math.PI * 2) * 0.5);
+      const fold = Math.min(1.12, Math.max(0.6, gray(data, i) / usual));
+      for (let c = 0; c < 3; c++) data[i * 3 + c] = Math.min(255, (WHITE[c] + (BLACK[c] - WHITE[c]) * black) * (1 + (fold - 1) * (1 - black * 0.5)));
+    } else if (here.p.y > 9 && here.p.y < 110 && gray(data, i) <= 92) mix(data, i, [16, 16, 18], 0.55);          // trousers
+  }
+  return mark;
+}
+
+// A black mask around the eyes, with two holes to look through, and a band to the back of the head.
+function paintMask(mesh, data) {
+  const bones = mesh.skeleton.bones;
+  const eyes = ['L', 'R'].map((s) => bones.find((b) => b.name === `Bip01_${s}Eye`).getWorldPosition(V()));
+  const middle = eyes[0].clone().add(eyes[1]).multiplyScalar(0.5);
+  const map = places(mesh, 1, SIZE, (v) => [mesh.geometry.attributes.uv.getX(v), 1 - mesh.geometry.attributes.uv.getY(v)]);
+  const mark = new Uint8Array(SIZE * SIZE);
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const here = map[i];
+    if (!here) continue;
+    mark[i] = 1;
+    // Mouth, teeth and eyeballs lie in the lower left of the picture.
+    const [u, v] = here.extra;
+    if (v > 0.58 && u < 0.4) continue;
+    const { p } = here;
+    const x = Math.abs(p.x - middle.x);
+    const y = p.y - middle.y;
+    const front = p.z > middle.z - 4;
+    // Half the height of the mask at this distance from the nose: low at the nose, wide at the eyes, a band further out.
+    const up = x < 6 ? 2.3 + 1.5 * smooth(0.5, 3, x) : 3.8 - 2.4 * smooth(6, 9, x);
+    const down = x < 6 ? 1.6 + 1.6 * smooth(0.5, 3, x) : 3.2 - 1.8 * smooth(6, 9, x);
+    let inside = smooth(-0.25, 0.25, up - y) * smooth(-0.25, 0.25, y + down);
+    if (!front && x < 5) inside = 0;                                          // only the band goes around
+    for (const eye of eyes) {
+      const d = Math.hypot((p.x - eye.x) / 1.75, (p.y - eye.y) / 0.95);
+      if (front) inside *= smooth(0.85, 1.12, d);
+    }
+    if (inside > 0) mix(data, i, BLACK.map((c) => c * (0.7 + 0.5 * Math.min(1, gray(data, i) / 180))), inside);
+  }
+  return mark;
+}
+
+// Where the pictures of body, head and hair go in one picture: x, y, width, height. As for the people on the street.
+const PLACES = { body: [0, 0, 1024, 640], head: [0, 640, 640, 384], hair: [640, 640, 384, 384] };
+const SHAPES = { near: { body: 1900, head: 1200, hair: 300 }, far: { body: 430, head: 170, hair: 110 } };
+
+async function buildThief() {
+  const dir = `${ROCKETBOX}/Male_Adult_02`;
+  const src = await readFbx('Male_Adult_02/Male_Adult_02.fbx');
+  let mesh;
+  src.traverse((o) => { if (o.isSkinnedMesh) mesh = o; });
+  const rgb = async (part, kind) => {
+    const { data, width, height } = await tga(`${dir}/m003_${kind}_color.tga`);
+    const all = sharp(Buffer.from(data), { raw: { width, height, channels: 4 } }).resize(SIZE, SIZE);
+    return { colors: await all.clone().removeAlpha().raw().toBuffer(), alpha: part === 'hair' ? await all.clone().extractChannel(3).raw().toBuffer() : null };
+  };
+  const layers = [];
+  for (const [part, kind] of [['body', 'body'], ['head', 'head'], ['hair', 'opacity']]) {
+    const { colors, alpha } = await rgb(part, kind);
+    // Painted on the bind pose, before the hands close.
+    if (part !== 'hair') spread([colors], (part === 'body' ? paintShirt : paintMask)(mesh, colors), 6);
+    if (pictures) await image(colors).png().toFile(`screenshots/thief-${part}.png`);
+    const [left, top, width, height] = PLACES[part];
+    const whole = image(colors);
+    const png = alpha ? await whole.joinChannel(alpha, { raw: { width: SIZE, height: SIZE, channels: 1 } }).png().toBuffer() : await whole.ensureAlpha().png().toBuffer();
+    layers.push({ input: await sharp(png).resize(width, height, { fit: 'fill' }).png().toBuffer(), left, top });
+  }
+  const atlas = sharp(await sharp({ create: { width: SIZE, height: SIZE, channels: 4, background: { r: 30, g: 26, b: 24, alpha: 0 } } }).composite(layers).png().toBuffer());
+
+  // The fingers of the standing pose, then closed to fists: they stay like this in the game.
+  const relaxed = await still('m_idle_neutral_01', 60);
+  for (const [name, q] of Object.entries(relaxed.turns)) if (/Finger/.test(name)) src.getObjectByName(`Bip01_${name}`).quaternion.copy(q);
+  src.updateMatrixWorld(true);
+  closeHands(src);
+  mesh.skeleton.update();
+
+  const doc = newModel();
+  const buffer = doc.getRoot().listBuffers()[0];
+  const data = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  const scene = doc.getRoot().listScenes()[0];
+  const nodes = {};
+  const skin = doc.createSkin('thief');
+  const inverse = [];
+  for (const [name, parent] of BONES) {
+    const bone = src.getObjectByName(name === 'Root' ? 'Bip01' : `Bip01_${name}`);
+    const above = parent ? src.getObjectByName(parent === 'Root' ? 'Bip01' : `Bip01_${parent}`) : null;
+    const local = above ? above.matrixWorld.clone().invert().multiply(bone.matrixWorld) : bone.matrixWorld.clone();
+    const [p, q, s] = [V(), Q(), V()];
+    local.decompose(p, q, s);
+    const node = nodes[name] = doc.createNode(name).setTranslation(p.multiplyScalar(CM).toArray()).setRotation(q.toArray());
+    if (parent) nodes[parent].addChild(node);
+    skin.addJoint(node);
+    const [wp, wq] = [V(), Q()];
+    bone.matrixWorld.decompose(wp, wq, s);
+    inverse.push(...new THREE.Matrix4().compose(wp.multiplyScalar(CM), wq, V(1, 1, 1)).invert().toArray());
+  }
+  skin.setSkeleton(nodes.Root).setInverseBindMatrices(data('MAT4', new Float32Array(inverse)));
+  scene.addChild(nodes.Root);
+  // Every bone of the file, moved to the nearest bone that the game keeps.
+  const joint = mesh.skeleton.bones.map((bone) => {
+    let b = bone;
+    while (!NAMES.includes(boneName(b.name))) b = b.parent;
+    return NAMES.indexOf(boneName(b.name));
+  });
+
+  const g = mesh.geometry;
+  const pieces = ['body', 'head', 'hair'].map((part, m) => {
+    const list = g.groups.filter((x) => x.materialIndex === m).flatMap((x) => Array.from({ length: x.count }, (_, i) => x.start + i));
+    const n = list.length;
+    const [position, normal, uv, joints, weights] = [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n * 2), new Uint8Array(n * 4), new Float32Array(n * 4)];
+    list.forEach((v, i) => {
+      const p = mesh.applyBoneTransform(v, V().fromBufferAttribute(g.attributes.position, v)).applyMatrix4(mesh.matrixWorld);
+      const tip = mesh.applyBoneTransform(v, V().fromBufferAttribute(g.attributes.position, v).add(V().fromBufferAttribute(g.attributes.normal, v))).applyMatrix4(mesh.matrixWorld);
+      tip.sub(p).normalize().toArray(normal, i * 3);
+      p.multiplyScalar(CM).toArray(position, i * 3);
+      uv.set([g.attributes.uv.getX(v), 1 - g.attributes.uv.getY(v)], i * 2);
+      const sum = new Map();
+      for (let k = 0; k < 4; k++) {
+        const w = g.attributes.skinWeight.getComponent(v, k);
+        const j = joint[g.attributes.skinIndex.getComponent(v, k)];
+        if (w > 0) sum.set(j, (sum.get(j) ?? 0) + w);
+      }
+      const total = [...sum.values()].reduce((a, b) => a + b, 0);
+      [...sum].forEach(([j, w], k) => { joints[i * 4 + k] = j; weights[i * 4 + k] = w / total; });
+    });
+    const prim = doc.createPrimitive().setIndices(data('SCALAR', new Uint32Array(n).map((_, i) => i)))
+      .setAttribute('POSITION', data('VEC3', position)).setAttribute('NORMAL', data('VEC3', normal)).setAttribute('TEXCOORD_0', data('VEC2', uv))
+      .setAttribute('JOINTS_0', data('VEC4', joints)).setAttribute('WEIGHTS_0', data('VEC4', weights));
+    weldPrimitive(prim);
+    return { part, prim };
+  });
+
+  const material = doc.createMaterial('walker').setMetallicFactor(0).setRoughnessFactor(0.85).setAlphaMode('MASK').setAlphaCutoff(0.45)
+    .setBaseColorTexture(await setTexture(doc, 'thief', atlas, 'color', { quality: 190 }));
+  const NAMED = [['POSITION', 'VEC3', Float32Array], ['NORMAL', 'VEC3', Float32Array], ['TEXCOORD_0', 'VEC2', Float32Array], ['JOINTS_0', 'VEC4', Uint8Array], ['WEIGHTS_0', 'VEC4', Float32Array]];
+  for (const [name, keep] of Object.entries(SHAPES)) {
+    const arrays = NAMED.map(() => []);
+    const indices = [];
+    let offset = 0;
+    for (const { part, prim } of pieces) {
+      const copy = prim.clone();
+      for (const [semantic] of NAMED) copy.setAttribute(semantic, prim.getAttribute(semantic).clone().setArray(prim.getAttribute(semantic).getArray().slice()));
+      copy.setIndices(prim.getIndices().clone().setArray(prim.getIndices().getArray().slice()));
+      if (part === 'hair') { if (triangles(copy) > keep.hair) reduceHard(copy, keep.hair, 0.3, ['Prune']); } else reduce(copy, keep[part], 0.05);
+      const [x, y, w, h] = PLACES[part];
+      const uv = copy.getAttribute('TEXCOORD_0');
+      uv.setArray(uv.getArray().map((v, i) => (i % 2 ? y + 1 + Math.min(1, Math.max(0, v)) * (h - 2) : x + 1 + Math.min(1, Math.max(0, v)) * (w - 2)) / SIZE));
+      NAMED.forEach(([semantic], k) => { for (const v of copy.getAttribute(semantic).getArray()) arrays[k].push(v); });
+      const list = [...copy.getIndices().getArray()].map((i) => i + offset);
+      indices.push(...list);
+      if (part === 'hair') for (let i = 0; i < list.length; i += 3) indices.push(list[i], list[i + 2], list[i + 1]);      // seen from both sides
+      offset += copy.getAttribute('POSITION').getCount();
+      copy.dispose();
+    }
+    const out = doc.createPrimitive().setMaterial(material).setIndices(data('SCALAR', new Uint32Array(indices)));
+    NAMED.forEach(([semantic, type, List], k) => out.setAttribute(semantic, data(type, new List(arrays[k]))));
+    scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(out)).setSkin(skin));
+  }
+  for (const { prim } of pieces) prim.dispose();
+  for (const m of doc.getRoot().listMeshes()) if (!m.listPrimitives().length) m.dispose();
+  await finish(doc, 'assets/models/thief-1.glb');
+}
+
+// ---------- the moves of the fist fight, made by hand
+
+// A pose says where the hips, the chest, the head, the two fists and the two feet are. The arms and legs are solved
+// from that, so weight goes into the hips and shoulders and the feet stay on the ground. In meters, as the man
+// stands: x to his left, y up, z forward. Turns in degrees: positive turns him to his left.
+const FOOT = 0.095;                                                           // the ankle above the ground
+const GUARD = {
+  hips: [0, -0.07, 0], hipTurn: -28, hipLean: 4,
+  chest: [-8, 9, 0],                       // turn, lean forward, lean to his right
+  head: [-4, 6, 0],                        // turn, chin down, tilt: not moved by the chest
+  handL: [0.13, 1.37, 0.41], elbowL: [0.75, -1, 0], palmL: [-1, -0.2, 0],
+  handR: [-0.14, 1.39, 0.27], elbowR: [-0.8, -1, -0.05], palmR: [1, -0.2, 0],
+  footL: [0.17, 0.2, 0], turnL: -8, heelL: 0,
+  footR: [-0.19, -0.2, 0], turnR: -42, heelR: 8,
+  knees: 0,                                // how much the knees point up
+  hold: 0,                                 // the right hand goes to the forehead, wherever the head is
+};
+const pose = (more, from = GUARD) => ({ ...from, ...more });
+
+// The end of the arm lift: the start of the swing.
+const LIFTED = pose({
+  hips: [-0.03, -0.11, -0.07], hipTurn: -44, hipLean: -2, chest: [-20, -6, -6], head: [2, 8, 0],
+  handR: [-0.45, 1.74, -0.24], elbowR: [-1, 0.1, 0.1], palmR: [0.3, 0, 1],
+  handL: [0.14, 1.36, 0.46], elbowL: [0.7, -1, 0], palmL: [-0.3, -1, 0], heelR: 0,
+});
+const SIT = pose({
+  hips: [0, -0.75, -0.3], hipTurn: -6, hipLean: -14, chest: [0, 22, 0], head: [0, 14, 0],
+  handL: [0.36, 0.1, -0.44], elbowL: [0.6, 0.2, -1], palmL: [0, -1, 0],
+  handR: [-0.36, 0.1, -0.44], elbowR: [-0.6, 0.2, -1], palmR: [0, -1, 0],
+  footL: [0.24, 0.42, 0], turnL: 16, heelL: 0, footR: [-0.2, 0.26, 0], turnR: -18, heelR: 0, knees: 2.5,
+});
+// One hand on the floor, one at the forehead. The hips, the chest and the head all go round.
+const dizzyAt = (t) => {
+  const a = t * Math.PI * 2;
+  return pose({
+    hips: [0.06 * Math.sin(a), -0.75, -0.3 + 0.05 * Math.cos(a)], hipTurn: -6 + 6 * Math.sin(a),
+    chest: [8 * Math.sin(a), 18 + 20 * Math.cos(a), 24 * Math.sin(a)],
+    head: [16 * Math.sin(a + 0.7), 12 + 24 * Math.cos(a + 0.9), 32 * Math.sin(a + 0.9)],
+    elbowR: [-1, -0.6, 0.3], palmR: [1, 0, -0.3], hold: 1,
+  }, SIT);
+};
+
+// Each move: its time, and poses at some moments. It begins and ends where the next one can start.
+const MOVES_OF_A_FIGHT = {
+  guard: [1.2, [[0, GUARD], [0.3, pose({ hips: [0.015, -0.085, 0.01], handL: [0.13, 1.355, 0.42], handR: [-0.14, 1.38, 0.28], chest: [-10, 11, 0] })],
+    [0.6, pose({ hips: [0.02, -0.065, 0] })], [0.9, pose({ hips: [-0.01, -0.085, -0.01], handL: [0.14, 1.385, 0.4], chest: [-6, 8, 0] })], [1.2, GUARD]]],
+  punch_l: [0.46, [[0, GUARD],
+    [0.07, pose({ hips: [-0.01, -0.09, -0.03], hipTurn: -18, chest: [-2, 9, 0], handL: [0.15, 1.36, 0.3] })],
+    [0.12, pose({ hips: [0.01, -0.085, 0.06], hipTurn: -30, chest: [-12, 11, 2], handL: [0.3, 1.45, 0.55], elbowL: [1, -0.3, 0], palmL: [-0.2, -1, 0], handR: [-0.1, 1.4, 0.3], heelR: 12 })],
+    [0.17, pose({ hips: [0.02, -0.08, 0.13], hipTurn: -40, hipLean: 8, chest: [-22, 13, 4], head: [-2, 10, 6], handL: [0.0, 1.47, 0.83], elbowL: [1, -0.25, 0], palmL: [0, -1, 0],
+      handR: [-0.08, 1.4, 0.3], heelL: 0, heelR: 22 })],
+    [0.23, pose({ hips: [0.02, -0.08, 0.12], hipTurn: -39, hipLean: 8, chest: [-21, 13, 4], head: [-2, 10, 6], handL: [0.0, 1.46, 0.81], elbowL: [1, -0.25, 0], palmL: [0, -1, 0], handR: [-0.08, 1.4, 0.3], heelR: 20 })],
+    [0.46, GUARD]]],
+  punch_r: [0.56, [[0, GUARD],
+    [0.09, pose({ hips: [-0.04, -0.11, -0.04], hipTurn: -40, chest: [-18, 8, -3], handR: [-0.24, 1.35, 0.11], elbowR: [-0.7, -1, -0.4], handL: [0.1, 1.38, 0.43] })],
+    [0.17, pose({ hips: [0.02, -0.1, 0.06], hipTurn: -6, chest: [0, 11, -5], head: [2, 9, -3], handR: [-0.4, 1.46, 0.45], elbowR: [-1, 0, -0.1], palmR: [0.3, -1, 0],
+      handL: [0.18, 1.38, 0.42], elbowL: [0.6, -1, 0], heelR: 26 })],
+    [0.23, pose({ hips: [0.05, -0.1, 0.14], hipTurn: 18, hipLean: 8, chest: [22, 14, -6], head: [6, 10, -5], handR: [0.04, 1.44, 0.82], elbowR: [-1, -0.25, 0], palmR: [0, -1, 0],
+      handL: [0.19, 1.37, 0.44], elbowL: [0.5, -1, 0.1], footR: [-0.15, -0.17, 0], turnR: -4, heelR: 42 })],
+    [0.3, pose({ hips: [0.05, -0.1, 0.13], hipTurn: 17, hipLean: 8, chest: [21, 14, -6], head: [6, 10, -5], handR: [0.04, 1.43, 0.8], elbowR: [-1, -0.25, 0], palmR: [0, -1, 0],
+      handL: [0.19, 1.37, 0.44], elbowL: [0.5, -1, 0.1], footR: [-0.15, -0.17, 0], turnR: -6, heelR: 40 })],
+    [0.56, GUARD]]],
+  hit: [0.62, [[0, GUARD],
+    [0.08, pose({ hips: [-0.03, -0.06, -0.09], hipTurn: -20, hipLean: -8, chest: [6, -16, 8], head: [16, -24, 14],
+      handL: [0.3, 1.3, 0.24], elbowL: [1, -0.6, -0.2], handR: [-0.3, 1.32, 0.02], elbowR: [-1, -0.6, -0.3] })],
+    [0.2, pose({ hips: [-0.05, -0.11, -0.17], hipTurn: -30, hipLean: -3, chest: [2, -9, 6], head: [10, -10, 10],
+      handL: [0.27, 1.12, 0.3], elbowL: [1, -0.7, -0.2], handR: [-0.3, 1.14, 0], elbowR: [-1, -0.6, -0.3], footR: [-0.24, -0.34, 0.07] })],
+    [0.34, pose({ hips: [-0.03, -0.13, -0.15], chest: [-6, 14, 0], head: [-4, 12, -4], handL: [0.15, 1.3, 0.3], handR: [-0.14, 1.32, 0.1], footR: [-0.25, -0.4, 0] })],
+    [0.48, pose({ hips: [-0.01, -0.08, -0.06], footR: [-0.22, -0.3, 0.05] })],
+    [0.62, GUARD]]],
+  windup: [0.8, [[0, GUARD],
+    [0.22, pose({ hips: [-0.02, -0.12, -0.04], hipTurn: -38, chest: [-14, 6, -4], handR: [-0.4, 1.5, -0.14], elbowR: [-1, -0.3, -0.4], palmR: [0.6, 0, 0.6], handL: [0.14, 1.38, 0.42] })],
+    [0.45, pose({ handR: [-0.48, 1.68, -0.18] }, LIFTED)],
+    [0.62, LIFTED],
+    [0.8, pose({ hips: [-0.035, -0.12, -0.08], chest: [-22, -8, -7], handR: [-0.46, 1.78, -0.26] }, LIFTED)]]],
+  swing: [0.62, [[0, pose({ hips: [-0.035, -0.12, -0.08], chest: [-22, -8, -7], handR: [-0.46, 1.78, -0.26] }, LIFTED)],
+    [0.09, pose({ hips: [0, -0.1, 0.03], hipTurn: -12, chest: [0, 6, -2], handR: [-0.44, 1.64, 0.3], elbowR: [-1, 0.4, -0.2], palmR: [0, -0.7, 0.7], handL: [0.2, 1.3, 0.28] })],
+    [0.17, pose({ hips: [0.06, -0.14, 0.17], hipTurn: 20, hipLean: 12, chest: [24, 22, -8], head: [4, 14, -6], handR: [0.04, 1.2, 0.74], elbowR: [-1, 0.25, 0], palmR: [0, -1, 0],
+      handL: [0.24, 1.22, 0.1], elbowL: [1, -0.6, -0.4], footR: [-0.15, -0.16, 0], turnR: -6, heelR: 40 })],
+    [0.27, pose({ hips: [0.08, -0.16, 0.17], hipTurn: 30, hipLean: 14, chest: [30, 26, -8], head: [0, 14, -6], handR: [0.16, 0.95, 0.66], elbowR: [-1, 0.1, 0], palmR: [0, -0.8, -0.6],
+      handL: [0.26, 1.2, 0.06], elbowL: [1, -0.6, -0.4], footR: [-0.15, -0.16, 0], turnR: -2, heelR: 42 })],
+    [0.62, GUARD]]],
+  sit: [1.5, [[0, GUARD],
+    [0.18, pose({ hips: [0.05, -0.12, -0.06], hipTurn: -18, chest: [6, -6, 14], head: [10, 4, 22], handL: [0.36, 1.12, 0.22], elbowL: [1, -0.5, 0], handR: [-0.3, 1.2, 0.16] })],
+    [0.42, pose({ hips: [-0.05, -0.2, -0.12], hipTurn: -10, hipLean: 6, chest: [-4, 16, -12], head: [-8, 18, -20], handL: [0.4, 0.98, 0.26], elbowL: [1, -0.2, -0.3], handR: [-0.42, 0.92, 0.12], elbowR: [-1, -0.2, -0.3] })],
+    [0.72, pose({ hips: [0, -0.46, -0.24], hipTurn: -8, hipLean: 4, chest: [0, 30, 0], head: [0, 4, 6], handL: [0.4, 0.62, -0.02], elbowL: [1, 0.2, -0.6], handR: [-0.42, 0.62, -0.06], elbowR: [-1, 0.2, -0.6], palmL: [0, -1, 0], palmR: [0, -1, 0], footL: [0.21, 0.3, 0], turnR: -26, heelR: 0, knees: 1.2 })],
+    [0.98, pose({ hips: [0, -0.77, -0.31], chest: [0, 4, 0], head: [0, -10, 0] }, SIT)],
+    [1.14, pose({ hips: [0, -0.71, -0.31], chest: [0, 26, 0], head: [0, 24, 0] }, SIT)],
+    [1.5, dizzyAt(0)]]],
+  dizzy: [2, Array.from({ length: 9 }, (_, i) => [i / 4, dizzyAt(i / 8)])],
+  getup: [1.35, [[0, dizzyAt(0)],
+    [0.28, pose({ knees: 1.6, hips: [0, -0.73, -0.28], hipLean: 4, chest: [0, 36, 0], head: [0, 0, 0], handL: [0.34, 0.14, -0.2], handR: [-0.34, 0.16, -0.14], elbowR: [-0.8, 0.2, -0.8], palmR: [0, -1, 0], footL: [0.18, 0.02, 0], footR: [-0.2, -0.14, 0] }, SIT)],
+    [0.62, pose({ hips: [0, -0.5, -0.16], hipTurn: -10, hipLean: 26, chest: [0, 34, 0], head: [0, -18, 0], handL: [0.24, 0.42, 0.18], elbowL: [1, -0.2, -0.3], palmL: [0, -1, 0], handR: [-0.3, 0.16, 0.12], elbowR: [-1, 0, -0.3], palmR: [0, -1, 0], footL: [0.17, 0.1, 0], turnL: -4, footR: [-0.19, -0.2, 0], turnR: -30, heelR: 30 })],
+    [0.98, pose({ hips: [0, -0.2, -0.04], hipLean: 14, chest: [-4, 24, 0], head: [-4, -4, 0], handL: [0.28, 0.98, 0.26], handR: [-0.3, 0.94, 0.14], heelR: 16 })],
+    [1.35, pose({ hips: [0, -0.04, 0], hipTurn: -10, chest: [0, 4, 0], handL: [0.27, 0.9, 0.08], elbowL: [0.4, -0.2, -1], handR: [-0.27, 0.9, 0.08], elbowR: [-0.4, -0.2, -1] })]]],
+};
+
+// A smooth way through the values at the moments of the keys, without swinging past them.
+function curve(times, values, t) {
+  const n = times.length;
+  if (t <= times[0]) return values[0];
+  if (t >= times[n - 1]) return values[n - 1];
+  let i = 0;
+  while (times[i + 1] < t) i++;
+  const slope = (k) => {
+    if (k <= 0 || k >= n - 1) return 0;
+    const before = (values[k] - values[k - 1]) / (times[k] - times[k - 1]);
+    const after = (values[k + 1] - values[k]) / (times[k + 1] - times[k]);
+    return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+  };
+  const h = times[i + 1] - times[i];
+  const u = (t - times[i]) / h;
+  const [u2, u3] = [u * u, u * u * u];
+  return (2 * u3 - 3 * u2 + 1) * values[i] + (u3 - 2 * u2 + u) * h * slope(i) + (-2 * u3 + 3 * u2) * values[i + 1] + (u3 - u2) * h * slope(i + 1);
+}
+// The pose at a moment. The hips lead a little and the fists follow, as in a real punch.
+const LEAD = { hips: 0.028, hipTurn: 0.028, hipLean: 0.028, handL: -0.008, handR: -0.008 };
+function poseAt(keys, duration, t) {
+  const times = keys.map(([time]) => time);
+  return Object.fromEntries(Object.keys(GUARD).map((name) => {
+    const at = Math.min(duration, Math.max(0, t + (LEAD[name] ?? 0)));
+    const list = keys.map(([, p]) => p[name]);
+    return [name, Array.isArray(list[0]) ? list[0].map((_, c) => curve(times, list.map((v) => v[c]), at)) : curve(times, list, at)];
+  }));
+}
+
+async function solver() {
+  const man = await readFbx('Male_Adult_01/Male_Adult_01.fbx');
+  const bone = (name) => man.getObjectByName(name === 'Root' ? 'Bip01' : `Bip01_${name}`);
+  const at = (name) => bone(name).getWorldPosition(V());
+  const turned = (name) => bone(name).getWorldQuaternion(Q());
+  const basis = (way, side) => {
+    const x = way.clone().normalize();
+    const z = x.clone().cross(side).normalize();
+    return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
+  };
+  // At rest, for every bone of an arm or a leg: the way to the next joint, and the side the joint bends around,
+  // both as the bone sees them.
+  const rest = {};
+  for (const s of ['L', 'R']) {
+    const inside = (name, way, side) => { const back = turned(name).invert(); rest[name] = basis(way.applyQuaternion(back), side.applyQuaternion(back.clone())); };
+    const [upper, fore] = [at(`${s}_Forearm`).sub(at(`${s}_UpperArm`)), at(`${s}_Hand`).sub(at(`${s}_Forearm`))];
+    const elbow = upper.clone().cross(fore).normalize();
+    inside(`${s}_UpperArm`, upper.clone(), elbow.clone());
+    inside(`${s}_Forearm`, fore.clone(), elbow.clone());
+    inside(`${s}_Thigh`, at(`${s}_Calf`).sub(at(`${s}_Thigh`)), V(1, 0, 0));
+    inside(`${s}_Calf`, at(`${s}_Foot`).sub(at(`${s}_Calf`)), V(1, 0, 0));
+    // The hand: the way to the knuckles and the side of the palm, where the thumb is.
+    const knuckles = at(`${s}_Finger1`).add(at(`${s}_Finger4`)).multiplyScalar(0.5).sub(at(`${s}_Hand`));
+    const palm = at(`${s}_Finger1`).sub(at(`${s}_Hand`)).cross(at(`${s}_Finger4`).sub(at(`${s}_Hand`))).normalize();
+    if (palm.dot(at(`${s}_Finger0`).sub(at(`${s}_Hand`))) < 0) palm.negate();
+    inside(`${s}_Hand`, knuckles, palm);
+  }
+  // The standing pose that everything starts from.
+  const idle = await still('m_idle_neutral_01', 60);
+  const stand = () => {
+    for (const name of NAMES) bone(name).quaternion.copy(idle.turns[name]);
+    for (const [name, q] of Object.entries(idle.turns)) if (/Finger/.test(name)) bone(name).quaternion.copy(q);
+    bone('Root').position.copy(idle.place).divideScalar(CM);
+    man.updateMatrixWorld(true);
+  };
+  stand();
+  const hips = at('Root');
+  const upright = { Neck: turned('Neck'), Head: turned('Head') };
+  const soles = Object.fromEntries(['L', 'R'].map((s) => [s, { foot: turned(`${s}_Foot`), toe: turned(`${s}_Toe0`), tip: at(`${s}_Toe0`).sub(at(`${s}_Foot`)) }]));
+
+  const set = (name, world) => { bone(name).quaternion.copy(bone(name).parent.getWorldQuaternion(Q()).invert().multiply(world)); man.updateMatrixWorld(true); };
+  const spin = (name, x, y, z, degrees) => set(name, Q().setFromAxisAngle(V(x, y, z), rad(degrees)).multiply(turned(name)));
+  // Two bones from their first joint to the target, the joint between them pointing towards the pole.
+  function reach(first, second, end, target, pole) {
+    const from = at(first);
+    const [a, b] = [at(second).distanceTo(from), at(end).distanceTo(at(second))];
+    const way = target.clone().sub(from);
+    const d = Math.min(a + b - 0.05, Math.max(Math.abs(a - b) + 0.05, way.length()));
+    way.normalize();
+    const out = pole.clone().addScaledVector(way, -pole.dot(way)).normalize();
+    const cos = Math.min(1, Math.max(-1, (a * a + d * d - b * b) / (2 * a * d)));
+    const joint = from.clone().addScaledVector(way, a * cos).addScaledVector(out, a * Math.sqrt(1 - cos * cos));
+    const side = out.clone().cross(way).normalize();
+    set(first, basis(joint.clone().sub(from), side).multiply(rest[first].clone().invert()));
+    set(second, basis(from.clone().addScaledVector(way, d).sub(joint), side).multiply(rest[second].clone().invert()));
+  }
+
+  return (p) => {
+    stand();
+    const yaw = (degrees) => Q().setFromAxisAngle(V(0, 1, 0), rad(degrees));
+    const [hx, hy, hz] = p.hips;
+    bone('Root').position.set(hips.x + hx / CM, hips.y + hy / CM, hips.z + hz / CM);
+    man.updateMatrixWorld(true);
+    set('Root', yaw(p.hipTurn).multiply(Q().setFromAxisAngle(V(1, 0, 0), rad(p.hipLean))).multiply(turned('Root')));
+    const [turn, lean, side] = p.chest;
+    // The chest turns, leans towards where it faces now, and to the side.
+    const facing = p.hipTurn + turn;
+    for (const name of ['Spine', 'Spine1', 'Spine2']) {
+      spin(name, 0, 1, 0, turn / 3);
+      spin(name, Math.cos(rad(facing)), 0, -Math.sin(rad(facing)), lean / 3);
+      spin(name, Math.sin(rad(facing)), 0, Math.cos(rad(facing)), side / 3);
+    }
+    // The head looks where the pose says, however the body is turned.
+    const [look, nod, tilt] = p.head;
+    for (const name of ['Neck', 'Head']) {
+      const wanted = yaw(look).multiply(Q().setFromAxisAngle(V(1, 0, 0), rad(nod))).multiply(Q().setFromAxisAngle(V(0, 0, 1), rad(tilt)));
+      set(name, turned(name).slerp(wanted.multiply(upright[name]), name === 'Neck' ? 0.4 : 1));
+    }
+    // The forehead, as the head is now turned.
+    const brow = at('Head').add(V(-11, 9, 11).applyQuaternion(turned('Head').multiply(upright.Head.clone().invert())));
+    for (const s of ['L', 'R']) {
+      // Shoulders come forward with a long reach.
+      const hand = V(...p[`hand${s}`]).divideScalar(CM);
+      if (s === 'R') hand.lerp(brow, p.hold);
+      const shoulder = at(`${s}_UpperArm`);
+      const far = Math.min(1, Math.max(0, (hand.distanceTo(shoulder) * CM - 0.42) / 0.2));
+      spin(`${s}_Clavicle`, 0, 1, 0, (s === 'L' ? -1 : 1) * 18 * far);
+      if (hand.y > shoulder.y + 12) spin(`${s}_Clavicle`, Math.cos(rad(facing)), 0, -Math.sin(rad(facing)), -1);
+      const elbow = V(...p[`elbow${s}`]).applyQuaternion(yaw(facing));
+      reach(`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`, hand, elbow);
+      // The wrist is straight. Half of the turn of the palm goes into the forearm, so the sleeve does not twist.
+      const along = at(`${s}_Hand`).sub(at(`${s}_Forearm`)).normalize();
+      const palm = V(...p[`palm${s}`]).applyQuaternion(yaw(facing));
+      const own = V(0, 1, 0).applyQuaternion(turned(`${s}_Hand`).multiply(rest[`${s}_Hand`]));
+      const flat = (v) => v.clone().addScaledVector(along, -v.dot(along)).normalize();
+      const [a, b] = [flat(own), flat(palm)];
+      const twist = Math.atan2(a.clone().cross(b).dot(along), a.dot(b));
+      set(`${s}_Forearm`, Q().setFromAxisAngle(along, twist * 0.5).multiply(turned(`${s}_Forearm`)));
+      set(`${s}_Hand`, basis(along, b).multiply(rest[`${s}_Hand`].clone().invert()));
+
+      const [fx, fz, lift] = p[`foot${s}`];
+      const heel = rad(p[`heel${s}`]);
+      const flatFoot = yaw(p[`turn${s}`]);
+      const sole = soles[s];
+      // With the heel up, the ankle turns around the front of the foot.
+      const tip = sole.tip.clone().applyQuaternion(flatFoot);
+      const forward = V(Math.sin(rad(p[`turn${s}`])), 0, Math.cos(rad(p[`turn${s}`])));
+      const across = V(0, 1, 0).cross(forward).normalize();
+      const up = Q().setFromAxisAngle(across, heel);
+      const ankle = V(fx / CM, (FOOT + lift) / CM, fz / CM);
+      const lifted = ankle.clone().add(tip).sub(tip.clone().applyQuaternion(up));
+      reach(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, lifted, forward.clone().addScaledVector(V(s === 'L' ? 1 : -1, 0, 0), 0.18).addScaledVector(V(0, 1, 0), p.knees));
+      set(`${s}_Foot`, up.clone().multiply(flatFoot).multiply(sole.foot));
+      set(`${s}_Toe0`, flatFoot.clone().multiply(sole.toe));
+    }
+    return { turns: Object.fromEntries(NAMES.map((n) => [n, bone(n).quaternion.clone()])), place: bone('Root').position.clone().multiplyScalar(CM) };
+  };
+}
+
+async function buildFight() {
+  const solve = await solver();
+  const doc = newModel();
+  const buffer = doc.getRoot().listBuffers()[0];
+  const scene = doc.getRoot().listScenes()[0];
+  const nodes = {};
+  for (const [name, parent] of BONES) {
+    nodes[name] = doc.createNode(name);
+    (parent ? nodes[parent] : scene).addChild(nodes[name]);
+  }
+  const data = (type, array) => doc.createAccessor().setType(type).setArray(new Float32Array(array)).setBuffer(buffer);
+  const save = (name, duration, frames) => {
+    const animation = doc.createAnimation(name);
+    const times = data('SCALAR', frames.map((_, i) => (i / (frames.length - 1)) * duration));
+    const add = (node, path, output) => {
+      const sampler = doc.createAnimationSampler().setInput(times).setOutput(output).setInterpolation('LINEAR');
+      animation.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(node).setTargetPath(path).setSampler(sampler));
+    };
+    for (const bone of NAMES) {
+      const list = frames.map((f) => f.turns[bone]);
+      for (let i = 1; i < list.length; i++) if (list[i].dot(list[i - 1]) < 0) list[i].set(-list[i].x, -list[i].y, -list[i].z, -list[i].w);
+      add(nodes[bone], 'rotation', data('VEC4', list.flatMap((q) => q.toArray())));
+    }
+    add(nodes.Root, 'translation', data('VEC3', frames.flatMap((f) => f.place.toArray())));
+  };
+  for (const [name, [duration, keys]] of Object.entries(MOVES_OF_A_FIGHT)) {
+    const count = Math.round(duration * 30) + 1;
+    save(name, duration, Array.from({ length: count }, (_, i) => solve(poseAt(keys, duration, (i / (count - 1)) * duration))));
+  }
+  // The thief while he stands and looks for trouble: a recorded move of an angry man, blended into a loop.
+  const scenes = await readFbx('animations/m_idle_angry_01.max.fbx');
+  const [clip] = scenes.animations;
+  const track = (name) => clip.tracks.find((t) => t.name === name);
+  const [from, length, blend] = [600, 160, 20];        // here he throws up his arm
+  save('angry', length / 30, Array.from({ length: length / 2 + 1 }, (_, i) => {
+    const k = (i * 2) % length;
+    const read = (frame, name) => Q().fromArray(track(`${name === 'Root' ? 'Bip01' : `Bip01_${name}`}.quaternion`).values, frame * 4);
+    const place = (frame) => V().fromArray(track('Bip01.position').values, frame * 3).multiplyScalar(CM);
+    const blended = (get, mix) => (k < blend ? mix(get(from + length + k), get(from + k), k / blend) : get(from + k));
+    const at = blended(place, (a, b, t) => a.lerp(b, t));
+    const first = place(from);
+    return { turns: Object.fromEntries(NAMES.map((n) => [n, blended((f) => read(f, n), (a, b, t) => a.slerp(b, t))])), place: V(at.x - first.x, at.y, at.z - first.z) };
+  }));
+  await finish(doc, 'assets/models/fight-1.glb');
+}
+
+
 if (pictures) mkdirSync('screenshots', { recursive: true });
-for (const [name, build] of Object.entries({ paint: buildPaint, zapper: buildZapper, thumper: buildThumper, drone: buildDrone, police: buildPolice })) if (wanted === 'all' || wanted === name) await build();
+for (const [name, build] of Object.entries({ paint: buildPaint, zapper: buildZapper, thumper: buildThumper, drone: buildDrone, police: buildPolice, thief: buildThief, fight: buildFight })) if (wanted === 'all' || wanted === name) await build();
