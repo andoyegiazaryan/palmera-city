@@ -191,6 +191,73 @@ describe('police', { concurrency: 2 }, () => {
     });
   }
 
+  test('5 stars bring 4 cars and 3 drones, with their dots, and one that is shut down smokes or keeps the paint', async () => {
+    const { page, errors, close } = await playing();
+    try {
+      await page.evaluate(finger, ['pointerdown', 1, '#exit']);
+      await page.evaluate(finger, ['pointerup', 1, '#exit']);
+      await until(page, () => !window.__game.state.players[0].driving);
+      // In the middle of a street, looking along it. Nobody is caught during this test.
+      await page.evaluate(() => {
+        const { state } = window.__game;
+        const player = state.players[0];
+        Object.assign(player, { x: player.x + 12, z: 8, view: Math.PI / 2, heading: Math.PI / 2 });
+        Object.assign(player.prev, { x: player.x, z: player.z, view: player.view, heading: player.heading });
+        window.__free = setInterval(() => { state.chaos.grip = 0; }, 100);
+        // The longest picture while the police come for the first time.
+        const seen = window.__frames = { longest: 0 };
+        let last = performance.now();
+        const look = (now) => { seen.longest = Math.max(seen.longest, now - last); last = now; if (!state.police.units.some((u) => u.on) || !state.police.drones.some((d) => d.on)) requestAnimationFrame(look); };
+        requestAnimationFrame(look);
+        state.smashed += 160;
+      });
+      await page.waitForFunction(() => { const { police } = window.__game.state; return police.units.filter((u) => u.on).length === 4 && police.drones.filter((d) => d.on).length === 3; }, null, { timeout: 60000 });
+      console.log(`longest picture while the first police came: ${Math.round(await page.evaluate(() => window.__frames.longest))} ms`);
+      // All of them in front of him, for the picture.
+      const gather = () => page.evaluate(() => {
+        const { state, city } = window.__game;
+        const player = state.players[0];
+        const [sin, cos] = [Math.sin(player.view), Math.cos(player.view)];
+        const at = (ahead, side) => ({ x: player.x + sin * ahead + cos * side, z: player.z + cos * ahead - sin * side });
+        [[13, 3.5], [20, -4], [28, 3.5], [36, -4]].forEach(([ahead, side], i) => {
+          const unit = state.police.units[i];
+          const car = state.cars[unit.slot];
+          Object.assign(car, at(ahead, side), { heading: player.view + Math.PI + 0.4 * (i % 2 ? 1 : -1), vx: 0, vz: 0 });
+          Object.assign(car.prev, { x: car.x, z: car.z, heading: car.heading });
+          Object.assign(unit, { road: false, sees: true, look: 1 });
+        });
+        state.police.drones.forEach((d, i) => {
+          Object.assign(d, at(12 + i * 4, i * 4 - 4), { y: city.height(player.x, player.z) + 4.2, vx: 0, vz: 0 });
+          Object.assign(d.prev, { x: d.x, y: d.y, z: d.z });
+        });
+      });
+      await gather();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${SHOTS}test-five-stars.png` });
+      assert.equal(await page.evaluate(() => window.__game.state.marks.length), 7);
+      // One hit is missing on each car: paint covers it, a gun makes it smoke. The drones are out of the way.
+      for (const [weapon, so] of [['paint', 1], ['zapper', 2]]) {
+        await gather();
+        await page.evaluate((name) => {
+          const { state } = window.__game;
+          for (const d of state.police.drones) d.on = false;
+          state.police.calm = state.police.droneCalm = 60;
+          for (const unit of state.police.units) if (unit.on) unit.hits = 11;
+          state.players[0].weapon = name;
+        }, weapon);
+        await page.evaluate(finger, ['pointerdown', 2, '#fire']);
+        await until(page, (n) => window.__game.state.cars.filter((car) => car.on && car.role === 'wreck').length >= n, so);
+        await page.evaluate(finger, ['pointerup', 2, '#fire']);
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: `${SHOTS}test-shut-${weapon}.png` });
+      }
+      await page.tap('#pause');
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${SHOTS}test-police-map.png` });
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
   test('the text after a catch fits in all three languages', async () => {
     for (const [lang, text] of [['en', 'The police got you!'], ['ru', 'Полиция поймала!'], ['hy', 'Ոստիկանությունը բռնեց']]) {
       const { page, errors, close } = await playing(lang);
