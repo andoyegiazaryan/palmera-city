@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
-import { stepChaos } from './chaos.js';
+import { stepCaught, stepChaos } from './chaos.js';
 import { PIER, onPier } from '../data/landmarks.js';
 import { shapeDistance } from '../data/shape.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
@@ -103,6 +103,7 @@ export function createWorld(city) {
   return {
     grid,
     paths: createPaths(city.blocks, pushWalker, city.roads),
+    garage: city.garage ?? city.spawn,
     roads: createRoads(city.roads),
     hill,
     groundHeight: (x, z) => flat(x, z) + hill(x, z) + Math.max(0, ramp(x, z)),
@@ -158,6 +159,8 @@ export function createWorld(city) {
 
 const EMPTY = { steer: 0, gas: false, brake: false };
 const STOPPING = { steer: 0, gas: false, brake: false, stop: true };
+// What the player holds does nothing while he is brought to the garage.
+const still = {};
 
 // The player drives his own car. It brakes by itself when he wants to get out.
 function pedalsOf(state, car, input, world, dt) {
@@ -165,13 +168,14 @@ function pedalsOf(state, car, input, world, dt) {
   if (state.cars[car].role === 'police') return drivePolice(state, car, world, dt);
   for (let i = 0; i < state.players.length; i++) {
     const player = state.players[i];
-    if (player.driving && player.car === car) return player.leaving ? STOPPING : input;
+    if (player.driving && player.car === car) return player.leaving || state.chaos.held ? STOPPING : input;
   }
   return EMPTY;
 }
 
 export function stepWorld(state, input, world, dt) {
   state.time += dt;
+  if (state.chaos.held) input = Object.assign(still, input, { moveX: 0, moveY: 0, gas: false, brake: false, fire: false });
   for (let i = 0; i < state.players.length; i++) stepPlayer(state, state.players[i], input, world, dt);
   stepTraffic(state, input, world, dt);
   stepPolice(state, input, world, dt);
@@ -183,6 +187,7 @@ export function stepWorld(state, input, world, dt) {
   stepDrones(state, input, world, dt);
   stepCombat(state, input, world, dt);
   stepChaos(state, dt);
+  stepCaught(state, world, dt);
 }
 
 // Runs whole steps for the time that passed. Returns the time that is left over.

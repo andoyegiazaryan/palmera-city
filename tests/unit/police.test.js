@@ -57,6 +57,8 @@ function chased(state, x, z, heading) {
   run(state, input(), dt);
   return car;
 }
+// For tests where the police stay at the player for longer than it takes to be caught.
+const stayFree = (state) => () => { state.chaos.grip = 0; };
 // Places on streets and sidewalks where somebody can stand.
 function street(cx = 0, cz = 0, reach = 250) {
   for (let n = 0; n < 100000; n++) {
@@ -158,7 +160,7 @@ describe('escape', () => {
   test('police within 60 m keeps the stars, and starts the 10 seconds again', () => {
     const state = onFoot();
     const car = chased(state, 45, 5.4, -Math.PI / 2);
-    run(state, input(), 20);
+    run(state, input(), 20, stayFree(state));
     assert.equal(state.chaos.stars, 1);
     assert.equal(state.chaos.away, 0);
     Object.assign(car, { x: 130, z: 5.4, vx: 0, vz: 0 });
@@ -246,7 +248,7 @@ describe('the police car', () => {
     const state = onFoot(20, 3);
     chased(state, 60, 3, -Math.PI / 2);
     let closest = Infinity;
-    run(state, input(), 8, () => { closest = Math.min(closest, far(state)); });
+    run(state, input(), 8, () => { state.chaos.grip = 0; closest = Math.min(closest, far(state)); });
     assert.ok(far(state) < 8, `${far(state)}`);
     assert.ok(closest > typeOf(carOf(state)).length / 2 + config.walker.radius, `${closest}`);
     assert.ok(Math.hypot(carOf(state).vx, carOf(state).vz) < 0.5);
@@ -401,6 +403,115 @@ describe('1 star', () => {
       }
     }
     assert.deepEqual(failed, []);
+  });
+});
+
+describe('caught', () => {
+  const rule = config.police.caught;
+  const speed = (thing) => Math.hypot(thing.vx, thing.vz);
+  const atGarage = (thing) => Math.hypot(thing.x - world.garage.x, thing.z - world.garage.z);
+  // The road place that is farthest from the garage.
+  const corner = () => world.roads.edges.reduce((best, e) => (atGarage(e) > atGarage(best) ? e : best));
+  // Steps until he is caught, at most for these seconds. Returns how long it took.
+  const untilCaught = (state, how, seconds = 8) => {
+    const from = state.time;
+    for (let i = 0; i < seconds / dt && !state.chaos.held; i++) stepWorld(state, how, world, dt);
+    assert.ok(state.chaos.held, 'not caught');
+    return state.time - from;
+  };
+
+  test('after 3 seconds next to him: no stars, no police, 10% of the coins, and in his car at the garage', () => {
+    const state = onFoot(20, 3);
+    state.coins = 100;
+    chased(state, 25, 3, -Math.PI / 2);
+    assert.deepEqual(state.marks, [unitOf(state)], 'a dot on the maps');
+    assert.equal(state.marks[0].kind, 'police');
+    const took = untilCaught(state, input());
+    assert.ok(took >= rule.time - 0.1 && took < rule.time + 1, `${took}`);
+    assert.equal(state.coins, 90);
+    assert.deepEqual([state.chaos.stars, state.chaos.points], [0, 0]);
+    // The controls do nothing until he is there.
+    run(state, input({ gas: true, moveY: 1 }), rule.hold - 0.05);
+    assert.equal(state.players[0].driving, false);
+    assert.ok(Math.abs(state.players[0].x - 20) < 0.05);
+    run(state, input(), 0.1);
+    const [player] = state.players;
+    const car = state.cars[player.car];
+    assert.equal(player.driving, true);
+    assert.equal(car.role, 'player');
+    assert.ok(atGarage(car) < 0.5);
+    assert.ok(!unitOf(state).on && !state.cars.some((other) => other.on && other.role === 'police'));
+    assert.deepEqual(state.marks, []);
+    assert.equal(state.chaos.homes, 1);
+  });
+
+  test('from the farthest corner, in every car type and on foot, he moves again within 2 seconds', () => {
+    const far = corner();
+    assert.ok(atGarage(far) > 500, `${atGarage(far)}`);
+    const heading = Math.atan2(far.dx, far.dz);
+    const [x, z] = [far.x - far.dz * far.inner, far.z + far.dx * far.inner];
+    for (const type of [...TYPES, null]) {
+      const state = type ? inCar(type, x, z) : onFoot(x, z, heading);
+      const y = world.groundHeight(x, z);
+      if (type) for (const thing of [state.cars[0], state.cars[0].prev]) Object.assign(thing, { y, heading });
+      chased(state, x + far.dx * 7, z + far.dz * 7, heading + Math.PI);
+      untilCaught(state, input(), 10);
+      run(state, input({ gas: true }), 2);
+      const car = state.cars[state.players[0].car];
+      assert.equal(state.players[0].driving, true, `${type}`);
+      assert.equal(car.type, type ?? state.cars[0].type);
+      assert.ok(speed(car) > 4 && atGarage(car) > 2 && atGarage(car) < 30, `${type}: ${speed(car)} m/s, ${atGarage(car)} m`);
+    }
+  });
+
+  test('not while he drives away, walks away or runs away', () => {
+    for (const type of TYPES) {
+      const state = inCar(type, -200, 5.4);
+      chased(state, -207, 5.4, Math.PI / 2);
+      run(state, input(), rule.time - 0.5);
+      // He starts late, with the ring almost full only if the police stood at him.
+      run(state, input({ gas: true }), 6, () => { assert.ok(!state.chaos.held, type); });
+    }
+    for (const moveY of [0.65, 1]) {
+      const state = onFoot(-100, 9, Math.PI / 2);
+      chased(state, -106, 6, Math.PI / 2);
+      run(state, input({ moveY }), 15, () => { assert.ok(!state.chaos.held, `${moveY}`); });
+    }
+  });
+
+  test('the ring fills while they have him and empties when he drives off', () => {
+    const state = inCar('sports', -200, 5.4);
+    chased(state, -207, 5.4, Math.PI / 2);
+    run(state, input(), 2);
+    assert.ok(state.chaos.grip > 1.5 && state.chaos.grip < rule.time, `${state.chaos.grip}`);
+    run(state, input({ gas: true }), 2);
+    assert.equal(state.chaos.grip, 0);
+  });
+
+  test('not from farther than 3 m, and not without stars', () => {
+    const state = onFoot(20, 3);
+    chased(state, 45, 5.4, -Math.PI / 2);
+    // The police car is held 4 m from him.
+    run(state, input(), 6, () => { Object.assign(carOf(state), { x: 20 + 2.28 + 0.3 + 4, z: 3, vx: 0, vz: 0 }); });
+    assert.equal(state.chaos.homes, 0);
+    assert.equal(state.chaos.grip, 0);
+    state.chaos.stars = 0;
+    state.chaos.points = 0;
+    run(state, input(), 6, () => { Object.assign(carOf(state), { x: 23.5, z: 3, vx: 0, vz: 0 }); return unitOf(state).on; });
+    assert.equal(state.chaos.homes, 0);
+  });
+
+  test('not twice in a row at the garage, and nothing stands in his way there', () => {
+    const state = onFoot(20, 3);
+    chased(state, 25, 3, -Math.PI / 2);
+    const { x, z } = world.garage;
+    untilCaught(state, input());
+    state.cars.push(createCar({ x: x + 2, z: z + 1, heading: 0 }, 'sedan', 0));
+    state.people.push({ ...createWalker(x - 1, 0, z, 0), on: true, look: 'a', way: 0, pace: 0, beside: 0, flee: 0, fleeX: 0, fleeZ: 0, still: 0, tries: 0, turn: 0, turnFor: 0 });
+    run(state, input(), rule.hold + 0.05);
+    assert.ok(!state.cars.at(-1).on && !state.people.at(-1).on);
+    run(state, input({ cars: 8, types: 6 }), 40, () => { assert.ok(!state.chaos.held && !unitOf(state).on); });
+    assert.equal(state.chaos.homes, 1);
   });
 });
 
