@@ -91,8 +91,8 @@ export function createLight(scene, renderer, assets, quality) {
     setQuality,
     reaches: (box) => overlaps(box, right) && overlaps(box, up),
     // Follows the player in whole shadow pixels, so shadow edges do not shimmer.
-    follow(x, z) {
-      center.set(x, 0, z);
+    follow(x, y, z) {
+      center.set(x, y, z);
       const a = Math.round(center.dot(right) / texel) * texel;
       const b = Math.round(center.dot(up) / texel) * texel;
       const c = center.dot(direction);
@@ -119,6 +119,58 @@ function dull(source, name) {
   };
   material.customProgramCacheKey = () => name;
   return material;
+}
+
+// The slopes on both sides of the ring road, as strips along it. Four meshes, so the ones behind the camera
+// are not drawn. They lie a little lower than the road, and end where the flat land begins.
+const INSIDE = 12;                            // parts between the road and the city
+const OUTSIDE = [0, 8, 18, 32, 52, 78, 110, 150];                // meters behind the shoulder of the road
+function createHills({ ring, height, flats }, material) {
+  const { points, slopes: [from, to] } = ring;
+  const list = points.filter((p, i) => p.s >= from && p.s <= to && (i % 4 === 0 || p.door));
+  const vertex = (builder, [x, z], drop = 0) => {
+    const y = height(x, z);
+    const n = new THREE.Vector3(height(x - 1.5, z) - height(x + 1.5, z), 3, height(x, z - 1.5) - height(x, z + 1.5)).normalize();
+    // Darker and drier on steep ground, the same color as the land where it is flat.
+    const k = 1 - Math.min(0.16, (1 - n.y) * 2);
+    return builder.corner(x, y + LAND - drop, z, [n.x, n.y, n.z], x / 9, -z / 9, 0.42 * k * (1 + (1 - k) * 0.6), 0.5 * k, 0.33 * k);
+  };
+  // All places from the road to the city, and from the road to the outside.
+  const rows = list.map((p) => {
+    const at = (side) => [p.x + p.rx * side, p.z + p.rz * side];
+    const inner = at(12);
+    const near = flats.map((r) => [Math.max(r.x0, Math.min(r.x1, inner[0])), Math.max(r.z0, Math.min(r.z1, inner[1]))])
+      .reduce((a, b) => (Math.hypot(b[0] - inner[0], b[1] - inner[1]) < Math.hypot(a[0] - inner[0], a[1] - inner[1]) ? b : a));
+    const l = Math.hypot(inner[0] - near[0], inner[1] - near[1]);
+    const away = [(inner[0] - near[0]) / l, (inner[1] - near[1]) / l];
+    const outer = at(-12);
+    return {
+      inside: [at(7.6), ...Array.from({ length: INSIDE + 1 }, (_, i) => [inner[0] + ((near[0] - inner[0]) * i) / INSIDE, inner[1] + ((near[1] - inner[1]) * i) / INSIDE])],
+      outside: [at(-7.6), ...OUTSIDE.map((d) => [outer[0] + away[0] * d, outer[1] + away[1] * d])],
+    };
+  });
+  const meshes = [];
+  const size = Math.ceil(list.length / 4);
+  for (let part = 0; part < 4; part++) {
+    const builder = new MeshBuilder();
+    for (const key of ['inside', 'outside']) {
+      let last = null;
+      for (let i = part * size; i <= Math.min(list.length - 1, (part + 1) * size); i++) {
+        // The outer edge goes down into the land, so there is no gap under it.
+        const now = rows[i][key].map((p, k) => vertex(builder, p, key === 'outside' && k === OUTSIDE.length ? 30 : 0));
+        for (let k = 1; last && k < now.length; k++) {
+          const [a, b, c, d] = key === 'inside' ? [last[k - 1], last[k], now[k], now[k - 1]] : [last[k], last[k - 1], now[k - 1], now[k]];
+          builder.triangle(a, b, c);
+          builder.triangle(a, c, d);
+        }
+        last = now;
+      }
+    }
+    const mesh = new THREE.Mesh(builder.build(), material);
+    mesh.receiveShadow = true;
+    meshes.push(mesh);
+  }
+  return meshes;
 }
 
 export function createSurroundings(city, assets, materials) {
@@ -151,6 +203,8 @@ export function createSurroundings(city, assets, materials) {
   const landMesh = new THREE.Mesh(land.build(), dull(materials.grass, 'land'));
   landMesh.receiveShadow = true;
   group.add(landMesh);
+
+  group.add(...createHills(city, landMesh.material));
 
   // Beach, sloping into the sea.
   const sand = new MeshBuilder();

@@ -33,10 +33,11 @@ export function createBlocks(city, state, assets, materials, light) {
   const entries = city.pieces.map((piece) => ({ piece, base: null, close: null, shown: false }));
   const byId = new Map(entries.map((e) => [e.piece.id, e]));
   let job = null;                              // the stage that is being built
+  let paused = null;                           // detailed houses that wait, because the ground of a block is needed first
   const later = [];                            // close stages that were finished in a hurry
   const warm = [];
 
-  // Only one stage is built at a time, so all blocks share the same builders.
+  // Of each kind only one stage is built at a time, so all blocks share the same builders.
   const makeBuilders = (names) => Object.fromEntries(names.map((name) => [name, new MeshBuilder({ alpha: name === 'decal' })]));
   const baseBuilders = makeBuilders(['asphalt', 'sidewalk', 'grass', 'pavers', 'paint']);
   const closeBuilders = makeBuilders(['concrete', 'plaster', 'bricks', 'glass', 'tiles', 'pool', 'wood', 'decal', 'coat']);
@@ -76,7 +77,7 @@ export function createBlocks(city, state, assets, materials, light) {
       yield* writeGround(piece, streets.get(piece.id), out);
       writeHedgeCores(piece, out.grass);
       yield* finishBuilders(stage, out);
-      const middle = buildMiddle(piece);
+      const middle = buildMiddle(piece, city.height);
       if (middle) stage.middle = put(stage, middle, far.material);
     },
 
@@ -84,7 +85,7 @@ export function createBlocks(city, state, assets, materials, light) {
       const out = emptied(closeBuilders);
       const bricks = { walls: new Map(), windows: [] };
       yield* writeGroundDetails(piece, streets.get(piece.id), out);
-      yield* writeBuildings(piece, facade, out, bricks, stage.aircons);
+      yield* writeBuildings(piece, facade, out, bricks, stage.aircons, city.height);
       yield* writeHedges(piece, out.coat);
       yield* finishBuilders(stage, out);
       for (const builder of out.frames) {
@@ -120,6 +121,7 @@ export function createBlocks(city, state, assets, materials, light) {
     if (!stage) return;
     entry[name] = null;
     if (job === stage) job = null;
+    if (paused === stage) paused = null;
     if (later.includes(stage)) later.splice(later.indexOf(stage), 1);
     if (stage.ready) {
       if (name === 'base') { props.remove(entry.piece.id); smash.remove(entry.piece.id); } else props.removeAircons(entry.piece.id);
@@ -185,20 +187,22 @@ export function createBlocks(city, state, assets, materials, light) {
   }
 
   // The most urgent stage that is missing. Blocks in the driving direction count as closer.
-  function next(place, level) {
+  // ground: only look for ground
+  function next(place, level, ground = false) {
     let best = null;
     let first = Infinity;
     let stage = null;
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      if (e.base && e.close) continue;
+      if (e.base && (ground || e.close)) continue;
       const d = toBounds(e.piece.bounds, place);
       const name = e.base ? 'close' : 'base';
       const limit = name === 'close' ? level.near[0] : level.load;
       if (d >= limit) continue;
       const [dx, dz] = [e.piece.x - place.x, e.piece.z - place.z];
-      // The longer it should have been there already, the more urgent.
-      const score = d - limit - ((dx * place.dx + dz * place.dz) / (Math.hypot(dx, dz) || 1)) * config.blocks.ahead;
+      // What has to be there soonest comes first: the ground long before the detailed houses.
+      const needed = name === 'close' ? level.detail : level.load * 0.7;
+      const score = d - needed - ((dx * place.dx + dz * place.dz) / (Math.hypot(dx, dz) || 1)) * config.blocks.ahead;
       if (score < first) { first = score; best = e; stage = name; }
     }
     return best && start(best, stage);
@@ -229,7 +233,7 @@ export function createBlocks(city, state, assets, materials, light) {
       coolDown();
       for (const name of STAGES) drop(byId.get(id), name);
     },
-    get busy() { return job !== null || later.length > 0; },
+    get busy() { return job !== null || paused !== null || later.length > 0; },
 
     // Loads and removes blocks around a place, for a few milliseconds. dx, dz: driving direction, 0 when standing.
     // Returns true when something new can be seen.
@@ -237,7 +241,13 @@ export function createBlocks(city, state, assets, materials, light) {
       coolDown();
       removeFar(place, level);
       const end = performance.now() + time;
+      // Detailed houses can take a second to build. The ground of the next blocks does not wait for them.
+      if (job?.name === 'close') {
+        const ground = next(place, level, true);
+        if (ground) { paused = job; job = ground; }
+      }
       while (performance.now() < end) {
+        if (!job) { job = paused; paused = null; }
         job ??= next(place, level);
         if (!job) break;
         if (job.steps) {
@@ -258,6 +268,7 @@ export function createBlocks(city, state, assets, materials, light) {
       coolDown();
       removeFar(place, level);
       for (;;) {
+        if (!job) { job = paused; paused = null; }
         job ??= next(place, level);
         if (!job) return;
         if (job.steps) while (!job.steps.next().done);

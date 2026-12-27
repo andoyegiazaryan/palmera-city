@@ -1,6 +1,6 @@
 // The streets as a network: crossings (nodes) and directed lanes between them (edges).
 // x, z of an edge: where it starts. dx, dz: its direction. Right of it is (-dz, dx).
-// kind: street or ring. Curves are chains of short edges. joint: true when the edge ends inside such a curve,
+// kind: street, ring or lane. Curves are chains of short edges. joint: true when the edge ends inside such a curve,
 // where only one way leads on.
 export function createRoads(roads) {
   const nodes = [];
@@ -44,13 +44,13 @@ export function createRoads(roads) {
   }
   // Where a car can go at the end of an edge. at: place on this edge where the two lanes cross. begin: the same on the next one.
   for (const e of edges) {
-    e.joint = nodes[e.to].out.length === 2;
+    e.joint = nodes[e.to].out.length === 2 && e.kind !== 'street';
     for (const i of nodes[e.to].out) {
       const n = edges[i];
       if (n.to === e.from) continue;
       const cross = e.dx * n.dz - e.dz * n.dx;
       // A soft bend of a curve is not a turn: nobody brakes there.
-      const straight = Math.abs(cross) < (e.joint ? 0.5 : 0.05);
+      const straight = Math.abs(cross) < (e.joint ? 0.5 : e.kind === 'ring' && n.kind === 'ring' ? 0.35 : 0.05);
       const px = n.x - n.dz * n.lane - (e.x - e.dz * e.lane);
       const pz = n.z + n.dx * n.lane - (e.z + e.dx * e.lane);
       e.next.push({

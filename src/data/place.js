@@ -73,6 +73,8 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0 }) 
   };
   // Things on the sidewalk stand higher than things on the road.
   const raised = (s) => piece.blocks.some((k) => Math.abs(s.x - k.x) < k.w / 2 && Math.abs(s.z - k.z) < k.d / 2);
+  // Plants outside the sidewalks stand on the grass.
+  piece.raised = raised;
   piece.smash = all('smash', turned).map((s) => ({ ...s, piece: id, y: (s.y ?? 0) + (raised(s) ? config.world.curb : 0) }));
   piece.solids = solidsOf(piece);
   return piece;

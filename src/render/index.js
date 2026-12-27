@@ -34,7 +34,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   const surroundings = createSurroundings(city, assets, materials);
   const blocks = createBlocks(city, state, assets, materials, light);
   const effects = createEffects(world);
-  const fleet = createFleet(assets, state);
+  const fleet = createFleet(assets, state, city.height);
   const crowd = createCrowdView(assets, state);
   scene.add(sky, surroundings.group, blocks.group, effects.group);
   scene.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = o === scene || o.isLight || o === sky; });
@@ -126,7 +126,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       sky.updateMatrix();
       const ahead = driving ? 14 : 8;
       const facing = driving ? vehicle.heading : player.view;
-      light.follow(body.x + Math.sin(facing) * ahead, body.z + Math.cos(facing) * ahead);
+      light.follow(body.x + Math.sin(facing) * ahead, city.height(body.x, body.z), body.z + Math.cos(facing) * ahead);
       surroundings.update(current.time);
       if (movePlace(body) || blocks.follow(place, level)) all = true;
       blocks.update(current.time, camera.position, look, level, all || free.on);

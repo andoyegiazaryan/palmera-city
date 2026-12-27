@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { churchTower } from '../data/place.js';
 import { MeshBuilder, Numbers, random } from './mesh.js';
-import { strip } from './ring.js';
+import { doorLine, strip } from './ring.js';
 import { sidesOf } from './sides.js';
 
 const FLOOR = 3;
@@ -287,10 +287,17 @@ class DistantBuilder extends MeshBuilder {
 
 // One block in the middle distance: seen from about 60 to 180 m.
 const middle = new DistantBuilder();
-export function buildMiddle(piece) {
+export function buildMiddle(piece, height) {
   const b = middle;
   b.reset();
-  for (const r of piece.rails) b.bar(r.from, r.to, 0.1, 0.42, 0.75, RAIL);
+  for (const { from, to } of piece.rails) {
+    // A guard rail is a thin band with two sides.
+    const at = (p, y) => [p[0], height(...p) + y, p[1]];
+    const l = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const n = [-(to[1] - from[1]) / l, 0, (to[0] - from[0]) / l];
+    b.face(at(to, 0.42), at(from, 0.42), at(from, 0.75), at(to, 0.75), n, RAIL);
+    b.face(at(from, 0.42), at(to, 0.42), at(to, 0.75), at(from, 0.75), [-n[0], 0, -n[2]], RAIL);
+  }
   for (const house of piece.buildings) b.house(house, { rich: true });
   for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.7 : w.sea ? 0.3 : 0.24, w.pier ? -2.6 : curb, curb + w.height + 0.08, scale([0.92, 0.88, 0.8], PLASTER * 0.9));
   for (const p of piece.pools) {
@@ -326,15 +333,11 @@ export function buildFar(city) {
   for (const piece of city.pieces) {
     const b = quarterAt(piece.x, piece.z);
     if (piece.track) {
-      const { line, width, doors, paved } = piece.track;
+      const { line, width, doors, paved, height } = piece.track;
       const paint = (color) => (p, q, r, s) => b.face(p, q, r, s, [0, 1, 0], color);
-      strip(line, -width / 2, width / 2, -0.012, paint(ASPHALT));
-      for (const part of paved) strip(part, -17.6, -width / 2, -0.012, paint(PAVERS.map((v, k) => v * [1.42, 1.62, 1.66][k])));
-      for (const d of doors) {
-        const [x, z] = [d.x + d.dx * d.length, d.z + d.dz * d.length];
-        b.flat(Math.min(d.x, x) - Math.abs(d.dz) * 10, Math.min(d.z, z) - Math.abs(d.dx) * 10, Math.max(d.x, x) + Math.abs(d.dz) * 10, Math.max(d.z, z) + Math.abs(d.dx) * 10, -0.016, ASPHALT);
-      }
-      for (const r of piece.rails) b.bar(r.from, r.to, 0.06, 0.45, 0.72, RAIL);
+      strip(line, -width / 2, width / 2, -0.012, height, paint(ASPHALT));
+      for (const part of paved) strip(part, -17.6, -width / 2, -0.012, height, paint(PAVERS.map((v, k) => v * [1.42, 1.62, 1.66][k])));
+      for (const d of doors) if (d.length) strip(doorLine(d, width / 2, d.length), -d.half, d.half, -0.016, height, paint(ASPHALT));
     }
     for (const k of piece.blocks) b.flat(k.x - k.w / 2, k.z - k.d / 2, k.x + k.w / 2, k.z + k.d / 2, curb - 0.05, SIDEWALK);
     piece.areas.forEach((a, i) => {

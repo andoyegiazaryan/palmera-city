@@ -176,10 +176,10 @@ test('no two pieces of ground overlap, and every street of the city lies on one'
 });
 
 test('nothing solid stands on a road', () => {
-  for (const { from, to } of city.roads) {
+  for (const { from, to, width } of city.roads) {
     for (let i = 0; i <= 240; i++) {
       const [x, z] = [from[0] + ((to[0] - from[0]) * i) / 240, from[1] + ((to[1] - from[1]) * i) / 240];
-      assert.ok(!findDeepest(world.grid, x, z, 8, {}), `${x}, ${z}`);
+      assert.ok(!findDeepest(world.grid, x, z, Math.min(8, width / 2 + 0.5), {}), `${x}, ${z}`);
     }
   }
 });

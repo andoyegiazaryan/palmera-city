@@ -62,6 +62,8 @@ export function createWorld(city) {
   const push = { nx: 0, nz: 0, depth: 0 };
 
   const { beach, shore } = city;
+  // The hills outside the city. 0 where the ground is flat
+  const hill = city.height ?? (() => 0);
   const onBeach = (x) => beach !== undefined && x < shore - 0.4;
 
   const flat = (x, z) => {
@@ -83,8 +85,10 @@ export function createWorld(city) {
     grid,
     paths: createPaths(city.blocks, pushWalker),
     roads: createRoads(city.roads),
-    groundHeight: (x, z) => flat(x, z) + Math.max(0, ramp(x, z)),
-    onRamp: (x, z) => ramp(x, z) >= 0,
+    hill,
+    groundHeight: (x, z) => flat(x, z) + hill(x, z) + Math.max(0, ramp(x, z)),
+    // On slopes the car follows the ground exactly, not softly as over a curb.
+    onRamp: (x, z) => ramp(x, z) >= 0 || hill(x, z) > 0.001,
     onBeach,
     // How deep the water is here, in meters. 0 on land.
     waterDepth: (x) => (onBeach(x) ? Math.max(0, beach.sea - beachHeight(city, x)) : 0),
@@ -127,7 +131,7 @@ export function createWorld(city) {
         const lane = road.width >= 16 ? 5.4 : 2.9;
         best = { distance, x: cx - Math.cos(direction) * lane, z: cz + Math.sin(direction) * lane, heading: direction };
       }
-      if (best) best.y = flat(best.x, best.z);
+      if (best) best.y = flat(best.x, best.z) + hill(best.x, best.z);
       return best;
     },
   };

@@ -105,6 +105,7 @@ function appear(state, input, world, x, z) {
   let slot = state.cars.findIndex((car) => !car.on && !state.players.some((p) => state.cars[p.car] === car));
   if (slot < 0) slot = state.cars.push(null) - 1;
   const car = createCar({ x: px, z: pz, heading }, type, any(state, paintsOf(type)));
+  car.y = car.prev.y = world.groundHeight(px, pz);
   const pace = c.speed * (1 + (random(state) * 2 - 1) * c.vary);
   Object.assign(car, { role: 'traffic', edge: number, next: choose(state, e), lane: e.lane, pace, vx: e.dx * pace * 0.7, vz: e.dz * pace * 0.7 });
   state.cars[slot] = car;

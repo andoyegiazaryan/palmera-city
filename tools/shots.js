@@ -40,6 +40,17 @@ const VIEWS = {
   gate: { car: [5.4, -500, Math.PI], from: [-20, 9, -470], to: [6, 0, -510], fov: 62 },
   gatenorth: { car: [5.4, -560, 0], from: [24, 6, -590], to: [0, 0, -560], fov: 62 },
   cityfromring: { car: [585, 230, Math.PI] },
+  lane: { car: [500, -497, 2.4] },
+  laneup: { car: [530, -540, 2.4], from: [462, 26, -462], to: [545, 2, -545], fov: 60 },
+  lanedown: { car: [553, -553, -0.78] },
+  hilltop: { car: [-196, -596, 1.0] },
+  hillside: { car: [-150, -568, 1.4], from: [-150, 13, -528], to: [-215, 6, -612], fov: 62 },
+  hillcity: { car: [174.6, -440, Math.PI] },
+  lanetop: { car: [540, -560, 2], from: [556, 13, -568], to: [540, 3, -540], fov: 62 },
+  wheels: { car: [5.4, -551, Math.PI], from: [11, 2.3, -551], to: [5.4, 1.8, -551], fov: 50 },
+  wheelstruck: { type: 'truck', car: [502, -499.5, 2.3], from: [496, 1.8, -506], to: [502, 1, -500], fov: 55 },
+  walkhill: { car: [-240, -596, 1.4], from: [-262, 13.6, -604], to: [-238, 9.4, -596], fov: 50 },
+  climb: { car: [5.4, -528, Math.PI] },
   ringabove: { car: [0, -540, 0], from: [-60, 70, -470], to: [-130, 0, -600], fov: 60 },
   coastabove: { car: [-480, 200, 0], from: [-455, 60, 330], to: [-545, 0, 240], fov: 60 },
   harborabove: { car: [-400, 535, 0], from: [-400, 70, 470], to: [-520, 0, 540], fov: 60 },
@@ -92,8 +103,9 @@ for (const [name, v] of Object.entries(VIEWS)) {
     if (shot.type === 'truck') c.paint = 1;
     view.draw(state, 1, 10);
     while (!view.fleet.ready[c.type]) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
-    Object.assign(c, { x: shot.car[0], z: shot.car[1], heading: shot.car[2], vx: 0, vz: 0, y: 0 });
-    Object.assign(c.prev, { x: c.x, z: c.z, heading: c.heading, y: 0 });
+    const y = window.__game.city.height(shot.car[0], shot.car[1]);
+    Object.assign(c, { x: shot.car[0], z: shot.car[1], heading: shot.car[2], vx: 0, vz: 0, y });
+    Object.assign(c.prev, { x: c.x, z: c.z, heading: c.heading, y });
     if (document.body.dataset.screen === 'playing') go('paused');
     document.body.dataset.screen = shot.from ? 'photo' : 'playing';
     view.free.on = Boolean(shot.from);

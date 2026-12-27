@@ -1,7 +1,8 @@
 // The city as data. A design is one block with positions measured from its middle. The layout says
 // where designs stand. x points east, z points south, y points up. Meters and radians.
 import { place } from './place.js';
-import { createRing, cutRing } from './ring.js';
+import { createLane, createRing, cutRing } from './ring.js';
+import { createTerrain } from './terrain.js';
 
 const N = Math.PI;             // turned towards north (-z)
 const E = Math.PI / 2;
@@ -678,6 +679,12 @@ const designs = {
     buildings: [outerHouse(0.8, -0.8, 15.5, 15.5, 4, ['s', 'w', 'n', 'e'])],
     walls: [{ from: [-22, 7.6], to: [-7.6, 7.6], height: 1.7 }, { from: [-7.6, 7.6], to: [-7.6, 22], height: 1.7 }],
   },
+  // Corner of the hills: open, because a lane begins there. Walls close the gardens at both sides.
+  cornerHill: {
+    ground: { x0: -22, z0: 12, x1: -12, z1: 22 }, look: 33,
+    walls: [{ from: [-21.8, 7.6], to: [-21.8, -21.6], height: 1.7 }, { from: [-7.6, 21.8], to: [21.6, 21.8], height: 1.7 }],
+    trees: [[-13, -13, 0.85, 1.2], [13, 13.5, 0.9, 3.1]], palms: palms([[-17, -3], [3, 17]]),
+  },
   // Corner of the coast: a small green place. The street corner is at +x and +z.
   cornerLawn: {
     blocks: [{ x: -5, z: -5, w: 20, d: 20, corner: [0.05, 0.05, 5, 0.05] }, { x: 10, z: -5, w: 10, d: 20, corner: 0.05 }, { x: -5, z: 10, w: 20, d: 10, corner: 0.05 }],
@@ -734,7 +741,10 @@ const steps = plan.map((_, i) => -size + 60 + i * 120);
 
 // The ring road. doors: where streets of the city lead to it. On the hill sides it winds between them.
 const doors = { west: [-240, 240], north: [-360, 0, 360], east: [-360, 0, 360], south: [-240, 240] };
-const ring = createRing({ west: -size - 55, north: -size - 110, east: size + 110, south: size + 55, radius: [110, 110, 75, 55], doors, wave: { radius: 60, lead: 50 }, width: 16 });
+const ring = createRing({ west: -size - 55, north: -size - 110, east: size + 110, south: size + 55, radius: [110, 110, 75, 55], doors, wave: { radius: 60, lead: 50 }, middle: 1, width: 16 });
+// A lane winds from the north-east corner of the city up to the ring road.
+const turn = ring.points.find((p) => p.door && p.x > size && p.z < -size && Math.abs(p.x + p.z) < 1);
+const lane = createLane({ from: [size, -size], to: [turn.x, turn.z], swing: 11, width: 11 });
 const shore = -size - 72.6;
 const quay = size + 72.6;
 const straight = { west: size, south: size + 35 };        // there the corners of the ring begin
@@ -743,6 +753,29 @@ const straight = { west: size, south: size + 35 };        // there the corners o
 const RAIL = 10;
 const railed = (p) => p.z < 0.01 - straight.west || p.x > straight.south - 0.01;
 const paved = (p) => p.x < 0.01 - size && p.z > size - 0.01;
+// The heights of the ring road: 0 at the sea, low where streets come in, and high between them.
+const wayOf = (x, z) => ring.points.reduce((best, p) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(best.x - x, best.z - z) ? p : best)).s;
+const [hillStart, hillEnd] = [wayOf(-size - 55, -size), wayOf(size + 35, size + 55)];
+const stops = [...doors.north.map((v) => wayOf(v, -size - 110)), turn.s, ...doors.east.map((v) => wayOf(size + 110, v))];
+const levels = [3, 3, 3, 5, 3, 3, 3];
+// Hilltops between two stops: [part of the way, height]. They are where the road is far from the city, so the
+// slope down to the gardens does not get too steep.
+const tops = [[0.38, 10.3], [0.62, 9.6], null, null, [0.38, 10.3], [0.62, 10.3]];
+const profile = [[hillStart, 0], ...stops.flatMap((s, i) => (tops[i] ? [[s, levels[i]], [s + (stops[i + 1] - s) * tops[i][0], tops[i][1]]] : [[s, levels[i]]])), [hillEnd, 0]];
+// Here the ground is flat: the city and the strips around it.
+const flats = [
+  { x0: -size - 10, x1: size + 10, z0: -size - 10, z1: size + 10 }, { x0: -size, x1: size, z0: -size - 44, z1: size },
+  { x0: -size - 47, x1: size + 44, z0: -size, z1: size }, { x0: -size - 30, x1: size + 44, z0: size, z1: size + 47 }, { x0: -size - 30, x1: -size, z0: -size - 30, z1: -size },
+];
+ring.slopes = [hillStart, hillEnd];
+const height = createTerrain({
+  points: ring.points, profile, flats, hill: 24, from: hillStart, to: hillEnd,
+  // The hill keeps away from the sea, the harbor and the flat parts of the ring.
+  low: [
+    { x0: -Infinity, x1: shore + 22, z0: -Infinity, z1: Infinity }, { x0: -Infinity, x1: -size, z0: -size, z1: Infinity },
+    { x0: -Infinity, x1: size + 44, z0: size + 60, z1: Infinity }, { x0: size, x1: Infinity, z0: size + 55, z1: Infinity },
+  ],
+});
 const beside = (p, side) => [p.x + p.rx * side, p.z + p.rz * side];
 const pairs = (list) => list.slice(1).map((p, i) => [list[i], p]);
 
@@ -758,6 +791,7 @@ function hillTrees(line, number) {
     // Not on the beach, on the quay or in the water
     if (x < shore + 4 || (z > size && x < size + 46)) continue;
     if (ring.points.some((q) => Math.hypot(q.x - x, q.z - z) < 12.5) || list.some((t) => Math.hypot(t[0] - x, t[1] - z) < 7)) continue;
+    if (lane.points.some((q) => Math.hypot(q.x - x, q.z - z) < 10)) continue;
     // Streets to the ring stay free.
     if (doors.north.some((v) => z < 0 && Math.abs(x - v) < 16 && z > -size - 110) || doors.east.some((v) => x > 0 && Math.abs(z - v) < 16 && x < size + 110)) continue;
     list.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, 0.8 + chance(k + 120) * 0.5, k]);
@@ -767,7 +801,10 @@ function hillTrees(line, number) {
 
 // One part of the ring as a design. Its places are already places in the city.
 function ringPart(line, i) {
-  const rails = pairs(line).filter(([a, b]) => railed(a) && railed(b));
+  // Rails need fewer points than the road. The ones on the city side leave the streets open.
+  const high = line.filter(railed);
+  const rails = pairs(high.filter((p, k) => k % 2 === 0 || k === high.length - 1));
+  const closed = rails.filter(([a, b]) => height(a.x, a.z) > 1.2 && ![...stops].some((s) => a.s < s + 21 && b.s > s - 21));
   const pavers = pairs(line).filter(([a, b]) => paved(a) && paved(b));
   const middle = line[Math.floor(line.length / 2)];
   const inside = (s) => s >= line[0].s && s < line.at(-1).s;
@@ -776,23 +813,24 @@ function ringPart(line, i) {
     design: {
       look: 140 + i,
       track: {
-        line, width: ring.width, paved: pavers,
+        line, height, width: ring.width, paved: pavers,
         // Streets that end here. dx, dz: direction into the city. length: from the middle of the ring to the outer street
         doors: line.filter((p) => p.door).map((p) => {
-          const hill = railed(p);
-          const [dx, dz] = [Math.round(p.rx), Math.round(p.rz)];
-          return { x: p.x, z: p.z, s: p.s, dx, dz, length: Math.max(Math.abs(p.x), Math.abs(p.z)) - size - 10, open: hill };
+          if (p === turn) return { x: p.x, z: p.z, s: p.s, dx: p.rx, dz: p.rz, half: lane.width / 2, length: 0, open: true };
+          return { x: p.x, z: p.z, s: p.s, dx: Math.round(p.rx), dz: Math.round(p.rz), half: 10, length: Math.max(Math.abs(p.x), Math.abs(p.z)) - size - 10, open: railed(p) };
         }),
         zebras: steps.map((v) => size - (v - 30)).filter(inside),
       },
-      rails: rails.map(([a, b]) => ({ from: beside(a, -RAIL), to: beside(b, -RAIL) })),
+      rails: [...rails.map(([a, b]) => ({ from: beside(a, -RAIL), to: beside(b, -RAIL) })), ...closed.map(([a, b]) => ({ from: beside(b, RAIL), to: beside(a, RAIL) }))],
       walls: pavers.map(([a, b]) => ({ from: beside(a, -17.6), to: beside(b, -17.6), height: 0.6, pier: true })),
       trees: hillTrees(line, i),
     },
   };
 }
-const parts = cutRing(ring).map(ringPart);
+const parts = cutRing(ring, railed).map(ringPart);
 parts.forEach(({ design }, i) => { designs[`ring${i + 1}`] = design; });
+// The lane, from the crossing in the city to the edge of the ring road
+designs.lane = { look: 83, track: { line: lane.points.filter((p, i) => p.s > 5 && p.s < lane.length - ring.width / 2 + 2.1 && (i % 2 === 0 || p.s > lane.length - ring.width / 2 - 2)), height, width: lane.width, paved: [], doors: [], zebras: [], mouth: 27 } };
 // Walls at both ends of the beach, and the end of the quay in the east.
 designs.beachNorth = { look: 80, walls: [{ from: [shore - 38, -size - 0.4], to: [-size - 55 - RAIL, -size - 0.4], height: 1.5, pier: true }] };
 designs.beachSouth = { look: 81, walls: [{ from: [shore - 38, size + 0.4], to: [shore, size + 0.4], height: 1.5, pier: true }] };
@@ -828,7 +866,8 @@ const layout = [
     { id: `promenade-${i + 1}`, design: 'promenade', x: -size - 68, z: v },
     { id: `quay-${i + 1}`, design: 'quay', x: v, z: size + 68, turn: 1 },
   ]),
-  { id: 'corner-ne', design: 'corner', x: size + 22, z: -size - 22, turn: 0 },
+  { id: 'corner-ne', design: 'cornerHill', x: size + 22, z: -size - 22 },
+  { id: 'lane', design: 'lane', x: 0, z: 0, middle: lane.points[Math.round(lane.points.length / 2)] },
   { id: 'corner-se', design: 'corner', x: size + 22, z: size + 22, turn: 3, colors: 2 },
   { id: 'corner-nw', design: 'cornerLawn', x: -size - 15, z: -size - 15 },
   { id: 'corner-sw', design: 'cornerLawn', x: -size - 15, z: size + 15, turn: 1 },
@@ -841,11 +880,11 @@ const lines = [-size, ...steps.map((v) => v + 60)];
 const roads = lines.flatMap((v) => [
   { from: [doors.west.includes(v) ? -size - 55 : -size, v], to: [doors.east.includes(v) ? size + 110 : size, v], width: 20, kind: 'street' },
   { from: [v, doors.north.includes(v) ? -size - 110 : -size], to: [v, doors.south.includes(v) ? size + 55 : size], width: 20, kind: 'street' },
-]).concat(ring.roads);
+]).concat(ring.roads, lane.roads);
 
 export const city = place({
   spawn: { x: 40, z: -5.4, heading: W },
-  size, ring,
+  size, ring, lane, height, flats,
   // The beach lies west of this line and slopes down into the sea. slope: [distance from the line, height].
   shore,
   beach: { slope: [[0, 0.05], [16.4, -0.75], [32.4, -1.65], [53.4, -3.2]], sea: -1.35, width: 33 },

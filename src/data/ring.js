@@ -31,8 +31,8 @@ function sCurve(length, radius) {
 
 // west, north, east, south: the four sides. radius: of the corners [north-west, north-east, south-east, south-west].
 // doors: where streets of the city meet the ring, on every side. wave: S-curves between the doors of the
-// hill sides. lead: straight road next to a door.
-export function createRing({ west, north, east, south, radius, doors, wave, width }) {
+// hill sides. lead: straight road next to a door. middle: number of the corner that has a door in its middle.
+export function createRing({ west, north, east, south, radius, doors, wave, middle, width }) {
   const points = [];
   const add = (x, z, door = false) => {
     const last = points.at(-1);
@@ -59,38 +59,60 @@ export function createRing({ west, north, east, south, radius, doors, wave, widt
       }
     }
   };
-  const corner = (x, z, r, start) => {
-    const count = Math.ceil((r * Math.PI) / 2 / FINE);
-    for (let k = 0; k <= count; k++) add(x + Math.cos(start + (k / count) * (Math.PI / 2)) * r, z + Math.sin(start + (k / count) * (Math.PI / 2)) * r);
+  const corner = (x, z, r, start, number) => {
+    const count = Math.ceil((r * Math.PI) / 4 / FINE) * 2;
+    for (let k = 0; k <= count; k++) add(x + Math.cos(start + (k / count) * (Math.PI / 2)) * r, z + Math.sin(start + (k / count) * (Math.PI / 2)) * r, number === middle && k === count / 2);
   };
   const [nw, ne, se, sw] = radius;
   side(south - sw, north + nw, doors.west, (v, out, door) => add(west - out, v, door), false);
-  corner(west + nw, north + nw, nw, Math.PI);
+  corner(west + nw, north + nw, nw, Math.PI, 0);
   side(west + nw, east - ne, doors.north, (v, out, door) => add(v, north - out, door), true);
-  corner(east - ne, north + ne, ne, -Math.PI / 2);
+  corner(east - ne, north + ne, ne, -Math.PI / 2, 1);
   side(north + ne, south - se, doors.east, (v, out, door) => add(east + out, v, door), true);
-  corner(east - se, south - se, se, 0);
+  corner(east - se, south - se, se, 0, 2);
   side(east - se, west + sw, doors.south, (v, out, door) => add(v, south + out, door), false);
-  corner(west + sw, south - sw, sw, Math.PI / 2);
+  corner(west + sw, south - sw, sw, Math.PI / 2, 3);
   if (Math.hypot(points[0].x - points.at(-1).x, points[0].z - points.at(-1).z) < 0.5) points.pop();
 
-  // s: way along the ring. rx, rz: direction to the right, towards the city. bend: 1 / radius
+  const length = measure(points, true);
+  return { points, length, width, roads: chain(points, width) };
+}
+
+// Adds to every point s: the way along the line. rx, rz: direction to the right. bend: 1 / radius
+function measure(points, closed) {
   const n = points.length;
+  const next = (i) => (closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i)));
   let s = 0;
   points.forEach((p, i) => {
-    const [a, b] = [points[(i + n - 1) % n], points[(i + 1) % n]];
+    const [a, b] = [points[next(i - 1)], points[next(i + 1)]];
     const [ax, az, bx, bz] = [p.x - a.x, p.z - a.z, b.x - p.x, b.z - p.z];
-    const [la, lb] = [Math.hypot(ax, az), Math.hypot(bx, bz)];
+    const [la, lb] = [Math.hypot(ax, az) || 1e-9, Math.hypot(bx, bz) || 1e-9];
     const [tx, tz] = [ax / la + bx / lb, az / la + bz / lb];
     const l = Math.hypot(tx, tz);
     Object.assign(p, { s, rx: -tz / l, rz: tx / l, bend: Math.abs(Math.asin((ax * bz - az * bx) / (la * lb))) / ((la + lb) / 2) });
     s += lb;
   });
-  return { points, length: s, width, roads: chain(points, width) };
+  return s;
+}
+
+// A winding lane from one place to another. swing: how far it goes to both sides.
+export function createLane({ from, to, swing, width }) {
+  const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+  const straight = Math.hypot(dx, dz);
+  const count = Math.round(straight / FINE);
+  const points = Array.from({ length: count + 1 }, (_, i) => {
+    const t = i / count;
+    const side = (swing * Math.sin(t * Math.PI * 2) * Math.sin(t * Math.PI) ** 1.5) / straight;
+    return { x: from[0] + dx * t - dz * side, z: from[1] + dz * t + dx * side, door: false };
+  });
+  const length = measure(points, false);
+  const pieces = Math.floor(length / (SHORT + 2));
+  const at = (k) => { const p = points[Math.round((k / pieces) * count)]; return [p.x, p.z]; };
+  return { points, length, width, roads: Array.from({ length: pieces }, (_, k) => ({ from: at(k), to: at(k + 1), width, kind: 'lane' })) };
 }
 
 // Cars drive on a chain of straight pieces. Pieces shorter than 20 m jam the traffic, and the last
-// 45 m before a crossing are one piece, so cars can stop there in a straight line.
+// 45 m before a crossing are one piece, so cars can stop there in a straight line. In a corner 30 m.
 const SHORT = 20;
 const LEAD = 45;
 const OFF = 0.35;               // so far may a long piece lie beside the real line
@@ -106,12 +128,13 @@ function chain(points, width) {
     for (let i = a + 1; i < b; i++) if (Math.abs((at(i).x - p.x) * (q.z - p.z) - (at(i).z - p.z) * (q.x - p.x)) / l > OFF) return false;
     return true;
   };
+  const lead = (i) => (at(i).bend > 0.002 ? 30 : LEAD);
   doors.forEach((from, k) => {
     const to = k + 1 < doors.length ? doors[k + 1] : doors[0] + n;
     let first = from;
-    while (length(from, first) < LEAD) first++;
+    while (length(from, first) < lead(from)) first++;
     let last = to;
-    while (length(to, last) < LEAD) last--;
+    while (length(to, last) < lead(to)) last--;
     const list = [from, first];
     while (list.at(-1) < last) {
       const a = list.at(-1);
@@ -124,7 +147,8 @@ function chain(points, width) {
       const count = Math.min(5, list.length - 3);
       const a = list.at(-2 - count);
       list.splice(-1 - count);
-      for (let i = 1; i <= count; i++) list.push(Math.round(a + ((last - a) * i) / count));
+      const pieces = Math.max(count, Math.floor(((last - a) * FINE) / (SHORT + 2)));
+      for (let i = 1; i <= pieces; i++) list.push(Math.round(a + ((last - a) * i) / pieces));
     }
     stops.push(...list);
   });
@@ -135,8 +159,8 @@ function chain(points, width) {
 }
 
 // Cuts the ring into parts of about 120 m, which load like the blocks. No cut is close to a crossing.
-// Every part has fewer points on straight road than in curves.
-export function cutRing({ points, length }, size = 120) {
+// Every part has fewer points on straight road than in curves and on hills. hilly: tells if a point is on a hill
+export function cutRing({ points, length }, hilly, size = 120) {
   const n = points.length;
   const count = Math.round(length / size);
   const doors = points.filter((p) => p.door).map((p) => p.s);
@@ -153,7 +177,7 @@ export function cutRing({ points, length }, size = 120) {
     for (let i = from; i <= to; i++) {
       const p = points[i % n];
       const curved = p.bend > 0.002;
-      if (since >= (curved ? 4 : 24) || curved !== before || i === to || p.door) {
+      if (since >= (curved ? 4 : hilly(p) ? 8 : 24) || curved !== before || i === to || p.door) {
         line.push(i >= n ? { ...p, s: p.s + length } : p);
         since = 0;
       }

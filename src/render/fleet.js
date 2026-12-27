@@ -11,7 +11,6 @@ const ROOM = 14;                             // cars in the game at the same tim
 const RETRY = 5000;                          // milliseconds until a car that could not be loaded is tried again
 const VIEW = Math.cos(1.12);
 const lerp = THREE.MathUtils.lerp;
-const UP = new THREE.Vector3(0, 1, 0);
 
 // The color of a vertex says where the paint is (red), and how open it is to the sky (green).
 function carMaterial(textures, options) {
@@ -28,7 +27,8 @@ function carMaterial(textures, options) {
   return material;
 }
 
-export function createFleet(assets, state) {
+// height: of the ground outside the city, so cars tilt on slopes
+export function createFleet(assets, state, height) {
   const group = new THREE.Group();
   const solid = carMaterial(assets.cars, { name: 'car', envMapIntensity: 1.25 });
   const glass = carMaterial(assets.cars, { name: 'carGlass', envMapIntensity: 1.6, transparent: true, opacity: 0.78 });
@@ -106,6 +106,18 @@ export function createFleet(assets, state) {
     if (color) pool.mesh.setColorAt(i, color);
   };
 
+  // All four wheels stand on the ground.
+  const slope = new THREE.Euler(0, 0, 0, 'YXZ');
+  function slopeOf(type, x, z, heading) {
+    slope.set(0, heading, 0);
+    if (height(x, z) === 0) return;
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    const [front, rear] = type.axles;
+    const [forward, back] = [height(x + sin * front, z + cos * front), height(x + sin * rear, z + cos * rear)];
+    const [left, right] = [height(x + cos * type.track, z - sin * type.track), height(x - cos * type.track, z + sin * type.track)];
+    slope.set(-Math.atan2(forward - back, front - rear), heading, Math.atan2(left - right, type.track * 2));
+  }
+
   const screen = { position: new THREE.Vector3(), heading: 0 };
   return {
     group, ready, screen,
@@ -143,9 +155,10 @@ export function createFleet(assets, state) {
         const d = Math.hypot(dx, dz);
         if (car !== mine && (d > level.load || (d > 30 && dx * look.x + dz * look.z < d * VIEW))) continue;
         const type = typeOf(car);
-        own.makeRotationY(heading).setPosition(x, y, z);
-        flat.setFromAxisAngle(UP, heading);
-        spot.set(x + Math.sin(heading) * type.middle, y + 0.055, z + Math.cos(heading) * type.middle);
+        slopeOf(type, x, z, heading);
+        own.makeRotationFromEuler(slope).setPosition(x, y, z);
+        flat.setFromEuler(slope);
+        spot.set(0, 0.055, type.middle).applyMatrix4(own);
         spots.mesh.setMatrixAt(dark++, m.compose(spot, flat, size.set(type.half * 3.2, 1, type.length * 1.29)));
         if (car !== mine && d > level.carDetail) {
           set(model.simple, model.far++, own, paints[car.paint]);

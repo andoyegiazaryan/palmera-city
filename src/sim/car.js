@@ -105,8 +105,8 @@ function rescue(car, input, world, dt) {
   car.stuck = still ? car.stuck + dt : 0;
   if (car.stuck < c.stuckTime) return;
   const spot = world.nearestRoad(car.x, car.z, car.heading);
-  Object.assign(car, { x: spot.x, y: 0, z: spot.z, heading: spot.heading, vx: 0, vy: 0, vz: 0, steer: 0, stuck: 0, climb: 0 });
-  Object.assign(car.prev, { x: car.x, y: 0, z: car.z, heading: car.heading, steer: 0 });
+  Object.assign(car, { x: spot.x, y: spot.y, z: spot.z, heading: spot.heading, vx: 0, vy: 0, vz: 0, steer: 0, stuck: 0, climb: 0 });
+  Object.assign(car.prev, { x: car.x, y: car.y, z: car.z, heading: car.heading, steer: 0 });
   car.rescues++;
 }
 
