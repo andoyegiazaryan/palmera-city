@@ -1,7 +1,9 @@
 import { config } from './config.js';
+import { createDownloads } from './download.js';
 import { city } from './data/city.js';
 import { PEOPLE } from './data/people.js';
 import { reportError, watchErrors } from './errors.js';
+import { SOURCES, VENDOR } from './files.js';
 import { chooseLanguage, setLanguage, setMissingHandler } from './i18n/index.js';
 import { createProgressStore, STORAGE_KEY } from './progressStore.js';
 import { createQuality } from './quality.js';
@@ -47,6 +49,9 @@ const people = params.get('test') === '1' && params.has('people') ? Number(param
 const drones = params.get('test') === '1' && params.has('drones') ? Number(params.get('drones')) : 1;
 const police = params.get('test') === '1' && params.has('police') ? Number(params.get('police')) : config.police.cars.at(-1);
 const thieves = params.get('test') === '1' && params.has('thieves') ? Number(params.get('thieves')) : null;
+// For tests: ?stall=4&refused=2 make the waits short.
+const wait = (name) => (params.get('test') === '1' && params.has(name) ? Number(params.get(name)) : config.load[name]);
+const downloads = createDownloads({ stall: wait('stall'), refused: wait('refused'), most: config.load.most });
 const savedQuality = params.get('quality') ?? load('quality');
 const quality = createQuality('auto');
 const savedPerson = load('person');
@@ -125,11 +130,24 @@ function play() {
   if (!loading) loadView();
 }
 
+// The view's modules go through the downloads first, so that one that stops coming is asked for again. After that
+// the browser has them.
+let modules = null;
+async function importView() {
+  if (!modules) {
+    const addresses = [...SOURCES.map((file) => new URL(file, import.meta.url).href), ...VENDOR.map((file) => new URL(file, document.baseURI).href)];
+    await Promise.all(addresses.map((address) => downloads.get(address)));
+    addresses.forEach(downloads.release);
+    modules = addresses.length;
+  }
+  return import('./render/index.js');
+}
+
 function loadView() {
   const first = person;
   screens.failed(false);
-  loading = import('./render/index.js')
-    .then(({ createView }) => createView({ canvas, city, world, state, quality, person: first, onProgress: screens.progress }))
+  loading = importView()
+    .then(({ createView }) => createView({ canvas, city, world, state, quality, person: first, downloads, onProgress: screens.progress }))
     .then((created) => {
       view = created;
       if (person !== first) view.setPerson(person).catch((error) => reportError(error?.message ?? error));

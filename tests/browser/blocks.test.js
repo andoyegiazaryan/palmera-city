@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { open } from './helpers.js';
+import { openReady } from './helpers.js';
 
 async function ready(quality = 'standard') {
-  const game = await open({ query: `?test=1&lang=en&quality=${quality}` });
-  await game.page.waitForFunction(() => window.__game?.view, null, { timeout: 60000 });
-  await game.page.evaluate(async () => {
-    window.__config = (await import(new URL(document.querySelector('script[src$="main.js"]').getAttribute('src').replace('main.js', 'config.js'), document.baseURI).href)).config;
+  return openReady({ query: `?test=1&lang=en&quality=${quality}` }, async (page) => {
+    await page.waitForFunction(() => window.__game?.view, null, { timeout: 60000 });
+    await page.evaluate(async () => {
+      window.__config = (await import(new URL(document.querySelector('script[src$="main.js"]').getAttribute('src').replace('main.js', 'config.js'), document.baseURI).href)).config;
+    });
   });
-  return game;
 }
 
 // Drives one lap on the ring road, and then through the streets at top speed for some minutes, turning at

@@ -7,21 +7,40 @@ export const SHOTS = new URL('../../screenshots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 
 // userAgent, locale and init (a script that runs before the page's own) are only for tests that need another phone.
-export async function open({ query = '', viewport = LANDSCAPE, base = process.env.GAME_URL, userAgent, locale = 'en-US', init } = {}) {
+// before: gets the page before the game is asked for, to make the server answer differently.
+export async function open({ query = '', viewport = LANDSCAPE, base = process.env.GAME_URL, userAgent, locale = 'en-US', init, before } = {}) {
   const local = base ? null : await serve();
-  const browser = await webkit.launch();
-  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale, userAgent });
-  const page = await context.newPage();
-  if (init) await page.addInitScript(init);
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await page.goto((base ?? local.url) + query);
-  return {
-    page, errors,
-    async close() { await browser.close(); local?.server.close(); },
-  };
+  let browser = null;
+  const close = async () => { await browser?.close(); local?.server.close(); };
+  // A browser that stays open would keep the test run alive for ever.
+  try {
+    browser = await webkit.launch();
+    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale, userAgent });
+    const page = await context.newPage();
+    if (init) await page.addInitScript(init);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+    await before?.(page);
+    await page.goto((base ?? local.url) + query);
+    return { page, errors, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+// Opens the game and brings it to where a test starts. When that fails the browser is closed too.
+export async function openReady(options, ready) {
+  const game = await open(options);
+  try {
+    await ready(game.page);
+    return game;
+  } catch (error) {
+    await game.close();
+    throw error;
+  }
 }
 
 // Runs in the page: one made-up finger. [type, id, selector, dx, dy]

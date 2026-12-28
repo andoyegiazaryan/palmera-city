@@ -1,27 +1,26 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { finger, open, SHOTS } from './helpers.js';
+import { finger, SHOTS, openReady } from './helpers.js';
 
 const until = (page, check, arg = null) => page.waitForFunction(check, arg, { timeout: 45000 });
 
 // On foot in a wide street, looking along it, the car far away.
 async function onFoot(person, query) {
-  const game = await open({ query: `?test=1&lang=en&quality=standard&drones=0&police=0${query}` });
-  const { page } = game;
-  await page.evaluate((who) => localStorage.setItem('palmera-city.person', JSON.stringify(who)), person);
-  await page.reload();
-  await page.tap('#play');
-  await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
-  await page.evaluate(finger, ['pointerdown', 1, '#exit']);
-  await page.evaluate(finger, ['pointerup', 1, '#exit']);
-  await until(page, () => !window.__game.state.players[0].driving && window.__game.view.gun.ready && window.__game.view.thief.ready);
-  await page.evaluate(() => {
-    const { state } = window.__game;
-    Object.assign(state.players[0], { x: 20, z: 3, view: Math.PI / 2, heading: Math.PI / 2, rest: 99 });
-    Object.assign(state.cars[0], { x: 90, z: -5.4 });
+  return openReady({ query: `?test=1&lang=en&quality=standard&drones=0&police=0${query}` }, async (page) => {
+    await page.evaluate((who) => localStorage.setItem('palmera-city.person', JSON.stringify(who)), person);
+    await page.reload();
+    await page.tap('#play');
+    await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
+    await page.evaluate(finger, ['pointerdown', 1, '#exit']);
+    await page.evaluate(finger, ['pointerup', 1, '#exit']);
+    await until(page, () => !window.__game.state.players[0].driving && window.__game.view.gun.ready && window.__game.view.thief.ready);
+    await page.evaluate(() => {
+      const { state } = window.__game;
+      Object.assign(state.players[0], { x: 20, z: 3, view: Math.PI / 2, heading: Math.PI / 2, rest: 99 });
+      Object.assign(state.cars[0], { x: 90, z: -5.4 });
+    });
+    await until(page, () => !document.getElementById('action').classList.contains('ready'));
   });
-  await until(page, () => !document.getElementById('action').classList.contains('ready'));
-  return game;
 }
 
 // What is on the screen now.

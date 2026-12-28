@@ -205,6 +205,11 @@ export const config = {
     turn: 2.5,
   },
 
+  // Loading the files, see download.js, in seconds. stall: when nothing at all has arrived for this long, the requests
+  // that wait are stopped and made once more. refused: when the server says no (429 or 5xx), nobody asks again before
+  // this; the wait doubles each time it says no again, up to most.
+  load: { stall: 20, refused: 10, most: 60 },
+
   // Coins, see sim/coins.js. A won fight gives thief.coins, a lost one takes thief.fine, being caught police.caught.fine.
   // smash: for each thing he knocks over or shoots. escape: for each star, when he gets away. most: the counter stops
   // here. saveAfter: seconds until a change is written. red: how long the number is red after a loss. fly: how long a

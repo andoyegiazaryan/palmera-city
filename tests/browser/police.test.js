@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { finger, open, SHOTS } from './helpers.js';
+import { finger, SHOTS, openReady } from './helpers.js';
 
 const until = (page, check, arg = null) => page.waitForFunction(check, arg, { timeout: 25000 });
 async function playing(lang = 'en') {
-  const game = await open({ query: `?test=1&lang=${lang}&quality=standard&drones=0&traffic=0&people=0` });
-  await game.page.tap('#play');
-  await game.page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
-  await until(game.page, () => window.__game.view.fleet.ready.police && window.__game.view.gun.ready);
-  return game;
+  return openReady({ query: `?test=1&lang=${lang}&quality=standard&drones=0&traffic=0&people=0` }, async (page) => {
+    await page.tap('#play');
+    await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
+    await until(page, () => window.__game.view.fleet.ready.police && window.__game.view.gun.ready);
+  });
 }
 // One star, and wait until the police car is there. Then it stands this far in front of the player.
 async function chased(page, ahead) {

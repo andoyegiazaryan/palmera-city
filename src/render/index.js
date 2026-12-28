@@ -17,7 +17,7 @@ import { createThiefView } from './thiefView.js';
 import { somethingAt } from '../sim/thief.js';
 import { HAZE, createLight, createSky, createSurroundings } from './surroundings.js';
 
-export async function createView({ canvas, city, world, state, quality, person: personName, onProgress }) {
+export async function createView({ canvas, city, world, state, quality, person: personName, downloads, onProgress }) {
   let level = config.quality[quality.level];
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.userSettings = { anisotropy: Math.min(config.quality.anisotropy, renderer.capabilities.getMaxAnisotropy()) };
@@ -27,7 +27,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false;
 
-  const assets = await loadAssets(renderer, personName, onProgress);
+  const assets = await loadAssets(renderer, personName, onProgress, downloads);
   const materials = createMaterials(assets);
   // The soft stains of plaster with the grain of rough asphalt look like sand.
   materials.sand = photo({ ...assets.textures.plaster, normal: assets.textures.patch.normal }, { variation: 0.75, average: 0.57, roughness: 1, normalScale: 0.55 });

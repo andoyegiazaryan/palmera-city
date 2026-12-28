@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { finger, open, SHOTS } from './helpers.js';
+import { finger, SHOTS, openReady } from './helpers.js';
 
 const until = (page, check, arg = null) => page.waitForFunction(check, arg, { timeout: 20000 });
 async function onFoot(query = '?test=1&lang=en&quality=standard') {
-  const game = await open({ query });
-  await game.page.tap('#play');
-  await game.page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
-  await game.page.evaluate(finger, ['pointerdown', 1, '#exit']);
-  await game.page.evaluate(finger, ['pointerup', 1, '#exit']);
-  await until(game.page, () => !window.__game.state.players[0].driving && window.__game.view.gun.ready);
-  return game;
+  return openReady({ query }, async (page) => {
+    await page.tap('#play');
+    await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
+    await page.evaluate(finger, ['pointerdown', 1, '#exit']);
+    await page.evaluate(finger, ['pointerup', 1, '#exit']);
+    await until(page, () => !window.__game.state.players[0].driving && window.__game.view.gun.ready);
+  });
 }
 
 describe('shooting', { concurrency: 2 }, () => {

@@ -17,55 +17,71 @@ const MOVES = 'assets/models/moves-3.glb';
 const ACTION = { 'gun-paint': 1, 'gun-zapper': 1, 'gun-thumper': 1, drone: 1 };
 const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood', 'bricks', 'pavers'];
 
+const BASIS = 'vendor/addons/libs/basis/';
+
 // person: only the chosen one is loaded. loadPerson gets another one later.
-export async function loadAssets(renderer, person, onProgress) {
-  const ktx2 = new KTX2Loader().setTranscoderPath('vendor/addons/libs/basis/').detectSupport(renderer);
-  const gltf = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
-  const images = new THREE.TextureLoader();
+// downloads: fetches each file and watches that it comes (download.js). The loaders then read the fetched copy.
+export async function loadAssets(renderer, person, onProgress, downloads) {
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((url) => downloads.resolve(url));
+  const ktx2 = new KTX2Loader(manager).setTranscoderPath(BASIS).detectSupport(renderer);
+  const gltf = new GLTFLoader(manager).setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+  const images = new THREE.TextureLoader(manager);
+  // What has arrived is kept until it has been read, so that a second try fetches only what is missing.
+  const read = async (loader, url) => {
+    await downloads.get(url);
+    return loader.loadAsync(url);
+  };
+  // For the files that come after the start: give the memory back at once.
+  const later = (url) => read(gltf, url).finally(() => downloads.release(url));
+  const used = [`${BASIS}basis_transcoder.js`, `${BASIS}basis_transcoder.wasm`];
+  const transcoder = Promise.all(used.map((url) => downloads.get(url)));
+  const start = (loader, url) => { used.push(url); return read(loader, url); };
+  const startKtx2 = (url) => transcoder.then(() => start(ktx2, url));
   const assets = { models: {}, textures: {}, sky: [] };
   const jobs = [];
   const { anisotropy } = renderer.userSettings;
 
   for (const [name, number] of Object.entries(MODELS)) {
-    jobs.push(gltf.loadAsync(`assets/models/${name}-${number}.glb`).then(({ scene }) => {
+    jobs.push(start(gltf, `assets/models/${name}-${number}.glb`).then(({ scene }) => {
       scene.updateMatrixWorld(true);
       assets.models[name] = scene;
     }));
   }
   // Only the first car is needed to start. The others come while the player drives.
-  assets.loadCar = async (type) => (await gltf.loadAsync(`assets/models/car-${type}-${CARS[type]}.glb`)).scene;
-  jobs.push(assets.loadCar('sports').then((scene) => { assets.models.sports = scene; }));
+  assets.loadCar = async (type) => (await later(`assets/models/car-${type}-${CARS[type]}.glb`)).scene;
+  jobs.push(start(gltf, `assets/models/car-sports-${CARS.sports}.glb`).then(({ scene }) => { assets.models.sports = scene; }));
   assets.cars = {};
   for (const kind of ['color', 'data']) {
-    jobs.push(ktx2.loadAsync(`assets/textures/cars-${kind}-1.ktx2`).then((t) => {
+    jobs.push(startKtx2(`assets/textures/cars-${kind}-1.ktx2`).then((t) => {
       t.anisotropy = anisotropy;
       if (kind === 'color') t.colorSpace = THREE.SRGBColorSpace;
       assets.cars[kind] = t;
     }));
   }
-  assets.loadPerson = async (name) => (await gltf.loadAsync(`assets/models/${name}-${PEOPLE[name]}.glb`)).scene;
-  assets.loadWalker = async (look) => (await gltf.loadAsync(`assets/models/walker-${look}-${WALKERS[look]}.glb`)).scene;
+  assets.loadPerson = async (name) => (await later(`assets/models/${name}-${PEOPLE[name]}.glb`)).scene;
+  assets.loadWalker = async (look) => (await later(`assets/models/walker-${look}-${WALKERS[look]}.glb`)).scene;
   // The thief and the fight moves come after the start too.
   assets.loadThief = async () => {
     for (;;) {
-      const files = await Promise.all(['thief-1', 'fight-1'].map((name) => gltf.loadAsync(`assets/models/${name}.glb`))).catch(() => null);
+      const files = await Promise.all(['thief-1', 'fight-1'].map((name) => later(`assets/models/${name}.glb`))).catch(() => null);
       if (files) return { scene: files[0].scene, moves: files[1].animations };
       await new Promise((done) => { setTimeout(done, 5000); });
     }
   };
   assets.loadAction = async (name) => {
     for (;;) {
-      const model = await gltf.loadAsync(`assets/models/${name}-${ACTION[name]}.glb`).catch(() => null);
+      const model = await later(`assets/models/${name}-${ACTION[name]}.glb`).catch(() => null);
       if (model) return model.scene;
       await new Promise((done) => { setTimeout(done, 5000); });
     }
   };
-  jobs.push(assets.loadPerson(person).then((scene) => { assets.person = scene; }));
-  jobs.push(gltf.loadAsync(MOVES).then(({ animations }) => { assets.moves = animations; }));
+  jobs.push(start(gltf, `assets/models/${person}-${PEOPLE[person]}.glb`).then(({ scene }) => { assets.person = scene; }));
+  jobs.push(start(gltf, MOVES).then(({ animations }) => { assets.moves = animations; }));
   for (const name of TEXTURES) {
     assets.textures[name] = {};
     for (const kind of ['color', 'normal', 'data']) {
-      jobs.push(ktx2.loadAsync(`assets/textures/${name}-${kind}-1.ktx2`).then((t) => {
+      jobs.push(startKtx2(`assets/textures/${name}-${kind}-1.ktx2`).then((t) => {
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = anisotropy;
         if (kind === 'color') t.colorSpace = THREE.SRGBColorSpace;
@@ -74,15 +90,15 @@ export async function loadAssets(renderer, person, onProgress) {
     }
   }
   for (let i = 0; i < 4; i++) {
-    jobs.push(images.loadAsync(`assets/sky/sky-${i}-1.webp`).then((t) => {
+    jobs.push(start(images, `assets/sky/sky-${i}-1.webp`).then((t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.generateMipmaps = false;
       t.minFilter = THREE.LinearFilter;
       assets.sky[i] = t;
     }));
   }
-  jobs.push(new HDRLoader().loadAsync('assets/sky/light-1.hdr').then((t) => { assets.light = t; }));
-  jobs.push(images.loadAsync('assets/ui/worn-paint-1.webp').then((t) => {
+  jobs.push(start(new HDRLoader(manager), 'assets/sky/light-1.hdr').then((t) => { assets.light = t; }));
+  jobs.push(start(images, 'assets/ui/worn-paint-1.webp').then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropy;
     assets.paint = t;
@@ -91,5 +107,6 @@ export async function loadAssets(renderer, person, onProgress) {
   let done = 0;
   onProgress(0);
   await Promise.all(jobs.map((job) => job.then(() => onProgress(++done / jobs.length))));
+  used.forEach(downloads.release);
   return assets;
 }

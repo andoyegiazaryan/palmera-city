@@ -9,7 +9,13 @@ const { server, url } = await serve();
 const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 let bytes = 0;
-page.on('response', (r) => { bytes += Number(r.headers()['content-length'] ?? 0); });
+// Each file once: the game fetches its modules ahead, and a phone keeps them.
+const counted = new Set();
+page.on('response', (r) => {
+  if (counted.has(r.url())) return;
+  counted.add(r.url());
+  bytes += Number(r.headers()['content-length'] ?? 0);
+});
 await page.goto(`${url}?test=1&quality=standard&traffic=0&people=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
 const result = await page.evaluate(async ([part, parts]) => {
