@@ -32,3 +32,5 @@ for (const [name, own] of Object.entries({ ...config.carTypes, police: config.po
 export const carType = (name) => table[name];
 export const giantType = (name) => giants[name];
 export const typeOf = (car) => (car.giant ? giants : table)[car.type];
+// How many times its own size a car is drawn right now: it grows and shrinks softly.
+export const scaleOf = (car) => (car.grow ? 1 + (giants[car.type].size - 1) * car.grow * car.grow * (3 - 2 * car.grow) : 1);

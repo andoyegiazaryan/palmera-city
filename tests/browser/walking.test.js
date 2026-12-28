@@ -73,9 +73,9 @@ describe('walking', { concurrency: 3 }, () => {
       const result = await page.evaluate(async () => {
         const from = (path) => import(new URL(path, document.baseURI).href);
         const src = document.querySelector('script[src$="main.js"]').getAttribute('src').replace('main.js', '');
-        const [{ createFollowCamera }, { createWorld }, { city }] = await Promise.all([from(`${src}render/camera.js`), from(`${src}sim/world.js`), from(`${src}data/city.js`)]);
+        const [{ createFollowCamera }, { createWorld }, { city }, { createCar }] = await Promise.all([from(`${src}render/camera.js`), from(`${src}sim/world.js`), from(`${src}data/city.js`), from(`${src}state.js`)]);
         const world = createWorld(city);
-        const car = { type: 'sports', hit: 0, landed: 0 };
+        const car = createCar({ x: 0, z: 0, heading: 0 });
         const bad = [];
         let count = 0;
         for (const b of city.buildings) {
@@ -110,6 +110,112 @@ describe('walking', { concurrency: 3 }, () => {
       });
       assert.deepEqual(result.bad, [], `${result.total} of ${result.count}`);
       assert.ok(result.count > 100000, `${result.count}`);
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
+  // A car of the giant code is higher than the camera of somebody on foot, and a squeezed camera is right over it.
+  test('the camera is never inside a giant car, nor in a building next to one, also in a jump and as it grows', { timeout: 600000 }, async () => {
+    const { page, errors, close } = await open();
+    try {
+      const results = {};
+      for (const type of ['sports', 'van', 'truck']) {
+        results[type] = await page.evaluate(async (type) => {
+          const from = (path) => import(new URL(path, document.baseURI).href);
+          const src = document.querySelector('script[src$="main.js"]').getAttribute('src').replace('main.js', '');
+          const [{ createFollowCamera }, { createWorld }, { city }, { createCar }, { carType, giantType }, { hasRoom }, { config }] = await Promise.all(
+            ['render/camera.js', 'sim/world.js', 'data/city.js', 'state.js', 'sim/types.js', 'sim/cheats.js', 'config.js'].map((file) => from(`${src}${file}`)));
+          const world = createWorld(city);
+          const small = carType(type);
+          const size = giantType(type).size;
+          const car = createCar({ x: 0, z: 0, heading: 0 }, type);
+          const bad = {};
+          const count = { driving: 0, jumping: 0, walking: 0 };
+          // How the car is drawn, see render/fleet.js: true when the camera is in it, or nearly (its near side is at 0.3 m).
+          const inCar = ({ x, y, z }) => {
+            const scale = 1 + (size - 1) * car.grow * car.grow * (3 - 2 * car.grow);
+            const [sin, cos] = [Math.sin(car.heading), Math.cos(car.heading)];
+            const [dx, dz] = [x - car.x, z - car.z];
+            return Math.abs(dx * sin + dz * cos - small.middle * scale) < (small.length * scale) / 2 + 0.25
+              && Math.abs(dx * cos - dz * sin) < small.half * scale + 0.25 && y - car.y < small.height * scale + 0.25;
+          };
+          const check = (follow, how) => {
+            const { position } = follow.camera;
+            count[how]++;
+            const wrong = !Number.isFinite(position.x + position.y + position.z) ? 'broken' : world.inBuilding(position.x, position.z, 0.25) ? 'building' : inCar(position) ? 'car' : null;
+            if (!wrong) return;
+            const key = `${how}: ${wrong}`;
+            bad[key] ??= { n: 0, at: `${car.x.toFixed(1)}, ${car.z.toFixed(1)}, grow ${car.grow}, camera ${position.x.toFixed(1)} ${position.y.toFixed(1)} ${position.z.toFixed(1)}` };
+            bad[key].n++;
+          };
+          const places = [];
+          for (const b of city.buildings) {
+            for (const gap of [2.4, 4.6]) {
+              for (let t = -1; t <= 1; t += 0.5) {
+                places.push([b.x + t * (b.w / 2 + gap), b.z - b.d / 2 - gap], [b.x + t * (b.w / 2 + gap), b.z + b.d / 2 + gap]);
+                places.push([b.x - b.w / 2 - gap, b.z + t * (b.d / 2 + gap)], [b.x + b.w / 2 + gap, b.z + t * (b.d / 2 + gap)]);
+              }
+            }
+          }
+          const follow = createFollowCamera(world);
+          let stood = 0;
+          for (const [i, [x, z]] of places.entries()) {
+            for (let k = 0; k < 8; k++) {
+              const heading = (k * Math.PI) / 4;
+              if (!hasRoom(world, giantType(type), x, z, heading)) continue;
+              stood++;
+              Object.assign(car, { x, y: world.groundHeight(x, z), z, heading });
+              // Driving: the camera turned all around, the car giant, half grown, and shrinking.
+              for (const [giant, grow] of [[true, 1], [true, 0.5], [false, 0.5]]) {
+                Object.assign(car, { giant, grow });
+                follow.jump();
+                for (let a = 0; a < 8; a++) {
+                  follow.drive(car, heading, (a * Math.PI) / 4, car, 0, 1);      // one long step: the camera is where it wants to be
+                  check(follow, 'driving');
+                }
+              }
+              // A super jump, at some of the places: the camera follows it softly, the car does not wait.
+              if ((i + k) % 17 === 0) {
+                for (const [giant, grow] of [[true, 1], [false, 0]]) {
+                  for (const look of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+                    Object.assign(car, { giant, grow, y: world.groundHeight(x, z) });
+                    const ground = car.y;
+                    follow.jump();
+                    for (let time = 0; time < (2 * config.cheats.jump.car) / config.car.gravity; time += 1 / 30) {
+                      car.y = ground + config.cheats.jump.car * time - (config.car.gravity * time * time) / 2;
+                      follow.drive(car, heading, look, car, 0, 1 / 30);
+                      check(follow, 'jumping');
+                    }
+                    car.y = ground;
+                  }
+                }
+              }
+              // On foot beside the parked giant, on all four sides, looking all around.
+              if (k % 2) continue;
+              Object.assign(car, { giant: true, grow: 1 });
+              const half = small.half * size;
+              const long = (small.length * size) / 2;
+              for (const [across, along] of [[half + 0.35, 0], [-half - 0.35, 0], [half + 1.8, 0], [0, long + 0.35], [0, -long - 0.35], [0, -long - 1.8]]) {
+                const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+                const at = along + small.middle * size;
+                const [px, pz] = [x + sin * at + cos * across, z + cos * at - sin * across];
+                if (world.inBuilding(px, pz, 0.3)) continue;
+                follow.jump();
+                for (let a = 0; a < 8; a++) {
+                  follow.walk({ x: px, y: car.y, z: pz }, (a * Math.PI) / 4, 1, null, [car]);
+                  check(follow, 'walking');
+                }
+              }
+            }
+          }
+          return { bad, count, stood, places: places.length };
+        }, type);
+      }
+      console.log(JSON.stringify(results, null, 1));
+      for (const [type, r] of Object.entries(results)) {
+        assert.deepEqual(r.bad, {}, type);
+        assert.ok(r.stood > 10000 && r.count.driving > 100000 && r.count.jumping > 10000 && r.count.walking > 10000, `${type} ${JSON.stringify(r.count)}`);
+      }
       assert.deepEqual(errors, []);
     } finally { await close(); }
   });

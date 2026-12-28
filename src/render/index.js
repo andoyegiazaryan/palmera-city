@@ -131,7 +131,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       if (driving) {
         const speed = vehicle.vx * Math.sin(vehicle.heading) + vehicle.vz * Math.cos(vehicle.heading);
         follow.drive(fleet.screen.position, fleet.screen.heading, prev.look + (player.look - prev.look) * alpha, vehicle, speed, dt);
-      } else follow.walk(person.object.position, prev.view + (player.view - prev.view) * alpha, dt, current.fight.on ? inTheWay : null);
+      } else follow.walk(person.object.position, prev.view + (player.view - prev.view) * alpha, dt, current.fight.on ? inTheWay : null, current.cars);
       person.object.visible = !driving && (free.on || follow.room > 0.7);
       gun.update(player, dt);
       drones.update(current, alpha);

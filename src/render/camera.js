@@ -1,8 +1,18 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { carType, giantType, typeOf } from '../sim/types.js';
+import { carType, giantType, scaleOf, typeOf } from '../sim/types.js';
 
 const STEP = 0.12;             // small enough not to cut a corner
+const BY = 0.35;               // how near the camera may come to a grown car
+
+// True when a point on the ground is under a grown car, or this near to it.
+function under(car, x, z) {
+  const type = carType(car.type);
+  const scale = scaleOf(car);
+  const [sin, cos] = [Math.sin(car.heading), Math.cos(car.heading)];
+  const [dx, dz] = [x - car.x, z - car.z];
+  return Math.abs(dx * sin + dz * cos - type.middle * scale) < (type.length * scale) / 2 + BY && Math.abs(dx * cos - dz * sin) < type.half * scale + BY;
+}
 
 export function createFollowCamera(world) {
   const c = config.camera;
@@ -14,6 +24,14 @@ export function createFollowCamera(world) {
   let drawn = null;
   const more = { distance: 0, height: 0 };
   let fighting = 0;
+  let cars = [];
+  let fought = null;
+  // A grown car is as high as the camera of somebody on foot, or higher: it keeps it closer, as a wall does.
+  const bigAt = (x, z) => {
+    for (let i = 0; i < cars.length; i++) if (cars[i].grow && under(cars[i], x, z)) return cars[i];
+    return null;
+  };
+  const inTheWay = (x, z) => bigAt(x, z) !== null || (fought !== null && fought(x, z));
 
   // How far the camera can go back before it reaches a building.
   // blocked: in a fight also walls, trees and cars keep it closer.
@@ -74,8 +92,10 @@ export function createFollowCamera(world) {
       setView(c.fov + fast * 5, 0.3);
     },
 
-    // blocked: only in a fist fight, a function that says whether something stands at a place
-    walk(position, view, dt, blocked = null) {
+    // blocked: only in a fist fight, a function that says whether something stands at a place. others: the cars
+    walk(position, view, dt, blocked = null, others = []) {
+      cars = others;
+      fought = blocked;
       const w = c.walk;
       const f = c.fight;
       fighting += ((blocked ? 1 : 0) - fighting) * Math.min(1, dt * f.ease);
@@ -85,7 +105,10 @@ export function createFollowCamera(world) {
       if (heading === null) height = position.y;
       heading = view;
       height += (position.y - height) * (1 - Math.exp(-9 * dt));
-      place(position, view, distance, w.space, dt, w.height, 0.16, ahead, w.lookHeight, blocked);
+      place(position, view, distance, w.space, dt, w.height, 0.16, ahead, w.lookHeight, inTheWay);
+      // Right beside it there is no room to come closer: then the camera looks over it.
+      const car = bigAt(camera.position.x, camera.position.z);
+      if (car) camera.position.y = Math.max(camera.position.y, car.y + carType(car.type).height * scaleOf(car) + 0.6);
       camera.lookAt(target);
       // Close to a wall also the picture has to begin closer.
       setView(c.fov, room < 1.6 ? 0.12 : 0.3);

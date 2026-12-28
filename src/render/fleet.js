@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { PAINTS } from '../data/cars.js';
-import { carType, giantType, typeOf } from '../sim/types.js';
+import { carType, scaleOf, typeOf } from '../sim/types.js';
 import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
 import { addLamps } from './policeView.js';
@@ -180,8 +180,7 @@ export function createFleet(assets, state, height) {
         // A giant car is the same model, drawn bigger. It grows and shrinks softly. The wheels and the parts are
         // placed as on the car of normal size, and all of it is scaled from the ground under its middle.
         const type = carType(car.type);
-        const grown = car.grow * car.grow * (3 - 2 * car.grow);
-        const scale = 1 + (giantType(car.type).size - 1) * grown;
+        const scale = scaleOf(car);
         slopeOf(typeOf(car), x, z, heading);
         own.makeRotationFromEuler(slope).setPosition(x, y, z);
         flat.setFromEuler(slope);
