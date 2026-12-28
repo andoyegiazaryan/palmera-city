@@ -169,6 +169,12 @@ test('on foot: the button shows the pizza, the arrow shows the way, and walking 
     assert.equal(await page.isVisible('#action .pie'), true);
     assert.equal(await page.locator('.pedal:visible').count(), 3);             // shoot, jump, the pizza
     await page.screenshot({ path: `${SHOTS}pizza-foot.png` });
+    // Right beside a car it is "get in", and the pizza again when the car is gone.
+    await car(page, -25.9, 234.5, 0);
+    await page.waitForSelector('#action.ready:not(.pizza)');
+    assert.equal(await page.isVisible('#action .pie'), false);
+    await car(page, 60, -5.4, Math.PI / 2);
+    await page.waitForSelector('#action.pizza');
     await press(page, '#action');
     await until(page, () => window.__game.state.mission.phase === 'on');
     const { goal, driving } = await state(page);

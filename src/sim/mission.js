@@ -6,12 +6,13 @@ import { bodyOf } from '../state.js';
 import { earn } from './coins.js';
 import { inGarage } from './garage.js';
 import { addWaiter, releaseWaiter } from './people.js';
+import { lookForCar } from './player.js';
 import { random } from './random.js';
 
-// phase: off or on. ready: he stands at the shop. left: seconds. goal, last: numbers in DELIVERIES. began, ended:
-// the time of the last start and end. result: how it ended: done, late or caught. started, delivered and late count,
-// for the sounds. aim: where the arrow points. wait: until the next look at the way. homes: how often the police had
-// brought him home when it began. person: who waits.
+// phase: off or on. ready: the button shows the pizza, and a tap takes it. left: seconds. goal, last: numbers in
+// DELIVERIES. began, ended: the time of the last start and end. result: how it ended: done, late or caught. started,
+// delivered and late count, for the sounds. aim: where the arrow points. wait: until the next look at the way. homes:
+// how often the police had brought him home when it began. person: who waits.
 export const createMission = () => ({
   phase: 'off', ready: false, left: 0, goal: -1, last: -1, began: -99, ended: -99, result: '',
   started: 0, delivered: 0, late: 0, aim: { x: 0, z: 0 }, wait: 0, homes: 0, person: null, seed: 31,
@@ -82,12 +83,20 @@ function look(state, world, dt) {
   world.route.aim(body.x, body.z, c.look, m.aim);
 }
 
+// Called when everybody has moved: does the button show the pizza? A tap in the next step does what it showed, so
+// the two are never different. Beside a car that he can take, "get in" comes first.
+export function offerPizza(state, world) {
+  const m = state.mission;
+  const player = state.players[0];
+  if (!player.driving) lookForCar(state, player);       // a car of the traffic may have come or gone
+  m.ready = m.phase === 'off' && state.garage.phase === 'off' && player.action !== 'enter' && atShop(state, world);
+}
+
 // Called before the player moves: at the shop it takes over the button.
 export function stepMission(state, input, world, dt) {
   const m = state.mission;
   const player = state.players[0];
   if (m.phase === 'off') {
-    m.ready = state.garage.phase === 'off' && atShop(state, world);
     if (m.ready && input.actions > player.actions) {
       player.actions = input.actions;
       start(state, input, world);

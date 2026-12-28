@@ -96,14 +96,114 @@ describe('the pizza', () => {
     assert.equal(game.state.mission.phase, 'on', 'he can walk on with the pizza');
   });
 
-  test('on foot the button starts it, and does not put him into the car beside him', () => {
+  test('on foot the button starts it', () => {
     const game = onFoot();
-    Object.assign(game.state.cars[0], { x: shop.stop.x + 1.6, z: shop.door.z + 3, heading: 0, role: 'parked' });
-    game.state.cars[0].y = game.state.cars[0].prev.y = world.groundHeight(game.state.cars[0].x, game.state.cars[0].z);
-    run(game, 0.2);
-    assert.equal(game.state.players[0].action, 'enter');
     begin(game);
     assert.equal(game.state.players[0].driving, false);
+  });
+
+  // Puts a car at this place, standing.
+  function park(game, number, x, z, heading = 0, role = 'parked') {
+    const car = game.state.cars[number] ??= createCar(city.spawn, 'sports', 1);
+    Object.assign(car, { x, z, y: world.groundHeight(x, z), heading, role, vx: 0, vz: 0 });
+    Object.assign(car.prev, { x, z, y: car.y, heading });
+    return car;
+  }
+  // What the button shows now.
+  const shown = ({ state }) => (state.mission.ready ? 'pizza' : state.players[0].action);
+  // A tap, and what it did.
+  function tap(game) {
+    const { state, input } = game;
+    const [on, driving] = [state.mission.phase === 'on', state.players[0].driving];
+    input.actions++;
+    run(game, dt);
+    if (state.mission.phase === 'on' && !on) return 'pizza';
+    return state.players[0].driving && !driving ? 'enter' : null;
+  }
+  const lane = () => world.roads.edges.findIndex((e) => Math.abs(e.dz) < 0.01 && Math.abs(e.z - shop.stop.z) < 8 && (shop.stop.x - e.x) * e.dx > 0 && (shop.stop.x - e.x) * e.dx < e.length);
+
+  test('beside his own car "get in" comes first, and in it the pizza comes again', () => {
+    const game = onFoot();
+    park(game, 0, shop.stop.x + 1.6, shop.door.z + 3);
+    run(game, 0.2);
+    assert.equal(shown(game), 'enter');
+    assert.equal(tap(game), 'enter');
+    assert.equal(game.state.mission.phase, 'off');
+    assert.equal(shown(game), 'pizza');
+    assert.equal(tap(game), 'pizza');
+    assert.equal(game.state.players[0].driving, true);
+  });
+
+  test('beside a car of the traffic "get in" comes first too', () => {
+    assert.ok(lane() >= 0);
+    const game = onFoot(shop.stop.x, shop.stop.z - 2);
+    park(game, 0, 0, 0);
+    Object.assign(park(game, 1, shop.stop.x, shop.stop.z, EAST, 'traffic'), { edge: lane(), next: -1 });
+    run(game, dt);
+    assert.equal(shown(game), 'enter');
+    assert.equal(tap(game), 'enter');
+    assert.equal(game.state.players[0].car, 1);
+    assert.equal(game.state.mission.phase, 'off');
+  });
+
+  test('a few steps away from the car it is the pizza, back beside it "get in", and it changes only once', () => {
+    const game = onFoot();
+    park(game, 0, shop.stop.x + 8, shop.door.z + 3);
+    const at = (x) => { put(game, x, shop.door.z + 3); run(game, dt); return shown(game); };
+    assert.equal(at(shop.stop.x - 2), 'pizza');
+    assert.equal(at(shop.stop.x + 6), 'enter');
+    assert.equal(at(shop.stop.x - 2), 'pizza');
+    // Step by step towards the car, a tap at every step does what was shown.
+    let before = 'pizza';
+    let changes = 0;
+    for (let x = shop.stop.x + 2; x < shop.stop.x + 6; x += 0.1) {
+      const now = at(x);
+      assert.ok(now === 'pizza' || now === 'enter', `${x}: ${now}`);
+      if (now !== before) changes++;
+      before = now;
+      const again = onFoot(x, shop.door.z + 3);
+      park(again, 0, shop.stop.x + 8, shop.door.z + 3);
+      run(again, dt);
+      assert.equal(shown(again), now, `${x}`);
+      assert.equal(tap(again), now, `${x}`);
+    }
+    assert.equal(changes, 1);
+  });
+
+  test('a car that comes or goes between the picture and the tap: he gets what he saw, or nothing', () => {
+    const come = onFoot();
+    run(come, 0.2);
+    assert.equal(shown(come), 'pizza');
+    park(come, 0, shop.stop.x + 1.6, shop.door.z + 3);
+    assert.equal(tap(come), 'pizza');
+    assert.equal(come.state.players[0].driving, false);
+
+    const go = onFoot();
+    park(go, 0, shop.stop.x + 1.6, shop.door.z + 3);
+    run(go, 0.2);
+    assert.equal(shown(go), 'enter');
+    park(go, 0, 0, 0);
+    assert.equal(tap(go), null);
+    assert.equal(go.state.mission.phase, 'off');
+    assert.equal(shown(go), 'pizza');
+  });
+
+  test('wherever cars are parked at the shop, there is a place on foot with the pizza button', () => {
+    const spots = [];
+    for (let along = -8; along <= 8; along += 4) for (let out = 1.5; out <= 15; out += 4.5) spots.push([shop.door.x + along, shop.door.z + out]);
+    const free = (cars) => spots.some(([x, z]) => {
+      const game = onFoot(x, z);
+      cars.forEach(([cx, cz, heading], i) => park(game, i, cx, cz, heading));
+      run(game, dt);
+      return game.state.mission.ready;
+    });
+    for (let along = -9; along <= 9; along += 3) {
+      for (let out = 1; out <= 15; out += 2) {
+        for (const heading of [0, EAST]) assert.ok(free([[shop.door.x + along, shop.door.z + out, heading]]), `${along} ${out} ${heading}`);
+      }
+    }
+    // His car and the two that may stay, in a row: at the door, and in the middle of the area.
+    for (const out of [2, 8]) assert.ok(free([-6, 0, 6].map((along) => [shop.door.x + along, shop.door.z + out, EAST])), `three at ${out}`);
   });
 
   test('delivered: coins once, and the person is glad and then only one of the people', () => {

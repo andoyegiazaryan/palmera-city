@@ -3,7 +3,7 @@ import { beachHeight } from '../data/place.js';
 import { stepCaught, stepChaos } from './chaos.js';
 import { stepCoins } from './coins.js';
 import { stepGarage } from './garage.js';
-import { stepMission } from './mission.js';
+import { offerPizza, stepMission } from './mission.js';
 import { createRoute } from './route.js';
 import { PIER, onPier } from '../data/landmarks.js';
 import { shapeDistance } from '../data/shape.js';
@@ -205,6 +205,7 @@ export function stepWorld(state, input, world, dt) {
   stepCoins(state);
   stepChaos(state, dt);
   stepCaught(state, world, dt);
+  offerPizza(state, world);                             // last: it looks at where everybody is now
 }
 
 // Runs whole steps for the time that passed. Returns the time that is left over.
