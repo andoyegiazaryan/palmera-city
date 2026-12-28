@@ -21,6 +21,15 @@ const names = (page) => page.$$eval('#guide ol:not([hidden]) .name', (list) => l
 // Which screen is in front in the middle of the phone.
 const front = (page) => page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('#guide, #rotate, #start')?.id);
 
+// Every request of the page and of anything it opens, as "GET address".
+const record = (page) => {
+  const list = [];
+  page.context().on('request', (r) => list.push(`${r.method()} ${r.url()}`));
+  return list;
+};
+// Two pictures drawn: whatever a change on the screen needs has been asked for by then.
+const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
 // Each test has its own browser, so they can run side by side.
 describe('home screen guide', { concurrency: 3 }, () => {
 
@@ -29,8 +38,6 @@ test('an iPhone gets the iPhone cards, the switch shows Android, and X goes back
   try {
     await page.waitForLoadState('networkidle');
     assert.equal(await page.isVisible('#guide'), false);
-    const asked = [];
-    page.on('request', (r) => asked.push(r.url()));
     await page.tap('#home-add');
     assert.equal(await page.getAttribute('[data-system="ios"]', 'aria-pressed'), 'true');
     assert.equal(await cards(page), 6);
@@ -44,12 +51,46 @@ test('an iPhone gets the iPhone cards, the switch shows Android, and X goes back
     assert.equal(await page.isVisible('#guide-install'), false);             // no offer from Chrome
     await page.tap('[data-system="ios"]');
     assert.equal(await cards(page), 6);
-    assert.deepEqual(asked, []);                                             // the cards ask the net for nothing
     await page.tap('#guide-close');
     assert.equal(await page.isVisible('#guide'), false);
     await page.tap('#play');
     await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
     assert.equal(await page.isVisible('#home-add'), false);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+test('opening and using the cards asks the net for nothing', async () => {
+  const { page, errors, close } = await open({ userAgent: SAFARI, query: '?lang=en' });
+  try {
+    // The game's 3D code is swapped for one that never builds a city. So no models of cars or people
+    // can be loading in the meantime, however slow the computer is.
+    await page.route('**/render/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const createView = () => new Promise(() => {});' }));
+    const asked = record(page);
+    // Waiting for that request shows that the swap is really in place.
+    await Promise.all([page.waitForRequest('**/render/index.js'), page.reload()]);
+    await drawn(page);
+    errors.length = 0;                       // the reload may cut off what the first load was fetching
+    const before = asked.length;
+    const own = new URL(page.url()).origin;
+    assert.deepEqual(asked.filter((line) => !line.startsWith(`GET ${own}/`)), []);
+
+    await page.tap('#home-add');
+    for (const system of ['ios', 'android', 'ios']) {
+      await page.tap(`[data-system="${system}"]`);
+      await page.tap(`#guide-${system} .copy`);
+      await page.$eval('#guide .cards', (el) => { el.scrollTop = el.scrollHeight; });
+      await drawn(page);
+    }
+    await page.tap('#guide-close');
+    await page.tap('#home-add');
+    await page.tap('#guide-close');
+    await drawn(page);
+    // One request of the test's own, at the end. It must be the only one: that also shows that the
+    // record works, and that everything asked before it has arrived.
+    const last = new URL('manifest.webmanifest?after-the-cards', page.url()).href;
+    await Promise.all([page.waitForResponse(last), page.evaluate((url) => fetch(url, { cache: 'no-store' }).then((r) => r.text()), last)]);
+    assert.deepEqual(asked.slice(before), [`GET ${last}`]);
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
@@ -64,8 +105,8 @@ test('opening the guide while the city still loads does not start the game', asy
     await page.tap('#play');
     await page.tap('#home-add');
     letGo();
+    // A wanted start would happen in the same step as the city appears, so nothing more to wait for.
     await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
-    await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => document.body.dataset.screen), 'start');
     await page.tap('#guide-close');
     await page.tap('#play');
