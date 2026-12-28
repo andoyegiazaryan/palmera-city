@@ -112,6 +112,7 @@ test('nobody walks around the end of the beach', () => {
 test('getting out works next to every side and corner of every building', () => {
   let count = 0;
   let painting = 0;
+  let hungry = 0;
   for (const b of city.buildings) {
     for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       for (const heading of angles) {
@@ -127,6 +128,12 @@ test('getting out works next to every side and corner of every building', () => 
           painting++;
           continue;
         }
+        // At the pizza shop it is the pizza, see sim/mission.js.
+        if (state.mission.ready) {
+          assert.ok(Math.abs(car.x - city.pizza.door.x) < config.mission.shop.along && car.z > city.pizza.door.z, `a pizza away from the shop: ${where}`);
+          hungry++;
+          continue;
+        }
         const input = { ...createInput(), actions: 1 };
         run(state, input, 0.2);
         const [p] = state.players;
@@ -140,7 +147,7 @@ test('getting out works next to every side and corner of every building', () => 
     }
   }
   assert.ok(count > 3000, `${count}`);
-  assert.ok(painting > 0);
+  assert.ok(painting > 0 && hungry > 0);
 });
 
 test('getting out and in again works on every ramp', () => {

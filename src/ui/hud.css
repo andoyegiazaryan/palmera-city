@@ -141,3 +141,37 @@
 /* The short texts after an escape and after a catch */
 #banner, #caught { position: fixed; top: 24%; left: 0; right: 0; display: none; text-align: center; font-size: 34px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px #000c, 0 0 2px #000; pointer-events: none; }
 [data-screen="playing"] :is(#banner, #caught).on { display: block; }
+
+/* The pizza, see ui/mission.js. At the shop the button shows it: in the car the one to get out, on foot the action. */
+.pedal .pie { display: none; width: 82%; pointer-events: none; }
+#exit.pizza, [data-mode="walk"] #action.pizza { display: grid; background: #fff; border-color: var(--yellow); }
+#exit.pizza .figure, #action.pizza svg { display: none; }
+#exit.pizza .pie, #action.pizza .pie { display: block; }
+
+/* During a delivery, at the top below the stars: only pictures. The bar is the time that is left. */
+#pizza-run { position: fixed; top: calc(var(--top) + 42px); left: 50%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+[data-screen="playing"] #pizza-run.on { display: flex; }
+#pizza-run > div { display: flex; align-items: center; gap: 8px; }
+#pizza-run img { width: 42px; height: 42px; filter: drop-shadow(0 1px 3px #000a); }
+#pizza-bar { display: block; width: 168px; height: 18px; border: 2px solid #fff; border-radius: 9px; background: #1f2428b3; overflow: hidden; box-shadow: 0 1px 4px #0008; }
+#pizza-bar i { display: block; height: 100%; background: var(--yellow); transform-origin: left; }
+#pizza-run.hurry #pizza-bar i { background: #ff3b30; }
+#pizza-run.hurry #pizza-bar { animation: hurry 1s steps(1) infinite; }
+@keyframes hurry { 50% { border-color: #ff3b30; } }
+#pizza-arrow { width: 64px; height: 64px; overflow: visible; filter: drop-shadow(0 2px 3px #0009); }
+#pizza-arrow path { fill: var(--yellow); stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; }
+/* At the end only the pizza stays for a moment. Too late: it is blue with cold. */
+#pizza-run.over :is(#pizza-bar, #pizza-arrow) { visibility: hidden; }
+#pizza-run.over > div { transform: scale(1.6) translateX(88px); }
+#pizza-run.cold img { filter: sepia(1) saturate(2) hue-rotate(165deg) brightness(1.05) drop-shadow(0 0 6px #9fd8ff); }
+.pizza-text { position: fixed; margin: 0; top: calc(var(--top) + 166px); left: calc(var(--right) + 204px); right: calc(var(--right) + 204px); display: none; text-align: center; font-size: min(30px, 6.8vh); font-weight: 800; color: #fff; text-shadow: 0 2px 8px #000c, 0 0 2px #000; pointer-events: none; }
+[data-screen="playing"] .pizza-text.on { display: block; }
+/* The one who waits: the pizza over their head. */
+#pizza-head { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -46px 0 0 -23px; display: none; pointer-events: none; }
+[data-screen="playing"] #pizza-head.on { display: block; }
+#pizza-head img { position: relative; width: 100%; height: 100%; padding: 4px; border-radius: 50%; background: #fff; border: 3px solid var(--yellow); }
+#pizza-head::after { content: ""; position: absolute; left: 50%; bottom: -11px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top: 12px solid var(--yellow); }
+/* What else is shown up there makes room during a delivery. */
+body.delivering #catch { top: calc(var(--top) + 70px); left: calc(50% + 166px); }       /* beside the arrow */
+/* The other texts go down, between the thumbs. */
+body.delivering #banner, body.delivering #caught { top: auto; bottom: calc(var(--bottom) + 10px); left: calc(var(--right) + 204px); right: calc(var(--right) + 204px); font-size: 24px; }

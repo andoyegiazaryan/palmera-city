@@ -3,6 +3,8 @@ import { beachHeight } from '../data/place.js';
 import { stepCaught, stepChaos } from './chaos.js';
 import { stepCoins } from './coins.js';
 import { stepGarage } from './garage.js';
+import { stepMission } from './mission.js';
+import { createRoute } from './route.js';
 import { PIER, onPier } from '../data/landmarks.js';
 import { shapeDistance } from '../data/shape.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
@@ -79,6 +81,7 @@ export function createWorld(city) {
   };
   const spot = { nx: 0, nz: 0, depth: 0 };
   const push = { nx: 0, nz: 0, depth: 0 };
+  const streets = createRoads(city.roads);
 
   const { beach, shore } = city;
   // The hills outside the city. 0 where the ground is flat
@@ -109,7 +112,9 @@ export function createWorld(city) {
     paths: createPaths(city.blocks, pushWalker, city.roads),
     garage: city.garage ?? city.spawn,
     paintDoor: city.paintDoor ?? null,
-    roads: createRoads(city.roads),
+    roads: streets,
+    pizza: city.pizza ?? null,
+    route: createRoute(streets),
     hill,
     groundHeight: (x, z) => flat(x, z) + hill(x, z) + Math.max(0, ramp(x, z)),
     // On slopes the car follows the ground exactly, not softly as over a curb.
@@ -184,6 +189,7 @@ export function stepWorld(state, input, world, dt) {
   if (state.chaos.held) input = Object.assign(still, input, { moveX: 0, moveY: 0, gas: false, brake: false, fire: false });
   input = stillDown(state, input);
   stepGarage(state, input, world, dt);                  // before the players: it takes over the button
+  stepMission(state, input, world, dt);                 // the same at the pizza shop
   for (let i = 0; i < state.players.length; i++) stepPlayer(state, state.players[i], input, world, dt);
   stepTraffic(state, input, world, dt);
   stepPolice(state, input, world, dt);

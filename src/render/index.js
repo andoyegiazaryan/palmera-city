@@ -11,6 +11,7 @@ import { createFleet } from './fleet.js';
 import { createGarageView } from './garageView.js';
 import { createGunView } from './gunView.js';
 import { createPersonView } from './personView.js';
+import { createPizzaSign } from './pizzaSign.js';
 import { flashLamps } from './policeView.js';
 import { createMaterials, photo } from './materials.js';
 import { createShots } from './shots.js';
@@ -54,6 +55,10 @@ export async function createView({ canvas, city, world, state, quality, person: 
   scene.add(drones.group, gun.group, shots.group, thief.group);
   const garage = createGarageView(city, materials.frame);
   scene.add(garage.mesh);
+  const pizzaSign = createPizzaSign(city, assets.pizzaSign);
+  scene.add(pizzaSign.mesh);
+  // Now, not when he first comes near: then the drive does not stop for it.
+  if (assets.pizzaSign) renderer.initTexture(assets.pizzaSign);
   const seen = new THREE.Vector3();
   let wantedPerson = personName;
   // Where the player is, and where he goes. Blocks load around this place.
@@ -137,6 +142,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       drones.update(current, alpha);
       shots.update(current, alpha, dt, level.dust);
       garage.update(current, dt, camera);
+      pizzaSign.update(camera);
       if (free.on) {
         camera.position.copy(free.position);
         camera.lookAt(free.target);

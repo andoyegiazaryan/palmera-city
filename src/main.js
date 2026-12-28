@@ -17,6 +17,7 @@ import { createHomeGuide } from './ui/homeGuide.js';
 import { createGarageUi } from './ui/garage.js';
 import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
+import { createMissionUi } from './ui/mission.js';
 import { createScreens } from './ui/screens.js';
 import { checkForUpdate } from './update.js';
 
@@ -45,6 +46,7 @@ progress.restore();                                  // before the first picture
 const map = createMap(city);
 const hud = createHud();
 const garageUi = createGarageUi(input, controls);
+const missionUi = createMissionUi();
 // For tests: ?traffic=0&people=0&drones=0&police=0
 const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
 const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
@@ -184,6 +186,7 @@ function frame(now) {
   map.update(state, passed);
   hud.update(state, view, input);
   garageUi(state);
+  missionUi(state, view, passed);
   sound.update(state, input, view.camera);
   if (quality.frame(passed)) view.applyQuality();
   progress.changed();

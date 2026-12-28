@@ -5,6 +5,7 @@ import { LOOKS } from '../data/people.js';
 import { createMover } from './mover.js';
 import { createPool } from './crowd.js';
 import { contactShadow } from './shadow.js';
+import { createWave } from './wave.js';
 
 const ROOM = 14;
 const RETRY = 5000;                          // milliseconds, after a failed download
@@ -88,7 +89,10 @@ export function createCrowdView(assets, state) {
         figure.near.castShadow = close;
         figure.far.visible = !close;
         figure.far.castShadow = d < level.shadowRange;
+        figure.wave?.restore();
         figure.move.update(p, dt);
+        // The one who waits for a pizza waves, while nothing else is going on.
+        if (p.waiting && !(p.flee > 0) && !(p.dance > 0) && !(p.duck > 0) && Math.hypot(p.vx, p.vz) < 0.3) (figure.wave ??= createWave(figure.object)).pose(dt);
         if (!p.air && dark < ROOM) spots.mesh.setMatrixAt(dark++, place.makeTranslation(x, y + 0.03, z));
       }
       spots.mesh.count = dark;

@@ -73,6 +73,14 @@
   <div id="catch" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="back" cx="50" cy="50" r="43"/><circle class="arc" cx="50" cy="50" r="43" pathLength="100"/><g class="cuffs"><circle cx="35" cy="38" r="13"/><circle cx="65" cy="64" r="13"/><path class="lock" d="M40.5 50.500l7-6 5.500 6.300-7 6zM59.500 51.500l-7 6-5.500-6.300 7-6z"/></g></svg></div>
   <p id="banner" role="status" data-text="escaped"></p>
   <p id="caught" role="status" data-text="caught"></p>
+  <div id="pizza-run" aria-hidden="true">
+    <div><img src="assets/ui/pizza-1.webp" alt=""><span id="pizza-bar"><i></i></span></div>
+    <svg id="pizza-arrow" viewBox="0 0 100 100"><path d="M50 5L91 49H67v44H33V49H9z"/></svg>
+  </div>
+  <div id="pizza-head" aria-hidden="true"><img src="assets/ui/pizza-1.webp" alt=""></div>
+  <p id="pizza-start" class="pizza-text" role="status" data-text="missionStart"></p>
+  <p id="pizza-done" class="pizza-text" role="status" data-text="missionDone"></p>
+  <p id="pizza-late" class="pizza-text" role="status" data-text="missionFailed"></p>
   <div id="garage" role="group" data-label="garage">
     <button id="leave" type="button" data-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div id="price" aria-hidden="true"><svg viewBox="0 0 24 24"><circle class="rim" cx="12" cy="12" r="10.8"/><circle class="face" cx="12" cy="12" r="7.6"/><path class="mark" d="M12 7.800l3.600 4.200-3.600 4.200-3.600-4.200z"/></svg><b></b></div>
@@ -86,11 +94,11 @@
     <div id="look-zone"></div>
     <div id="brake" class="pedal"><svg viewBox="0 0 24 24"><path d="M12 19L4.5 9.5h15zM4.5 5h15v2.5h-15z"/></svg></div>
     <div id="gas" class="pedal"><svg viewBox="0 0 24 24"><path d="M12 4l8.5 11h-17zM12 11"/></svg></div>
-    <div id="exit" class="pedal"><svg class="figure" viewBox="0 0 24 24"><circle cx="13.6" cy="4" r="2.2"/><path d="M12.600 8.600L11.300 14l3.200 3-.4 4.500M11.300 14l-1.800 4L6.500 21M12.600 8.600l3 3.200h3M12.600 8.600L9 10.400l-1 3"/></svg><svg class="can" viewBox="0 0 24 24" aria-hidden="true"><path class="bow" d="M5.500 10c0-4 2.800-6.500 6-6.500s6 2.500 6 6.500"/><path d="M5 10h13v10.200c0 .7-.6 1.300-1.300 1.300H6.300c-.7 0-1.300-.6-1.3-1.300z"/><path class="drip" d="M4.2 8.6h14.6v2.6h-1.6v4.2a1.3 1.3 0 0 1-2.6 0v-2.6h-1.3v1.9a1.2 1.2 0 0 1-2.4 0v-1.900h-1.100v3.700a1.400 1.400 0 0 1-2.8 0v-5.200H4.2z"/></svg></div>
+    <div id="exit" class="pedal"><svg class="figure" viewBox="0 0 24 24"><circle cx="13.6" cy="4" r="2.2"/><path d="M12.600 8.600L11.300 14l3.200 3-.4 4.500M11.300 14l-1.800 4L6.500 21M12.600 8.600l3 3.200h3M12.600 8.600L9 10.400l-1 3"/></svg><svg class="can" viewBox="0 0 24 24" aria-hidden="true"><path class="bow" d="M5.500 10c0-4 2.800-6.500 6-6.500s6 2.500 6 6.500"/><path d="M5 10h13v10.200c0 .7-.6 1.300-1.300 1.300H6.300c-.7 0-1.300-.6-1.3-1.300z"/><path class="drip" d="M4.2 8.6h14.6v2.6h-1.6v4.2a1.3 1.3 0 0 1-2.6 0v-2.6h-1.3v1.9a1.2 1.2 0 0 1-2.4 0v-1.900h-1.100v3.700a1.400 1.400 0 0 1-2.8 0v-5.200H4.2z"/></svg><img class="pie" src="assets/ui/pizza-1.webp" alt=""></div>
     <div id="swap" class="round"><img alt=""></div>
     <div id="fire" class="pedal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1.200v4M12 18.800v4M1.200 12h4M18.800 12h4" stroke="currentColor" stroke-width="1.8"/><path class="drop" d="M12 6.200c2.200 2.700 3.600 4.600 3.600 6.500a3.600 3.600 0 0 1-7.200 0c0-1.900 1.400-3.800 3.600-6.500z"/><circle class="dot" cx="12" cy="12" r="3.200"/><g class="fist"><path d="M4.6 9a1.8 1.8 0 0 1 3.6 0v-1a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 1 3.6 0v.8a1.8 1.8 0 0 1 3.6 0v6c0 2.5-1.1 3.9-2.6 4.9V22h-9v-2.4C5.6 18.200 4.600 16.400 4.600 14z"/><path class="line" d="M8.200 8.500v4M11.800 8.200v4.300M15.400 9v3.5M4.800 13.200h8.200a1.700 1.700 0 0 1 0 3.400H10"/></g></svg></div>
     <div id="jump" class="pedal"><svg class="figure" viewBox="0 0 24 24"><circle cx="12" cy="5.600" r="2.200"/><path d="M12 10.200L7 6.400M12 10.200l5-3.800M12 10.200v4.600M12 14.800l-4 1.600.8 3.600M12 14.800l4.200 1.400 1.800 3"/></svg></div>
-    <div id="action" class="pedal"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5.200 10.500l1.500-4A2.200 2.200 0 0 1 8.800 5h6.400a2.200 2.200 0 0 1 2.100 1.500l1.500 4A2.300 2.300 0 0 1 21 12.800V17h-1.500v2h-3v-2h-9v2h-3v-2H3v-4.200a2.300 2.300 0 0 1 2.200-2.300zM7.500 10.500h9l-1.200-3.200H8.700zM6.800 12.600a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400zM17.200 12.600a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400z"/></svg></div>
+    <div id="action" class="pedal"><img class="pie" src="assets/ui/pizza-1.webp" alt=""><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5.200 10.500l1.500-4A2.200 2.200 0 0 1 8.800 5h6.400a2.200 2.200 0 0 1 2.100 1.500l1.500 4A2.300 2.300 0 0 1 21 12.800V17h-1.500v2h-3v-2h-9v2h-3v-2H3v-4.200a2.300 2.300 0 0 1 2.200-2.300zM7.500 10.500h9l-1.200-3.200H8.700zM6.800 12.600a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400zM17.200 12.600a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400z"/></svg></div>
   </div>
 
   <section id="paused" aria-labelledby="pause-title">
@@ -128,6 +136,7 @@
     <p><b>Paint blaster</b>: <a href="https://sketchfab.com/3d-models/bazooka-rocket-launcher-low-poly-bf7d92ee041b4506973841f46b14ce62" target="_blank" rel="noopener">Bazooka/ Rocket Launcher Low Poly</a> by <a href="https://sketchfab.com/shaz13" target="_blank" rel="noopener">Shaz (shaz13)</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">License CC BY 4.0</a>. Changed: painted again, words removed, simplified, textures combined.</p>
     <p><b>Zapper</b>: <a href="https://sketchfab.com/3d-models/hmg-379-533204d3a9f240f78b65973b323cba7c" target="_blank" rel="noopener">HMG-379</a> by <a href="https://sketchfab.com/Frostoise" target="_blank" rel="noopener">Frostoise</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">License CC BY 4.0</a>. Changed: labels and loose magazine removed, simplified, textures combined.</p>
     <p><b>Thumper</b>: <a href="https://sketchfab.com/3d-models/lmg-rifle-0b6fa9f0635042778a295f713cc5fb7f" target="_blank" rel="noopener">LMG RIFLE</a> by <a href="https://sketchfab.com/leoxx300" target="_blank" rel="noopener">leoxx300</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">License CC BY 4.0</a>. Changed: letters and rear sight removed, simplified, smaller textures.</p>
+    <p><b>Pizza pictures</b>: a scanned pizza by <a href="https://sketchfab.com/jtressle" target="_blank" rel="noopener">jtressle</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">License CC BY 4.0</a>. Changed: only pictures taken from above, colors a little stronger, put on a sign.</p>
     <p><b>Street models, textures, sky</b>: Poly Haven. CC0. polyhaven.com</p>
     <p><b>Palm tree v2</b>: Nobiax (Yughues). CC0. opengameart.org</p>
     <p><b>Traffic cone</b>: Savino. CC0. opengameart.org</p>

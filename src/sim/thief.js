@@ -47,7 +47,8 @@ export function stepThief(state, input, world, dt) {
   const c = config.thief;
   const { fight } = state;
   const player = state.players[0];
-  const calm = !state.chaos.stars && !state.chaos.held;
+  // No thief while a pizza is on the way, see sim/mission.js.
+  const calm = !state.chaos.stars && !state.chaos.held && state.mission.phase !== 'on';
   const onFoot = !player.driving;
   remember(fight, player);
   comeAlong(state, input, world, dt, calm && onFoot);

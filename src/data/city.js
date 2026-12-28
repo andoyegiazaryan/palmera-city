@@ -1005,7 +1005,12 @@ const roads = lines.flatMap((v) => [
   { from: [v, v === -120 ? 120 - size : doors.north.includes(v) ? -size - 110 : -size], to: [v, doors.south.includes(v) ? size + 55 : size], width: 20, kind: 'street' },
 ]).concat(diagonals, ring.roads, lane.roads);
 
+// The pizza shop, on a house of the old town square. door: the middle of its front, angle: the way it looks.
+// stop: where he stands in the street to get a pizza. See sim/mission.js and render/pizzaSign.js.
+const pizza = { door: { x: -24, z: 225 }, angle: S, stop: { x: -24, z: 234 } };
+
 export const city = place({
+  pizza,
   spawn: { x: 40, z: -5.4, heading: W },
   // Here the player comes back after the police caught him: at the curb, near the middle of the city.
   garage: { x: -8.7, z: 60, heading: S },
@@ -1020,3 +1025,8 @@ export const city = place({
   limits: { x0: shore - PIER.length - PIER.head.length - 3, x1: size + 146, z0: -size - 146, z1: quay },      // walls around the city, and deep water
   roads, designs, layout,
 });
+
+// Its house is painted warm yellow and gets red awnings, so it stands out, whatever color the copy of the block has.
+for (const house of city.buildings) {
+  if (Math.abs(house.x - pizza.door.x) < 0.1 && Math.abs(house.z + house.d / 2 - pizza.door.z) < 0.1) Object.assign(house, { awning: RED, tint: [0.95, 0.72, 0.38] });
+}

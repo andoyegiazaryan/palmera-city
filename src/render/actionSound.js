@@ -7,6 +7,9 @@ import { bodyOf } from '../state.js';
 
 const HIT = { paint: 'splat', zapper: 'zapHit', thumper: 'blast' };
 
+// The second that is counted down aloud, or 0.
+const secondOf = (mission) => (mission.phase === 'on' && mission.left <= config.mission.tick ? Math.ceil(mission.left) : 0);
+
 // Returns listen(state). Its answer is the same object every time:
 // events[0 .. count - 1]: a sound that starts now. own: the player's own, else it is at x, z.
 // siren, drones: what goes on making a sound, and where. catching: the ring of the police, 0 to 1.
@@ -38,6 +41,7 @@ export function createListener() {
       fired: combat.fired, ended: combat.ended, weapon: player.weapon, punches: player.punches,
       stars: chaos.stars, held: chaos.held, escaped: chaos.escaped, hearts: fight.hearts, won: fight.won, lost: fight.lost,
       coins: now.coins, garage: now.garage.phase, pick: now.garage.pick, bought: now.garage.bought, refused: now.garage.refused,
+      started: now.mission.started, delivered: now.mission.delivered, late: now.mission.late, second: secondOf(now.mission),
     });
   }
 
@@ -142,8 +146,17 @@ export function createListener() {
     const paid = garage.bought > was.bought;
     if (paid) add('bought');
 
-    // Coins. Many at once are one sound. A color that is bought has its own.
-    if (now.coins > was.coins) add('coin');
+    // The pizza, and the last seconds of its time.
+    const { mission } = now;
+    if (mission.started > was.started) add('pizzaGo');
+    const delivered = mission.delivered > was.delivered;
+    if (delivered) add('delivered');
+    if (mission.late > was.late) add('tooLate');
+    const second = secondOf(mission);
+    if (second && second !== was.second) add('tick');
+
+    // Coins. Many at once are one sound. A color that is bought has its own, and so has a delivery.
+    if (now.coins > was.coins && !delivered) add('coin');
     else if (now.coins < was.coins && !paid) add('coinLost');
     remember(now);
     return heard;
