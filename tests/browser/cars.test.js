@@ -26,6 +26,55 @@ describe('cars', { concurrency: 3 }, () => {
     } finally { await close(); }
   });
 
+  test('with more than 16 cars in view every car keeps its soft shadow', async () => {
+    const { page, errors, close } = await open({ query: '?test=1&lang=en&quality=high&traffic=0&people=0&police=0&drones=0' });
+    try {
+      await page.tap('#play');
+      await page.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
+      // Rows of standing cars ahead of the player's car, all in view, until there are this many.
+      const fill = (count, types) => page.evaluate(([count, types]) => {
+        const { state, city } = window.__game;
+        const mine = state.cars[0];
+        const { heading } = mine;
+        while (state.cars.length < count) {
+          const i = state.cars.length - 1;
+          const [ahead, side] = [9 + Math.floor(i / 4) * 8, (i % 4) * 3.6];
+          const x = mine.x + Math.sin(heading) * ahead + Math.cos(heading) * side;
+          const z = mine.z + Math.cos(heading) * ahead - Math.sin(heading) * side;
+          const car = { ...structuredClone(mine), type: types[i % types.length], role: 'parked', x, y: city.height(x, z), z };
+          Object.assign(car.prev, { x, y: car.y, z });
+          state.cars.push(car);
+        }
+      }, [count, types]);
+      // One picture: how many soft shadows it draws, and what the graphics card says about it.
+      const drawn = () => page.evaluate(() => {
+        const { state, view } = window.__game;
+        const gl = view.renderer.getContext();
+        gl.getError();
+        view.draw(state, 1, 1 / 60);
+        const meshes = [];
+        view.fleet.group.traverse((o) => { if (o.isInstancedMesh) meshes.push(o); });
+        const spots = view.fleet.group.getObjectByProperty('renderOrder', 3);
+        return {
+          error: gl.getError(), cars: state.cars.filter((c) => c.on).length, shadows: spots.count,
+          room: spots.instanceMatrix.count, over: meshes.filter((m) => m.count > m.instanceMatrix.count).length,
+        };
+      });
+      const mixed = ['sedan', 'van', 'police', 'limo', 'pickup'];
+      await fill(19, mixed);
+      await until(page, (types) => types.every((type) => window.__game.view.fleet.ready[type]), mixed);
+      const some = await drawn();
+      assert.deepEqual({ ...some, room: 0 }, { error: 0, cars: 19, shadows: 19, room: 0, over: 0 });
+      await page.screenshot({ path: `${SHOTS}test-many-cars.png` });
+      // Far more than there can be, most of them police cars: the ones that fit keep their shadow.
+      await fill(46, ['police']);
+      const many = await drawn();
+      assert.equal(many.cars, 46);
+      assert.deepEqual([many.error, many.shadows, many.over], [0, many.room, 0]);
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
   test('traffic drives around, and the player gets into another car', async () => {
     const { page, errors, close } = await open({ query: '?test=1&lang=en&quality=standard' });
     try {

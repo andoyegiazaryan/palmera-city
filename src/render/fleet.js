@@ -8,8 +8,10 @@ import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
 import { addLamps } from './policeView.js';
 
-const ROOM = 14;                             // cars in the game at the same time, at most
-const POLICE = 8;                            // police cars at the same time, shut down ones too, at most
+// Cars that can be there at the same time: the player's, those he left, the traffic with High, the police, and the
+// police cars that were shut down in one chase. It can get more, when cars that nobody may remove pile up in view:
+// then the ones over this number are not drawn.
+const ROOM = 1 + config.traffic.parked + config.quality.high.traffic + config.police.cars.at(-1) * 2;
 const RETRY = 5000;                          // milliseconds until a car that could not be loaded is tried again
 const VIEW = Math.cos(1.12);
 const lerp = THREE.MathUtils.lerp;
@@ -45,7 +47,6 @@ export function createFleet(assets, state, height) {
 
   function build(type, scene) {
     const model = { group: new THREE.Group(), near: 0, far: 0, wheels: 0, pools: [] };
-    const most = type === 'police' ? POLICE : ROOM;
     const part = (name, material, cast, room) => {
       const mesh = scene.getObjectByName(name);
       let found = null;
@@ -63,12 +64,12 @@ export function createFleet(assets, state, height) {
       return { pool, own: found.matrixWorld.clone() };
     };
     scene.updateMatrixWorld(true);
-    model.body = part('near', solid, true, most);
+    model.body = part('near', solid, true, ROOM);
     // Police cars have dark windows that nobody looks through: they are part of the body.
-    model.glass = type === 'police' ? null : part('near', glass, false, most);
-    model.wheel = part('wheel', solid, true, most * 4);
+    model.glass = type === 'police' ? null : part('near', glass, false, ROOM);
+    model.wheel = part('wheel', solid, true, ROOM * 4);
     // Police cars far away cast no real shadow, only the soft one on the ground.
-    model.simple = part('far', solid, type !== 'police', most);
+    model.simple = part('far', solid, type !== 'police', ROOM);
     model.cold = type === 'police';          // not on the graphics card yet
     group.add(model.group);
     models.set(type, model);
@@ -230,7 +231,8 @@ export function createFleet(assets, state, height) {
   }
 
   function show({ mesh }, count) {
-    mesh.count = count;
+    // Never more than there is room for, or the graphics card draws none of them.
+    mesh.count = Math.min(count, mesh.instanceMatrix.count);
     mesh.visible = count > 0;
     if (!count) return;
     mesh.instanceMatrix.needsUpdate = true;
