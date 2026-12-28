@@ -89,6 +89,7 @@ function moveUpDown(car, world, dt) {
       car.vy = 0;
       car.climb = 0;
       car.air = false;
+      car.hop = false;
     }
     return;
   }
@@ -121,7 +122,8 @@ function collide(car, world, dt) {
       const x = car.x + sin * at;
       const z = car.z + cos * at;
       const height = Math.max(car.y, world.groundHeight(x, z));
-      if (!findDeepest(world.grid, x, z, c.radius, contact, height)) continue;
+      // After a jump by code it flies over walls and hedges that end below it.
+      if (!findDeepest(world.grid, x, z, c.radius, contact, height, car.hop ? car.y : -1)) continue;
       touched = true;
       car.x += contact.nx * contact.depth;
       car.z += contact.nz * contact.depth;

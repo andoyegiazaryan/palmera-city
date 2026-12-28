@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { typeOf } from '../sim/types.js';
+import { carType, giantType, typeOf } from '../sim/types.js';
 
 const STEP = 0.12;             // small enough not to cut a corner
 
@@ -24,13 +24,15 @@ export function createFollowCamera(world) {
     }
   }
 
-  // Places the camera behind a point, and closer when there is no room.
-  function place(position, from, wanted, space, dt, up, side, ahead, lookHeight, blocked) {
+  // Places the camera behind a point, and closer when there is no room. over: not lower than this when it is
+  // nearer than near, so it does not end up inside a big car.
+  function place(position, from, wanted, space, dt, up, side, ahead, lookHeight, blocked, near = 0, over = 0) {
     const sin = Math.sin(from);
     const cos = Math.cos(from);
     const free = freeDistance(position.x, position.z, sin, cos, wanted, space, blocked);
     room = free < room ? free : room + (free - room) * Math.min(1, dt * 3);
     camera.position.set(position.x - sin * room, height + up + (wanted - room) * side, position.z - cos * room);
+    if (room < near) camera.position.y = Math.max(camera.position.y, height + over);
     // Next to a steep slope the camera stays above the grass.
     camera.position.y = Math.max(camera.position.y, world.hill(camera.position.x, camera.position.z) + 0.7);
     target.set(position.x + sin * ahead, height + lookHeight, position.z + cos * ahead);
@@ -47,13 +49,23 @@ export function createFollowCamera(world) {
       heading += turn * (1 - Math.exp(-c.follow * dt));
       const type = typeOf(car);
       const fast = Math.min(1, Math.abs(speed) / type.topSpeed);
-      // Behind a van or a truck the camera stands farther back and higher.
-      if (drawn !== car) { drawn = car; more.distance = type.camera.distance; more.height = type.camera.height; }
+      // Behind a van or a truck the camera stands farther back and higher, and behind a giant car more so. It goes
+      // there softly when the car grows.
+      const ease = drawn === car ? Math.min(1, dt * 4) : 1;
+      drawn = car;
+      more.distance += (type.camera.distance - more.distance) * ease;
+      more.height += (type.camera.height - more.height) * ease;
       // Follows jumps softly, so the flight can be seen.
       height += (position.y - height) * (1 - Math.exp(-6 * dt));
       // Turned to the side it looks at the car, not past it.
-      const ahead = c.lookAhead * Math.max(0, Math.cos(look));
-      place(position, heading + look, c.distance + more.distance + fast * c.speedPull, c.space, dt, c.height + more.height, 0.18, ahead, c.lookHeight);
+      // Over a giant car it looks farther ahead, or from high up it would look straight down on it. Next to houses it
+      // goes up, not into the car: a giant one needs much of that. All of it changes as softly as the car grows.
+      const big = giantType(car.type);
+      const ahead = (c.lookAhead + car.grow * big.reach) * Math.max(0, Math.cos(look));
+      const rise = 0.18 + (config.cheats.giant.camera.rise - 0.18) * car.grow;
+      const small = carType(car.type).height;
+      place(position, heading + look, c.distance + more.distance + fast * c.speedPull, c.space, dt, c.height + more.height,
+        rise, ahead, c.lookHeight, null, car.grow ? big.reach + 1.5 : 0, small + (big.height - small) * car.grow + 1.2);
       const strength = Math.max(car.hit, car.landed * 0.8);
       const shake = strength * strength * 0.12;
       camera.position.x += (Math.random() - 0.5) * shake;

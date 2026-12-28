@@ -234,7 +234,8 @@ describe('police', { concurrency: 2 }, () => {
       await gather();
       await page.waitForTimeout(500);
       await page.screenshot({ path: `${SHOTS}test-five-stars.png` });
-      assert.equal(await page.evaluate(() => window.__game.state.marks.length), 7);
+      // All seven at the same time. A drone is away for a moment about every 4 s, so one look is not enough.
+      await page.waitForFunction(() => window.__game.state.marks.length === 7, null, { timeout: 30000 });
       // One hit is missing on each car: paint covers it, a gun makes it smoke. The drones are out of the way.
       for (const [weapon, so] of [['paint', 1], ['zapper', 2]]) {
         await gather();

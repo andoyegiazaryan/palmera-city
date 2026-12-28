@@ -19,6 +19,7 @@ export function createProgressStore(state, io = storage) {
   let synced = 0;                 // the coins as they were last read or written
   let fought = false;             // the storage knows that the first fight is over
   let colored = null;             // the color as it was last read or written
+  let failed = false;             // the last write did not work: then it waits for the timer
   let timer = null;
   const over = () => state.fight.before || state.fight.won + state.fight.lost > 0;
 
@@ -35,11 +36,12 @@ export function createProgressStore(state, io = storage) {
   function write() {
     if (timer !== null) { io.cancel(timer); timer = null; }
     const saved = io.read();
-    if (readProgress(saved).newer) return;
+    if (readProgress(saved).newer) { failed = true; return; }
     const next = mergeProgress(saved, { coins: state.coins, synced, firstFight: over(), color: state.color, painted: state.color !== colored, freeColorUsed: state.freeColorUsed });
     const same = saved?.v === VERSION && saved.coins === next.coins && saved.firstFight === next.firstFight && saved.color === next.color && saved.freeColorUsed === next.freeColorUsed;
     const nothing = saved === null && next.coins === 0 && !next.firstFight && next.color === null;
     const written = same || nothing || io.write(next);
+    failed = !written;
     // When it could not be written, what was earned stays to be added the next time.
     synced = written ? next.coins : next.coins - (state.coins - synced);
     state.coins = next.coins;
@@ -51,10 +53,12 @@ export function createProgressStore(state, io = storage) {
     }
   }
 
-  // After every picture: is there something that is not written yet? A new color is written at once.
+  // After every picture: is there something that is not written yet? A new color is written at once, unless the
+  // phone has just refused: it is not asked again in every picture.
   function changed() {
-    if (state.color !== colored) { write(); return; }
-    if (timer === null && (state.coins !== synced || (!fought && over()))) timer = io.later(write, config.coins.saveAfter * 1000);
+    const recolored = state.color !== colored;
+    if (recolored && !failed) { write(); return; }
+    if (timer === null && (recolored || state.coins !== synced || (!fought && over()))) timer = io.later(write, config.coins.saveAfter * 1000);
   }
 
   return { restore, write, changed };

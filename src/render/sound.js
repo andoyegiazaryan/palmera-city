@@ -7,7 +7,7 @@ import { createActionSound } from './actionSound.js';
 // make: gives the audio context. The sound test gives one that renders into a file, and tells update() the time.
 export function createSound(make = null) {
   const Context = globalThis.window?.AudioContext ?? globalThis.window?.webkitAudioContext;
-  if (!make && !Context) return { start() {}, update() {}, pause() {}, setOn() {} };
+  if (!make && !Context) return { start() {}, update() {}, pause() {}, hush() {}, tap() {}, setOn() {} };
   const action = createActionSound();
   let ctx = null;
   let nodes = null;
@@ -108,6 +108,13 @@ export function createSound(make = null) {
       action.stop(ctx.currentTime);
     },
     setOn(value) { on = value; },
+    // The phone: all that goes on stops, and single sounds can still be played.
+    hush() {
+      if (!nodes) return;
+      for (const gain of [nodes.engine.gain, nodes.road.gain.gain, nodes.skid.gain.gain]) gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      action.stop(ctx.currentTime);
+    },
+    tap(name) { if (nodes && on) action.speaker.play(name, ctx.currentTime, 1, 0); },
     // camera: where the sounds are heard from. at: only for the sound test, the time in the file.
     update(state, input, camera, at) {
       const time = at ?? (nodes && ctx.state === 'running' ? ctx.currentTime : null);

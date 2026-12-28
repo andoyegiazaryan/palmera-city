@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
 import { stepCaught, stepChaos } from './chaos.js';
+import { stepCheats } from './cheats.js';
 import { stepCoins } from './coins.js';
 import { stepGarage } from './garage.js';
 import { PIER, onPier } from '../data/landmarks.js';
@@ -184,6 +185,7 @@ export function stepWorld(state, input, world, dt) {
   if (state.chaos.held) input = Object.assign(still, input, { moveX: 0, moveY: 0, gas: false, brake: false, fire: false });
   input = stillDown(state, input);
   stepGarage(state, input, world, dt);                  // before the players: it takes over the button
+  stepCheats(state, world, dt);
   for (let i = 0; i < state.players.length; i++) stepPlayer(state, state.players[i], input, world, dt);
   stepTraffic(state, input, world, dt);
   stepPolice(state, input, world, dt);

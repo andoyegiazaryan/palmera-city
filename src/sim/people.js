@@ -219,8 +219,8 @@ function keepApart(state, p, dt) {
 // The last way out: whoever is still inside a car stands next to it or behind it.
 function escape(state, p, world) {
   for (const car of state.cars) {
-    if (!car.on || Math.abs(car.x - p.x) > 6 || Math.abs(car.z - p.z) > 6) continue;
     const type = typeOf(car);
+    if (!car.on || Math.abs(car.x - p.x) > type.reach + 1 || Math.abs(car.z - p.z) > type.reach + 1) continue;
     if (p.y > car.y + type.height || distanceToCar(car, p.x, p.z) > 0.12) continue;
     const sin = Math.sin(car.heading);
     const cos = Math.cos(car.heading);

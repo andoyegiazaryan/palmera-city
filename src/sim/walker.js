@@ -25,7 +25,10 @@ export function stepWalker(state, player, input, world, dt) {
   player.vz += (wz - player.vz) * follow;
 
   if (input.jumps > player.jumps && !player.air) {
-    player.vy = c.jump;
+    // Only the player has the code for super jumps.
+    const high = state.cheats.jump && state.players.includes(player);
+    if (high) state.cheats.hops++;
+    player.vy = high ? config.cheats.jump.foot : c.jump;
     player.air = true;
   }
   player.jumps = input.jumps;
@@ -114,8 +117,8 @@ function pushOfCars(state, player) {
   for (let i = 0; i < state.cars.length; i++) {
     const car = state.cars[i];
     if (over(car, player.y)) continue;
-    if (Math.abs(car.x - player.x) > 6 || Math.abs(car.z - player.z) > 6) continue;
-    const { circles, radius } = typeOf(car);
+    const { circles, radius, reach } = typeOf(car);
+    if (Math.abs(car.x - player.x) > reach + 1 || Math.abs(car.z - player.z) > reach + 1) continue;
     for (let k = 0; k < circles.length; k++) {
       const p = circleOf(car, k);
       const [dx, dz] = [player.x - p.x, player.z - p.z];

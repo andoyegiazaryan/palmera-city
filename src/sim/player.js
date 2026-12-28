@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { hopCar } from './cheats.js';
 import { distanceToCar, exitSpot, stepWalker } from './walker.js';
 
 // One player: turns the camera, gets in and out of cars, and walks.
@@ -13,7 +14,10 @@ export function stepPlayer(state, player, input, world, dt) {
 
   if (player.driving) {
     player.jumps = input.jumps;
-    if (pressed) player.leaving = true;
+    const car = state.cars[player.car];
+    // With super jump the button of getting out makes a driving car jump.
+    if (pressed && state.cheats.hop) { if (!car.air) hopCar(state, car); }
+    else if (pressed) player.leaving = true;
     if (player.leaving) getOut(state, player, world);
     return;
   }

@@ -17,6 +17,7 @@ import { createHomeGuide } from './ui/homeGuide.js';
 import { createGarageUi } from './ui/garage.js';
 import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
+import { createPhone } from './ui/phone.js';
 import { createScreens } from './ui/screens.js';
 import { checkForUpdate } from './update.js';
 
@@ -45,6 +46,7 @@ progress.restore();                                  // before the first picture
 const map = createMap(city);
 const hud = createHud();
 const garageUi = createGarageUi(input, controls);
+const phone = createPhone({ state, sound, open: () => go('phone'), close: () => go('playing') });      // codes, see sim/cheats.js
 // For tests: ?traffic=0&people=0&drones=0&police=0
 const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
 const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
@@ -118,7 +120,11 @@ function go(next) {
   controls.release();
   lastTime = 0;
   if (next === 'playing') sound.start();
-  else { sound.pause(); progress.write(); }
+  else {
+    // On the phone all is quiet but its keys.
+    if (next === 'phone') sound.hush(); else sound.pause();
+    progress.write();
+  }
   screens.show(next);
   if (next === 'paused') map.full(state);
 }
@@ -184,6 +190,7 @@ function frame(now) {
   map.update(state, passed);
   hud.update(state, view, input);
   garageUi(state);
+  phone();
   sound.update(state, input, view.camera);
   if (quality.frame(passed)) view.applyQuality();
   progress.changed();
@@ -210,8 +217,9 @@ function useLevel() {
   input.thieves = view.thief.ready ? thieves ?? level.thieves : 0;
 }
 
+// Also from the phone: nothing keeps him on it.
 function pauseIfPlaying() {
-  if (screen === 'playing') go('paused');
+  if (screen === 'playing' || screen === 'phone') go('paused');
 }
 
 async function lookForUpdate() {

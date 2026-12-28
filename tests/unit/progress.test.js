@@ -12,7 +12,7 @@ const full = { v: VERSION, coins: 250, color: 3, freeColorUsed: true, secrets: [
 
 // A storage and a clock made of nothing. Several windows can share one storage.
 function shelf(value = null) {
-  const s = { value: JSON.stringify(value), writes: 0, broken: false, full: false };
+  const s = { value: JSON.stringify(value), writes: 0, tries: 0, broken: false, full: false };
   if (value === null) s.value = null;
   return s;
 }
@@ -21,7 +21,7 @@ function open(s) {
   const timers = [];
   const store = createProgressStore(state, {
     read: () => { if (s.broken) return null; try { return s.value === null ? null : JSON.parse(s.value); } catch { return null; } },
-    write: (v) => { if (s.broken || s.full) return false; s.writes++; s.value = JSON.stringify(v); return true; },
+    write: (v) => { s.tries++; if (s.broken || s.full) return false; s.writes++; s.value = JSON.stringify(v); return true; },
     later: (run, ms) => { const t = { run, ms, on: true }; timers.push(t); return t; },
     cancel: (t) => { t.on = false; },
   });
@@ -262,5 +262,33 @@ describe('the color of his car', () => {
     s.full = false;
     game.store.write();
     assert.equal(game.saved().color, 6);
+  });
+
+  test('when the phone refuses, a new color is not written again in every picture, only with the timer', () => {
+    const s = shelf(full);
+    const w = open(s);
+    s.full = true;
+    w.state.color = 5;
+    for (let i = 0; i < 100; i++) w.store.changed();
+    assert.equal(s.tries, 1);
+    assert.equal(w.timers.filter((t) => t.on).length, 1);
+    w.later();
+    assert.equal(s.tries, 2);
+    for (let i = 0; i < 100; i++) w.store.changed();
+    assert.equal(s.tries, 2);
+    s.full = false;
+    w.later();
+    assert.deepEqual([s.tries, w.saved().color], [3, 5]);
+    for (let i = 0; i < 100; i++) w.store.changed();
+    assert.equal(s.tries, 3);
+  });
+
+  test('a newer save is not asked about in every picture either', () => {
+    const s = shelf({ v: VERSION + 1, coins: 7 });
+    const w = open(s);
+    w.state.color = 5;
+    for (let i = 0; i < 100; i++) w.store.changed();
+    assert.equal(w.timers.length, 1);
+    assert.equal(s.writes, 0);
   });
 });

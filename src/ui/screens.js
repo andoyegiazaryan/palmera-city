@@ -62,7 +62,7 @@ export function createScreens({ onPlay, onPause, onContinue, onLanguage, onQuali
     quality(setting) { choices.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quality === setting))); },
     person(id) { for (const b of document.querySelectorAll('[data-person]')) b.setAttribute('aria-pressed', String(b.dataset.person === id)); },
     update(on) { updates.forEach((button) => { button.hidden = !on; }); },
-    // name: start, playing or paused
+    // name: start, playing, paused or phone
     show(name) { document.body.dataset.screen = name; $('credits').hidden = true; },
     progress(value) { $('play').style.setProperty('--progress', value.toFixed(3)); },
     waiting(on) { $('play').classList.toggle('waiting', on); },

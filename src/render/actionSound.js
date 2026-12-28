@@ -38,6 +38,7 @@ export function createListener() {
       fired: combat.fired, ended: combat.ended, weapon: player.weapon, punches: player.punches,
       stars: chaos.stars, held: chaos.held, escaped: chaos.escaped, hearts: fight.hearts, won: fight.won, lost: fight.lost,
       coins: now.coins, garage: now.garage.phase, pick: now.garage.pick, bought: now.garage.bought, refused: now.garage.refused,
+      hops: now.cheats.hops, grown: now.cheats.grown, shrunk: now.cheats.shrunk,
     });
   }
 
@@ -141,6 +142,11 @@ export function createListener() {
     if (garage.refused > was.refused) add('nope');
     const paid = garage.bought > was.bought;
     if (paid) add('bought');
+
+    // The codes: a super jump, and a car that grows or shrinks.
+    if (now.cheats.hops > was.hops) add('boing');
+    if (now.cheats.grown > was.grown) add('grow');
+    if (now.cheats.shrunk > was.shrunk) add('shrink');
 
     // Coins. Many at once are one sound. A color that is bought has its own.
     if (now.coins > was.coins) add('coin');

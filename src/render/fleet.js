@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { PAINTS } from '../data/cars.js';
-import { typeOf } from '../sim/types.js';
+import { carType, giantType, typeOf } from '../sim/types.js';
 import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
 import { addLamps } from './policeView.js';
@@ -177,12 +177,17 @@ export function createFleet(assets, state, height) {
         const dz = z - eye.z;
         const d = Math.hypot(dx, dz);
         if (car !== mine && (d > level.load || (d > 30 && dx * look.x + dz * look.z < d * VIEW))) continue;
-        const type = typeOf(car);
-        slopeOf(type, x, z, heading);
+        // A giant car is the same model, drawn bigger. It grows and shrinks softly. The wheels and the parts are
+        // placed as on the car of normal size, and all of it is scaled from the ground under its middle.
+        const type = carType(car.type);
+        const grown = car.grow * car.grow * (3 - 2 * car.grow);
+        const scale = 1 + (giantType(car.type).size - 1) * grown;
+        slopeOf(typeOf(car), x, z, heading);
         own.makeRotationFromEuler(slope).setPosition(x, y, z);
         flat.setFromEuler(slope);
-        spot.set(0, 0.055, type.middle).applyMatrix4(own);
-        spots.mesh.setMatrixAt(dark++, m.compose(spot, flat, size.set(type.half * 3.2, 1, type.length * 1.29)));
+        spot.set(0, 0.055, type.middle * scale).applyMatrix4(own);
+        spots.mesh.setMatrixAt(dark++, m.compose(spot, flat, size.set(type.half * 3.2 * scale, 1, type.length * 1.29 * scale)));
+        if (scale !== 1) own.scale(size.setScalar(scale));
         // Of the police cars only the nearest one is drawn in detail: the others are simple, also up close.
         if (car !== mine && (d > level.carDetail || (car.type === 'police' && i !== closest))) {
           set(model.simple, model.far++, own, paints[car.paint]);

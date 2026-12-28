@@ -181,6 +181,11 @@ h1 {
 #exit.paint .can { display: block; width: 62%; fill: var(--ink); }
 #exit .can .bow { fill: none; stroke: var(--ink); stroke-width: 1.6; }
 #exit .can .drip { fill: #c3261f; }
+#exit .hop { display: none; }
+#exit.hop:not(.paint) { background: #ffc52ee6; }
+#exit.hop .figure { display: none; }
+#exit.hop .hop { display: block; width: 68%; fill: var(--ink); }
+#exit.paint .hop { display: none; }
 /* In the garage nothing drives: the pedals are gone. */
 body.in-garage :is(#controls, #swap) { display: none; }
 #jump { right: calc(var(--right) + 6px); bottom: calc(var(--bottom) + 26px); width: 92px; height: 92px; }

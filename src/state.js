@@ -1,6 +1,7 @@
 // Game state: plain data only.
 import { config } from './config.js';
 import { createChaos } from './sim/chaos.js';
+import { createCheats } from './sim/cheats.js';
 import { createCombat } from './sim/combat.js';
 import { createFight } from './sim/thief.js';
 import { createGarage } from './sim/garage.js';
@@ -17,6 +18,7 @@ export function createCar(spawn, type = 'sports', paint = 0) {
     vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, wheelSpin: 0, hit: 0, landed: 0,
     air: false, slip: 0, braking: false, stuck: 0, rescues: 0,
     ghost: false,               // the garage moves it, see sim/garage.js
+    giant: false, grow: 0, hop: false,       // codes of the phone, see sim/cheats.js. grow: 0 to 1, for the picture
     edge: 0, next: -1, lane: 0, pace: 0, cross: -1, came: 0, passing: 0, waiting: 0, caught: 0, reverse: 0, lost: 0,
     prev: { x: spawn.x, y: 0, z: spawn.z, heading: spawn.heading, steer: 0, wheelSpin: 0 },
   };
@@ -89,6 +91,7 @@ export function createState(city) {
     color: null,             // the garage color of his first car, as a place in GARAGE, see data/cars.js
     freeColorUsed: false,
     garage: createGarage(),
+    cheats: createCheats(),
     marks: [],               // dots on the maps: { x, z, kind }
     seed: 7,
     // types: the types of cars that can come now. crossings: which car may use a crossing, or -1.

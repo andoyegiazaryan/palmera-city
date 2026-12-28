@@ -410,3 +410,35 @@ describe('garage sounds', () => {
     for (const name of ['door', 'spray', 'bought', 'nope']) assert.ok(c.sounds[name], name);
   });
 });
+
+describe('the codes', () => {
+  test('a super jump, a car that grows and one that shrinks, once each', () => {
+    const listen = createListener();
+    const state = createState(city);
+    assert.deepEqual(names(listen(state)), []);
+    state.cheats.hops++;
+    assert.deepEqual(names(listen(state)), ['boing']);
+    state.cheats.grown++;
+    assert.deepEqual(names(listen(state)), ['grow']);
+    state.cheats.shrunk++;
+    assert.deepEqual(names(listen(state)), ['shrink']);
+    assert.deepEqual(names(listen(state)), []);
+  });
+
+  test('on the phone only its keys sound, and not with the sound switched off', () => {
+    const m = machine();
+    const state = createState(city);
+    m.step(state);
+    m.sound.hush();
+    m.sound.tap('key');
+    assert.equal(m.speaker().voices.filter((v) => v.until > m.context.currentTime).length, 1);
+    m.sound.setOn(false);
+    m.context.currentTime += 5;
+    m.sound.tap('magic');
+    assert.equal(m.speaker().voices.filter((v) => v.until > m.context.currentTime).length, 0);
+  });
+
+  test('each sound of the phone and the codes exists', () => {
+    for (const name of ['key', 'magic', 'nope', 'boing', 'grow', 'shrink']) assert.ok(c.sounds[name], name);
+  });
+});

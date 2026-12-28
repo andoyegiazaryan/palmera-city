@@ -84,6 +84,45 @@
 @keyframes shake-a { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
 @keyframes shake-b { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
 
+/* The phone, under the small map: far from the other buttons and from the thumbs. Beside it the codes that are on. */
+#phone { position: fixed; z-index: 1; left: var(--left); top: calc(var(--top) + 116px); display: none; place-items: center; width: 56px; height: 56px; padding: 0; border: 2px solid #ffffff73; border-radius: 50%; background: #1f2428b3; }
+[data-screen="playing"] #phone { display: grid; }
+body.in-garage #phone { display: none; }
+#phone svg { width: 28px; height: 28px; fill: var(--paint); }
+#codes { position: fixed; left: calc(var(--left) + 64px); top: calc(var(--top) + 126px); display: none; gap: 6px; pointer-events: none; }
+[data-screen="playing"] #codes { display: flex; }
+#codes i { display: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--yellow); box-shadow: 0 1px 4px #0009; }
+#codes i.on { display: grid; }
+#codes svg { width: 28px; height: 28px; fill: var(--ink); }
+/* Its keypad: the digits and the red close on the left, the keys on the right. */
+#dial { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; gap: clamp(20px, 6vw, 56px); padding: var(--top) var(--right) var(--bottom) var(--left); background: #12161ae0; }
+[data-screen="phone"] #dial { display: flex; }
+/* Pause stays on top of the keypad. */
+[data-screen="phone"] #pause { display: grid; z-index: 3; }
+#dial-left { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 216px; }
+#digits { display: flex; gap: 8px; }
+#digits i { display: grid; place-items: center; width: 46px; height: 58px; border-radius: 10px; background: #fff; color: var(--ink); font-size: 34px; font-style: normal; font-weight: 800; }
+#digits.shake { animation: shake-a .5s; }
+#digits.shake i { background: #ffd9d6; }
+#wrong { min-height: 28px; margin: 0; color: #ff8a80; font-size: 22px; font-weight: 800; visibility: hidden; }
+#wrong.on { visibility: visible; }
+#hang-up { display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #d3332c; }
+#hang-up svg { width: 56%; fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; }
+#keys { display: grid; grid-template-columns: repeat(3, 78px); grid-auto-rows: 66px; gap: 8px; }
+#keys button { display: grid; place-items: center; padding: 0; border: 2px solid #ffffff59; border-radius: 18px; background: #ffffff1f; color: #fff; font-size: 32px; font-weight: 700; touch-action: manipulation; }
+#keys button:active { background: #ffffffd9; color: var(--ink); }
+#keys svg { width: 36px; height: 36px; }
+#keys #erase svg { fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#keys #erase:active svg { stroke: var(--ink); }
+#keys #call { background: #2a9d3f; border-color: #fff; }
+#keys #call svg { fill: #fff; }
+/* One soft flash for a right code. */
+#flash { position: fixed; inset: 0; z-index: 4; background: radial-gradient(circle, #fff 0%, #fff6c8 45%, #ffe27a80 100%); opacity: 0; pointer-events: none; }
+#flash.a { animation: flash-a .9s ease-out; }
+#flash.b { animation: flash-b .9s ease-out; }
+@keyframes flash-a { 0% { opacity: 0; } 20% { opacity: .6; } 100% { opacity: 0; } }
+@keyframes flash-b { 0% { opacity: 0; } 20% { opacity: .6; } 100% { opacity: 0; } }
+
 /* The hearts in a fight, where the stars are */
 #hearts { position: fixed; top: calc(var(--top) + 6px); left: 50%; transform: translateX(-50%); display: none; gap: 4px; pointer-events: none; }
 [data-screen="playing"] #hearts.on { display: flex; }

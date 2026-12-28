@@ -219,6 +219,15 @@ export const config = {
     room: { width: 5, depth: 8, height: 2.8 },
   },
 
+  // The codes of the phone, see sim/cheats.js. jump: speed upwards with the code, on foot (6 m high) and in the car
+  // (4 m). moving: in the car the get-out button is jump above the first speed, until it is slower than the second.
+  // penned: when the code goes off, whoever cannot walk this far is put on a road. giant: times the size, but not
+  // higher than tall meters, so it fits under the stadium gate. seconds: to grow. weight: times the mass.
+  cheats: {
+    jump: { foot: 13.4, car: 11, moving: [2, 1.5], penned: 70 },
+    giant: { size: 2, tall: 4.6, seconds: 0.5, weight: 3, camera: { distance: 3.5, height: 2.4, rise: 0.45 }, pitch: 0.65 },
+  },
+
   // Coins, see sim/coins.js. A won fight gives thief.coins, a lost one takes thief.fine, being caught police.caught.fine.
   // smash: for each thing he knocks over or shoots. escape: for each star, when he gets away. most: the counter stops
   // here. saveAfter: seconds until a change is written. red: how long the number is red after a loss. fly: how long a
@@ -389,6 +398,12 @@ export const config = {
       spray: { priority: 1, level: 0.5, gap: 0.15, most: 2, vary: 0.08, tones: [], noise: [[0, 0.32, 5200, 4300, 0.7, 0.8]] },
       bought: { priority: 2, level: 0.9, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.1, 1319, 1319, 0.7], ['triangle', 0.1, 0.35, 1976, 1976, 0.6], ['sine', 0.1, 0.35, 988, 988, 0.4]] },
       nope: { priority: 1, level: 0.65, gap: 0.3, most: 1, vary: 0, tones: [['square', 0, 0.1, 185, 175, 0.35], ['square', 0.15, 0.18, 150, 140, 0.35]] },
+      // The codes of the phone: a key, the happy sound of a right code, the super jump, the car that grows or shrinks.
+      key: { priority: 1, level: 0.5, gap: 0.02, most: 2, vary: 0.02, tones: [['sine', 0, 0.07, 880, 880, 0.7]] },
+      magic: { priority: 2, level: 1.15, hold: 0.55, gap: 0.3, most: 1, vary: 0, tones: [['triangle', 0, 0.12, 523, 523, 0.7], ['triangle', 0.09, 0.12, 659, 659, 0.7], ['triangle', 0.18, 0.12, 784, 784, 0.7], ['triangle', 0.27, 0.12, 1047, 1047, 0.7], ['triangle', 0.36, 0.55, 1319, 1319, 0.7], ['sine', 0.36, 0.55, 1568, 2093, 0.35]] },
+      boing: { priority: 1, level: 0.75, gap: 0.2, most: 1, vary: 0.08, tones: [['sine', 0, 0.28, 180, 620, 0.85], ['triangle', 0, 0.16, 90, 310, 0.4]] },
+      grow: { priority: 1, level: 0.85, gap: 0.3, most: 1, vary: 0, tones: [['triangle', 0, 0.55, 90, 360, 0.7], ['sine', 0, 0.55, 45, 180, 0.6]], noise: [[0, 0.5, 300, 1400, 0.8, 0.35]] },
+      shrink: { priority: 1, level: 0.75, gap: 0.3, most: 1, vary: 0, tones: [['triangle', 0, 0.42, 420, 110, 0.7], ['sine', 0, 0.42, 210, 55, 0.5]], noise: [[0, 0.35, 1400, 300, 0.8, 0.3]] },
       // Two low notes down, after the sound of the catch or the lost fight.
       coinLost: { priority: 1, level: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0.75, 0.14, 494, 466, 0.7], ['triangle', 0.9, 0.28, 370, 330, 0.7]] },
     },

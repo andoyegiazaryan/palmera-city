@@ -5,7 +5,7 @@ import { typeOf } from './types.js';
 // Small fixed variety, so the simulation stays repeatable.
 const vary = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
 
-const REACH = 6;             // nothing farther from the car can be hit
+const REACH = 7;             // nothing farther from the car can be hit, also not from a giant one
 
 // Everything near a car or somebody on foot. touch: hit or nudge
 function sweep(state, body, touch, dt) {
@@ -57,7 +57,8 @@ function hit(state, car, i, dt) {
   const s = state.smash[i];
   const dx = s.x - car.x;
   const dz = s.z - car.z;
-  if (dx * dx + dz * dz > 25) return;
+  const type = typeOf(car);
+  if (dx * dx + dz * dz > (type.reach + 1.5) ** 2) return;
   if (Math.abs(s.y - car.y) > 1.4) return;
   // The car as a box: along and across.
   const speed = Math.hypot(car.vx, car.vz);
@@ -66,7 +67,6 @@ function hit(state, car, i, dt) {
   const along = dx * sin + dz * cos;
   const across = dx * cos - dz * sin;
   const kind = c.kinds[s.kind];
-  const type = typeOf(car);
   const outA = Math.max(0, Math.abs(along - type.middle) - type.length / 2);
   const outB = Math.max(0, Math.abs(across) - type.half);
   if (outA * outA + outB * outB > kind.r * kind.r) return;
