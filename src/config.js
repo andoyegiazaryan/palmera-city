@@ -205,6 +205,12 @@ export const config = {
     turn: 2.5,
   },
 
+  // Coins, see sim/coins.js. A won fight gives thief.coins, a lost one takes thief.fine, being caught police.caught.fine.
+  // smash: for each thing he knocks over or shoots. escape: for each star, when he gets away. most: the counter stops
+  // here. saveAfter: seconds until a change is written. red: how long the number is red after a loss. fly: how long a
+  // "+1" flies to the number; what is earned in that time joins it.
+  coins: { smash: 1, escape: 10, most: 99999, saveAfter: 2, red: 3, fly: 0.7 },
+
   // Chaos points and stars, see sim/chaos.js. Only what the player does counts.
   // The thief and the fist fight, see sim/thief.js. Times in seconds, distances in meters.
   thief: {
@@ -361,6 +367,10 @@ export const config = {
       win: { priority: 2, level: 1.1, hold: 0.55, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.11, 659, 659, 0.7], ['triangle', 0.1, 0.11, 784, 784, 0.7], ['triangle', 0.2, 0.26, 1047, 1047, 0.7], ['square', 0.5, 0.08, 1319, 1319, 0.14], ['square', 0.58, 0.3, 1760, 1760, 0.14]] },
       loss: { priority: 2, level: 1, hold: 0.45, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0.12, 0.26, 330, 247, 0.7], ['triangle', 0.42, 0.55, 277, 147, 0.7], ['sine', 0.42, 0.55, 139, 74, 0.5]] },
       yay: { priority: 0, level: 0.45, gap: 2, most: 1, vary: 0.15, tones: [['triangle', 0, 0.13, 620, 830, 0.7], ['triangle', 0.15, 0.16, 830, 1100, 0.6]] },
+      // A small soft bell, a moment after the crash. gap: smashing many things rings at most five times a second.
+      coin: { priority: 0, level: 0.5, gap: 0.2, most: 2, vary: 0.02, tones: [['sine', 0.04, 0.09, 1175, 1175, 0.55], ['triangle', 0.1, 0.2, 1568, 1568, 0.3]] },
+      // Two low notes down, after the sound of the catch or the lost fight.
+      coinLost: { priority: 1, level: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0.75, 0.14, 494, 466, 0.7], ['triangle', 0.9, 0.28, 370, 330, 0.7]] },
     },
   },
 

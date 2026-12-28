@@ -1,4 +1,4 @@
-// The sounds of the weapons, drones, police, thief and people, all made in code, so there are no sound files.
+// The sounds of the weapons, drones, police, thief, people and coins, all made in code, so there are no sound files.
 // createListener() decides from the game state what is heard. It needs no Web Audio, so it can be tested alone.
 // createActionSound() plays it with a fixed number of voices: nothing is created while the game runs.
 // Every tone and level is in config.sfx.
@@ -37,6 +37,7 @@ export function createListener() {
     Object.assign(was, {
       fired: combat.fired, ended: combat.ended, weapon: player.weapon, punches: player.punches,
       stars: chaos.stars, held: chaos.held, escaped: chaos.escaped, hearts: fight.hearts, won: fight.won, lost: fight.lost,
+      coins: now.coins,
     });
   }
 
@@ -132,6 +133,10 @@ export function createListener() {
       if (dancing && !first && !was.dance.get(p)) add('yay', p);
       was.dance.set(p, dancing);
     }
+
+    // Coins. Many at once are one sound.
+    if (now.coins > was.coins) add('coin');
+    else if (now.coins < was.coins) add('coinLost');
     remember(now);
     return heard;
   };

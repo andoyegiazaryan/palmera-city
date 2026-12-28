@@ -474,7 +474,8 @@ describe('when a thief comes', () => {
 
   test('the first fight is against one, also on High: two only after a fight was won or lost', () => {
     assert.deepEqual(together({}), Array(30).fill(1));
-    for (const fight of [{ won: 1 }, { lost: 1 }]) {
+    // before: the first fight was at an earlier start of the game.
+    for (const fight of [{ won: 1 }, { lost: 1 }, { before: true }]) {
       const pairs = together(fight).filter((n) => n === 2).length;
       assert.ok(pairs >= 5 && pairs <= 15, `${pairs} of 30`);
     }

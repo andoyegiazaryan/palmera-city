@@ -325,3 +325,40 @@ describe('at 5 stars with constant shooting', () => {
     for (const name of ['star', 'warn', 'caught', 'escape']) assert.ok(s.play(name, 1.5), name);
   });
 });
+
+describe('coin sounds', () => {
+  test('one ding for coins that come, however many, and one sound for coins that go. Saved coins are silent', () => {
+    const listen = createListener();
+    const state = createState(city);
+    state.coins = 500;                                   // from the save
+    assert.deepEqual(names(listen(state)), []);
+    state.coins += 1;
+    assert.deepEqual(names(listen(state)), ['coin']);
+    state.coins += 14;                                   // a blast smashes many things in one step
+    assert.deepEqual(names(listen(state)), ['coin']);
+    assert.deepEqual(names(listen(state)), []);
+    state.coins -= 50;
+    assert.deepEqual(names(listen(state)), ['coinLost']);
+  });
+
+  test('smashing many things rings at most five times a second, with at most two voices', () => {
+    const { sound, step, speaker } = machine();
+    const state = createState(city);
+    step(state);
+    const s = speaker();
+    let rings = 0;
+    let most = 0;
+    let since = -1;
+    for (let i = 0; i < 90; i++) {                       // 3 seconds, a coin in every picture
+      state.time += 1 / 30;
+      state.coins++;
+      step(state);
+      const ringing = s.voices.filter((v) => v.name === 'coin');
+      const last = Math.max(...ringing.map((v) => v.since));
+      if (last > since) { since = last; rings++; }
+      most = Math.max(most, ringing.filter((v) => v.until > since).length);
+    }
+    assert.ok(sound && rings >= 8 && rings <= 3 / c.sounds.coin.gap + 1, `${rings} rings`);
+    assert.ok(most <= c.sounds.coin.most, `${most} voices`);
+  });
+});

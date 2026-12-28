@@ -18,6 +18,7 @@ export default {
   personBoy: 'Boy',
   escaped: 'You escaped!',
   caught: 'The police got you!',
+  coins: 'Coins',
   close: 'Close',
   homeAdd: 'Add the game to the Home Screen',
   homeSafari: 'Open the game in Safari',

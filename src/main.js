@@ -3,6 +3,7 @@ import { city } from './data/city.js';
 import { PEOPLE } from './data/people.js';
 import { reportError, watchErrors } from './errors.js';
 import { chooseLanguage, setLanguage, setMissingHandler } from './i18n/index.js';
+import { createProgressStore, STORAGE_KEY } from './progressStore.js';
 import { createQuality } from './quality.js';
 import { createSound } from './render/sound.js';
 import { load, save } from './save.js';
@@ -36,6 +37,8 @@ const state = createState(city);
 const world = createWorld(city);
 const controls = createControls(input);
 const sound = createSound();
+const progress = createProgressStore(state);
+progress.restore();                                  // before the first picture and the first sound
 const map = createMap(city);
 const hud = createHud();
 // For tests: ?traffic=0&people=0&drones=0&police=0
@@ -74,12 +77,18 @@ const screens = createScreens({
   onQuality: (setting) => { save('quality', setting); setQuality(setting); },
   onSound: (on) => { save('sound', on); sound.setOn(on); },
   onPerson: choosePerson,
-  onUpdate: () => location.reload(),
+  onUpdate: reload,
 });
 screens.person(person);
 sound.setOn(load('sound', true));
 screens.sound(load('sound', true));
 setQuality(SETTINGS.includes(savedQuality) ? savedQuality : 'auto');
+
+// Nothing that was just earned may get lost on the way.
+function reload() {
+  progress.write();
+  location.reload();
+}
 
 function setQuality(setting) {
   Object.defineProperties(quality, Object.getOwnPropertyDescriptors(createQuality(setting)));
@@ -102,7 +111,7 @@ function go(next) {
   controls.release();
   lastTime = 0;
   if (next === 'playing') sound.start();
-  else sound.pause();
+  else { sound.pause(); progress.write(); }
   screens.show(next);
   if (next === 'paused') map.full(state);
 }
@@ -156,6 +165,7 @@ function frame(now) {
   hud.update(state, view, input);
   sound.update(state, input, view.camera);
   if (quality.frame(passed)) view.applyQuality();
+  progress.changed();
 }
 
 // How much traffic there is depends on the quality level. Only cars that are loaded can come.
@@ -190,10 +200,14 @@ async function lookForUpdate() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseIfPlaying();
   else lookForUpdate();
+  progress.write();                                  // hidden: keep it. Seen again: another window may have played
 });
-window.addEventListener('pagehide', pauseIfPlaying);
+window.addEventListener('pagehide', () => { pauseIfPlaying(); progress.write(); });
+window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) progress.write(); });
+// Once, after the first tap: please do not throw the saved game away. Nothing changes when the answer is no.
+document.addEventListener('pointerup', () => { navigator.storage?.persist?.()?.catch(() => {}); }, { once: true });
 portrait.addEventListener('change', () => { if (portrait.matches) pauseIfPlaying(); });
-canvas.addEventListener('webglcontextlost', () => location.reload());
+canvas.addEventListener('webglcontextlost', reload);
 
 // Safari ignores user-scalable=no, so stop its own gestures here.
 // A link that could not be copied can still be selected by hand.

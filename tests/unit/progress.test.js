@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { config } from '../../src/config.js';
+import { city } from '../../src/data/city.js';
+import { createProgressStore } from '../../src/progressStore.js';
+import { mergeProgress, readProgress, VERSION } from '../../src/sim/progress.js';
+import { createState } from '../../src/state.js';
+
+const start = { newer: false, coins: 0, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: false };
+const full = { v: VERSION, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true };
+
+// A storage and a clock made of nothing. Several windows can share one storage.
+function shelf(value = null) {
+  const s = { value: JSON.stringify(value), writes: 0, broken: false, full: false };
+  if (value === null) s.value = null;
+  return s;
+}
+function open(s) {
+  const state = createState(city);
+  const timers = [];
+  const store = createProgressStore(state, {
+    read: () => { if (s.broken) return null; try { return s.value === null ? null : JSON.parse(s.value); } catch { return null; } },
+    write: (v) => { if (s.broken || s.full) return false; s.writes++; s.value = JSON.stringify(v); return true; },
+    later: (run, ms) => { const t = { run, ms, on: true }; timers.push(t); return t; },
+    cancel: (t) => { t.on = false; },
+  });
+  store.restore();
+  // Time passes: every timer that still waits runs.
+  const later = () => { for (const t of timers.splice(0)) if (t.on) t.run(); };
+  const saved = () => JSON.parse(s.value);
+  return { state, store, timers, later, saved };
+}
+
+describe('reading a save', () => {
+  test('a good save comes back as it was', () => {
+    assert.deepEqual(readProgress(full), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true });
+  });
+
+  test('nothing, and things that are not a save, give the start', () => {
+    for (const saved of [null, undefined, 0, 'x', true, [], [1, 2], {}]) assert.deepEqual(readProgress(saved), start, JSON.stringify(saved));
+  });
+
+  test('each value is checked alone', () => {
+    const bad = {
+      coins: [-1, 1.5, NaN, Infinity, 1e300, config.coins.most + 1, '250', null, {}, []],
+      color: [-1, 1.5, NaN, 1e9, '3', true, {}],
+      freeColorUsed: [1, 'true', {}, null],
+      firstFight: [1, 'true', {}, null],
+      secrets: ['111', 7, {}, null],
+    };
+    const good = readProgress(full);
+    for (const [key, values] of Object.entries(bad)) {
+      for (const value of [...values, undefined]) assert.deepEqual(readProgress({ ...full, [key]: value }), { ...good, [key]: start[key] }, `${key} ${String(value)}`);
+    }
+    assert.deepEqual(readProgress({ ...full, secrets: [1, true] }).secrets, [false, true, false]);
+  });
+
+  test('a later version is known as such', () => {
+    assert.equal(readProgress({ v: VERSION + 1, coins: 9 }).newer, true);
+    assert.equal(readProgress({ v: 'x' }).newer, false);
+  });
+});
+
+describe('keeping it', () => {
+  test('coins and the first fight come back at the next start', () => {
+    const s = shelf();
+    const game = open(s);
+    game.state.coins = 42;
+    game.state.fight.lost = 1;
+    game.store.changed();
+    game.later();
+    assert.deepEqual(game.saved(), { v: VERSION, coins: 42, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: true });
+    const next = open(s);
+    assert.equal(next.state.coins, 42);
+    assert.equal(next.state.fight.before, true);
+  });
+
+  test('many coins are one write, after about 2 seconds', () => {
+    const s = shelf();
+    const game = open(s);
+    for (let i = 0; i < 50; i++) { game.state.coins++; game.store.changed(); }
+    assert.equal(s.writes, 0);
+    assert.deepEqual(game.timers.map((t) => t.ms), [config.coins.saveAfter * 1000]);
+    game.later();
+    assert.equal(s.writes, 1);
+    assert.equal(game.saved().coins, 50);
+    game.store.changed();
+    assert.equal(game.timers.length, 0);                 // nothing new, nothing to write
+  });
+
+  test('written at once when the game goes away, and the timer is not needed any more', () => {
+    const s = shelf();
+    const game = open(s);
+    game.state.coins = 7;
+    game.store.changed();
+    game.store.write();
+    assert.equal(game.saved().coins, 7);
+    game.later();
+    assert.equal(s.writes, 1);
+  });
+
+  test('a start where nothing happens writes nothing', () => {
+    const s = shelf();
+    open(s).store.write();
+    assert.equal(s.value, null);
+    const kept = shelf(full);
+    open(kept).store.write();
+    assert.equal(kept.writes, 0);
+  });
+
+  test('what has its place already is not lost', () => {
+    const s = shelf(full);
+    const game = open(s);
+    game.state.coins += 5;
+    game.store.write();
+    assert.deepEqual(game.saved(), { ...full, coins: 255 });
+  });
+
+  test('a broken save starts from nothing and is made good again', () => {
+    const s = shelf();
+    s.value = '{"v":1,"coins":';
+    const game = open(s);
+    assert.equal(game.state.coins, 0);
+    game.state.coins = 3;
+    game.store.write();
+    assert.equal(game.saved().coins, 3);
+  });
+
+  test('a save of a later version is read, but never written over', () => {
+    const later = { v: VERSION + 1, coins: 90, firstFight: false, pets: ['cat'] };
+    const s = shelf(later);
+    const game = open(s);
+    assert.equal(game.state.coins, 90);
+    game.state.coins += 10;
+    game.state.fight.won = 1;
+    game.store.changed();
+    game.later();
+    game.store.write();
+    assert.equal(s.writes, 0);
+    assert.deepEqual(game.saved(), later);
+  });
+
+  test('without storage the game keeps its coins, and writes them when it works again', () => {
+    const s = shelf({ ...full, coins: 100 });
+    const game = open(s);
+    s.full = true;
+    game.state.coins += 4;
+    game.store.write();
+    game.state.coins += 1;
+    game.store.write();
+    assert.equal(game.state.coins, 105);
+    s.full = false;
+    game.store.write();
+    assert.equal(game.saved().coins, 105);
+    const blocked = shelf();
+    blocked.broken = true;
+    const other = open(blocked);
+    other.state.coins = 9;
+    other.store.changed();
+    other.later();
+    assert.equal(other.state.coins, 9);
+  });
+
+  test('two windows: what each one earns or loses is added up', () => {
+    const s = shelf({ ...full, coins: 100 });
+    const a = open(s);
+    const b = open(s);
+    a.state.coins += 30;
+    b.state.coins += 5;
+    a.store.write();
+    b.store.write();
+    assert.equal(a.saved().coins, 135);
+    assert.equal(b.state.coins, 135);
+    a.store.write();                                      // the first one hears of it
+    assert.equal(a.state.coins, 135);
+    a.state.coins -= 14;
+    b.state.coins += 1;
+    a.store.write();
+    b.store.write();
+    a.store.write();
+    assert.deepEqual([a.state.coins, b.state.coins, a.saved().coins], [122, 122, 122]);
+    const writes = s.writes;
+    a.store.write();
+    b.store.write();
+    assert.equal(s.writes, writes);                       // no writing back and forth
+  });
+
+  test('two windows: the first fight stays over, whichever writes last', () => {
+    const s = shelf();
+    const a = open(s);
+    const b = open(s);
+    a.state.fight.won = 1;
+    a.store.write();
+    b.state.coins = 2;
+    b.store.write();
+    assert.equal(b.saved().firstFight, true);
+    assert.equal(b.state.fight.before, true);
+  });
+
+  test('coins never go below none, also over two windows', () => {
+    assert.equal(mergeProgress({ v: VERSION, coins: 1 }, { coins: 90, synced: 100, firstFight: false }).coins, 0);
+    assert.equal(mergeProgress({ v: VERSION, coins: config.coins.most }, { coins: 5, synced: 0, firstFight: false }).coins, config.coins.most);
+  });
+});

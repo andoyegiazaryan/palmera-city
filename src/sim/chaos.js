@@ -2,6 +2,7 @@
 // bumps or shoots, and police that he shoots. Crashes that others cause count nothing.
 import { config } from '../config.js';
 import { bodyOf } from '../state.js';
+import { earn, pay } from './coins.js';
 import { shutDown } from './police.js';
 import { typeOf } from './types.js';
 
@@ -96,6 +97,7 @@ export function stepChaos(state, dt) {
   if (near || state.time - chaos.since >= c.wait) chaos.armed = true;
   chaos.away = chaos.armed && !near ? chaos.away + dt : 0;
   if (chaos.away < c.escape) return;
+  earn(state, chaos.stars * config.coins.escape);     // for the stars that he sees go away
   clearChaos(state);
   chaos.escaped = state.time;
 }
@@ -141,7 +143,7 @@ export function stepCaught(state, world, dt) {
   const slow = Math.hypot(body.vx, body.vz) < c.slow && !body.air;
   chaos.grip = slow && policeAt(state) ? chaos.grip + dt : Math.max(0, chaos.grip - dt * c.drain);
   if (chaos.grip < c.time) return;
-  state.coins -= Math.round(state.coins * c.fine);
+  pay(state, c.fine);
   clearChaos(state);
   chaos.held = true;
   chaos.caughtAt = state.time;

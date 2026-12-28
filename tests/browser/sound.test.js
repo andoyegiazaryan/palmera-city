@@ -1,5 +1,5 @@
 // The sounds, rendered into files by the same code as in the game, and in the running game.
-// SOUNDS_OUT=<folder> node --test tests/browser/sound.test.js   also writes every sound and three mixes as WAV
+// SOUNDS_OUT=<folder> node --test tests/browser/sound.test.js   also writes every sound and four mixes as WAV
 // files there, with a page to listen to them.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -110,6 +110,27 @@ async function render({ name, rate }) {
       if (state.fight.won && won < 0) won = t;
     });
     if (won < 0) throw new Error('the fight was not won in the mix');
+  } else if (name === 'mix-smash') {
+    // Along a street full of cones, fruit and crates, one after another and some in heaps.
+    const things = [];
+    for (let x = -100; x < 60; x += 3) {
+      things.push({ kind: ['cone', 'fruit', 'crate', 'box'][things.length % 4], x, z: 5.4, piece: 0 });
+      if (x % 24 === 2) things.push({ kind: 'cone', x: x + 0.6, z: 4.8, piece: 0 }, { kind: 'cone', x: x + 1.2, z: 6, piece: 0 });
+    }
+    things.sort((a, b) => a.x - b.x);
+    Object.assign(state, createState({ spawn: city.spawn, smash: things }));
+    const mine = state.cars[0];
+    Object.assign(state.players[0], { driving: true });
+    Object.assign(mine, { x: -108, z: 5.4, y: 0, heading: Math.PI / 2 });
+    for (let t = 0; t < 14; t += frame) {
+      mine.vx = 13; mine.vz = 0; input.gas = true;
+      state.chaos.points = 0;                       // no stars: only the smashing is heard
+      stepWorld(state, input, world, frame / 2);
+      stepWorld(state, input, world, frame / 2);
+      look(mine.x, mine.z, mine.heading);
+      sound.update(state, input, camera, t);
+    }
+    if (state.coins < 40) throw new Error(`only ${state.coins} things were hit in the mix`);
   } else if (name === 'engine') {
     Object.assign(player, { driving: true });
     for (let t = 0; t < seconds; t += frame) {
@@ -164,6 +185,7 @@ function wav(pcm) {
 
 // The names on the page for the owner.
 const NAMES = {
+  coin: 'A coin', coinLost: 'Coins lost', 'mix-smash': 'Mix: smashing many things',
   'mix-shooting': 'Mix: shooting with all weapons', 'mix-chase': 'Mix: chase from 1 to 5 stars, and escape', 'mix-fight': 'Mix: a won fist fight',
   paint: 'Paint blaster', splat: 'Paint lands', zapper: 'Zapper', zapHit: 'Zapper hits', thumper: 'Thumper', blast: 'Thumper blast', swap: 'Weapon change',
   droneDown: 'Drone shut down', hum: 'Drone near', siren: 'Police siren', 'siren-engine': 'Siren with your engine', engine: 'Your engine alone',
@@ -191,7 +213,7 @@ document.addEventListener('click', (e) => {
 });</script>`;
 }
 
-test('every sound and the three mixes render without clipping, and the siren stays below the important sounds', { timeout: 240000 }, async () => {
+test('every sound and the four mixes render without clipping, and the siren stays below the important sounds', { timeout: 240000 }, async () => {
   const game = await open({ query: '?test=1&lang=en&quality=standard' });
   try {
     const levels = {};

@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
 import { stepCaught, stepChaos } from './chaos.js';
+import { stepCoins } from './coins.js';
 import { PIER, onPier } from '../data/landmarks.js';
 import { shapeDistance } from '../data/shape.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
@@ -192,6 +193,7 @@ export function stepWorld(state, input, world, dt) {
   stepPoliceDrones(state, input, world, dt);
   stepThief(state, input, world, dt);
   stepCombat(state, input, world, dt);
+  stepCoins(state);
   stepChaos(state, dt);
   stepCaught(state, world, dt);
 }

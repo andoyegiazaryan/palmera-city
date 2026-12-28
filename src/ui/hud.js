@@ -1,6 +1,6 @@
 // What is shown on top of the picture while playing: the ring around the target, the weapon in his hands,
-// the police stars, the ring that fills while the police have him, the texts after an escape or a catch, and
-// in a fist fight the hearts and the icon that shows where the thief is.
+// the police stars, the ring that fills while the police have him, the texts after an escape or a catch, the
+// coins, and in a fist fight the hearts and the icon that shows where the thief is.
 import { config } from '../config.js';
 import { enemies, nextWeapon } from '../sim/combat.js';
 
@@ -74,6 +74,38 @@ export function createHud() {
     if (tell !== gotYou) { gotYou = tell; got.classList.toggle('on', tell); }
   }
 
+  const purse = document.getElementById('coins');
+  const number = purse.querySelector('b');
+  const gain = document.getElementById('gain');
+  gain.style.animationDuration = `${config.coins.fly}s`;
+  // Or it would fly again when the screen comes back after a pause.
+  gain.addEventListener('animationend', () => gain.removeAttribute('class'));
+  let coins = null;
+  let flying = -99;          // when the "+1" that is in the air started
+  let fresh = 0;             // what it shows
+  let red = -99;
+  let reddened = false;
+
+  // The number, a "+1" that flies to it, and red for a moment after a loss. Coins that come while one is in the
+  // air join it, so smashing many things does not fill the screen.
+  function showCoins({ coins: now, time }) {
+    if (now !== coins) {
+      if (coins !== null && now > coins) {
+        const joins = time - flying < config.coins.fly;
+        fresh = (joins ? fresh : 0) + now - coins;
+        if (!joins) {
+          flying = time;
+          gain.className = gain.className === 'a' ? 'b' : 'a';
+        }
+        gain.textContent = `+${fresh}`;
+      } else if (coins !== null) red = time;
+      coins = now;
+      number.textContent = now;
+    }
+    const lost = time - red < config.coins.red;
+    if (lost !== reddened) { reddened = lost; purse.classList.toggle('lost', lost); }
+  }
+
   const hearts = document.getElementById('hearts');
   const icons = [...document.querySelectorAll('.thief-icon')];
   let life = -1;
@@ -121,6 +153,7 @@ export function createHud() {
       showWeapon(player, input.weapons);
       showChaos(state);
       showCaught(state);
+      showCoins(state);
       showFight(state, view);
       const enemy = player.driving ? null : enemies(state)[player.target];
       const wide = enemy?.kind === 'police' ? 2.4 : 1.25;

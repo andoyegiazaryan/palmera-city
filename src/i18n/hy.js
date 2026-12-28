@@ -18,6 +18,7 @@ export default {
   personBoy: 'Տղա',
   escaped: 'Փախուստը հաջողվեց',
   caught: 'Ոստիկանությունը բռնեց',
+  coins: 'Մետաղադրամներ',
   close: 'Փակիր',
   homeAdd: 'Ավելացրու խաղը գլխավոր էկրանին',
   homeSafari: 'Բացիր խաղը Safari-ում',

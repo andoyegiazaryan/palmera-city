@@ -20,6 +20,48 @@
 #fire.fist.held { background: var(--yellow); }
 #fire.away { visibility: hidden; }          /* a finger that is still on it is not lost */
 
+/* The coins, at the top next to the small map. Narrow enough for 5 digits before the hearts on a small phone. */
+#coins {
+  position: fixed;
+  left: calc(var(--left) + 113px);
+  top: calc(var(--top) + 2px);
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px 0 4px;
+  border-radius: 16px;
+  background: #1f2428b3;
+  pointer-events: none;
+}
+[data-screen="playing"] #coins { display: flex; }
+#coins svg { width: 24px; height: 24px; }
+#coins .rim { fill: var(--yellow); stroke: #8a5a00; stroke-width: 1.2; }
+#coins .face { fill: #ffd86b; stroke: #b97e00; stroke-width: 1.2; }
+#coins .mark { fill: #b97e00; }
+#coins b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+/* A loss: the number is red for a moment. */
+#coins.lost { background: #fff; }
+#coins.lost b { color: #d91e18; }
+/* "+20" comes up to the number. a and b are the same move: the other name starts it again. */
+#gain {
+  position: fixed;
+  left: calc(var(--left) + 145px);
+  top: calc(var(--top) + 6px);
+  display: none;
+  color: var(--yellow);
+  font-size: 22px;
+  font-weight: 800;
+  text-shadow: 0 1px 3px #000c, 0 0 2px #000;
+  pointer-events: none;
+  opacity: 0;
+}
+[data-screen="playing"] #gain { display: block; }
+#gain.a { animation: fly-a .7s ease-in forwards; }
+#gain.b { animation: fly-b .7s ease-in forwards; }
+@keyframes fly-a { 0% { opacity: 0; transform: translateY(56px) scale(1.15); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: none; } }
+@keyframes fly-b { 0% { opacity: 0; transform: translateY(56px) scale(1.15); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: none; } }
+
 /* The hearts in a fight, where the stars are */
 #hearts { position: fixed; top: calc(var(--top) + 6px); left: 50%; transform: translateX(-50%); display: none; gap: 4px; pointer-events: none; }
 [data-screen="playing"] #hearts.on { display: flex; }

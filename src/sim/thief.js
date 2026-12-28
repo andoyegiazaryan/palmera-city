@@ -3,6 +3,7 @@
 // Nobody lies down and nobody is hurt: the player only loses some coins and is up again at once.
 import { config } from '../config.js';
 import { createWalker } from '../state.js';
+import { earn, pay } from './coins.js';
 import { danger, leap } from './people.js';
 import { random } from './random.js';
 import { hidden } from './sight.js';
@@ -15,9 +16,10 @@ const TRAIL = { step: 1.5, most: 60 };
 // wait: seconds on foot until a thief may come. rest: seconds in which none comes. on: a fight is going on.
 // aside: which side the camera is on, 0 when it stays behind. dragged: the player turned the camera himself.
 // trail: where the player walked, so a thief can follow him around a corner. Own random numbers.
+// before: a fight was won or lost at an earlier start of the game, see progressStore.js.
 export const createFight = () => ({
   thieves: [], wait: -1, rest: 0, hearts: config.thief.hearts, since: 0, on: false, aside: 0, blocked: 0,
-  dragged: false, trail: [], seed: 77, won: 0, lost: 0,
+  dragged: false, trail: [], seed: 77, won: 0, lost: 0, before: false,
 });
 
 // mode: come, taunt, stand, windup, swing, reel, sit, dizzy, getup, run. t: seconds in it.
@@ -101,7 +103,7 @@ function comeAlong(state, input, world, dt, may) {
   const player = state.players[0];
   if (!inside(world, player, c.edge) || !bring(state, world, 0)) return;
   // The first fight is always against one: until one fight has been won or lost, no second one comes.
-  if (input.thieves > 1 && fight.won + fight.lost > 0 && random(fight) < c.pair) bring(state, world, 1);
+  if (input.thieves > 1 && (fight.before || fight.won + fight.lost > 0) && random(fight) < c.pair) bring(state, world, 1);
   fight.wait = -1;
 }
 
@@ -298,7 +300,7 @@ function strike(state, thief, facing, far) {
   player.queued = false;
   if (--fight.hearts > 0) return;
   // Lost: he takes some coins and runs.
-  state.coins -= Math.round(state.coins * c.fine);
+  pay(state, c.fine);
   fight.hearts = c.hearts;
   fight.lost++;
   player.down = 0;
@@ -363,7 +365,7 @@ function hit(state, thief) {
     thief.done = true;
     state.players[0].cheer = 0;
     fight.won++;
-    state.coins += c.coins;
+    earn(state, c.coins);
     return;
   }
   // While his arm is up he does not let it down.

@@ -18,6 +18,7 @@ export default {
   personBoy: 'Мальчик',
   escaped: 'Побег удался!',
   caught: 'Полиция поймала!',
+  coins: 'Монеты',
   close: 'Закрой',
   homeAdd: 'Добавь игру на главный экран',
   homeSafari: 'Открой игру в Safari',
