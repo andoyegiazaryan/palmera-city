@@ -458,10 +458,42 @@ describe('when a thief comes', () => {
       let seen = 0;
       for (let n = 0; n < 10; n++) {
         const state = later(20 + n * 9, 0, Math.PI / 2);
-        state.fight.seed = 900 + n;
+        Object.assign(state.fight, { seed: 900 + n, won: 1 });
         for (const t of wait(state, input({ thieves: most }), 45)) seen = Math.max(seen, t.on);
       }
       assert.equal(seen, most);
+    }
+  });
+
+  // How many come at once on High, with 30 fixed seeds. fight: what has happened before.
+  const together = (fight) => Array.from({ length: 30 }, (_, n) => {
+    const state = later(20 + (n % 10) * 9, 0, Math.PI / 2);
+    Object.assign(state.fight, { seed: 900 + n, ...fight });
+    return Math.max(...wait(state, input({ thieves: 2 }), 45).map((t) => t.on));
+  });
+
+  test('the first fight is against one, also on High: two only after a fight was won or lost', () => {
+    assert.deepEqual(together({}), Array(30).fill(1));
+    for (const fight of [{ won: 1 }, { lost: 1 }]) {
+      const pairs = together(fight).filter((n) => n === 2).length;
+      assert.ok(pairs >= 5 && pairs <= 15, `${pairs} of 30`);
+    }
+  });
+
+  test('a thief who gave up does not count as the first fight', () => {
+    for (let n = 0; n < 10; n++) {
+      const state = later(20, 0);
+      state.fight.seed = 900 + n;
+      const how = input({ thieves: 2 });
+      assert.equal(wait(state, how, 45).length, 1);
+      // Far away: he gives up and is gone. Then back, and the next one is let in at once.
+      const [player] = state.players;
+      player.x = player.prev.x = -100;
+      run(state, how, 25);
+      assert.ok(state.fight.thieves.every((t) => !t.on));
+      Object.assign(state.fight, { rest: 0, wait: -1 });
+      assert.equal(wait(state, how, 45).length, 1, `${n}`);
+      assert.equal(state.fight.won + state.fight.lost, 0);
     }
   });
 

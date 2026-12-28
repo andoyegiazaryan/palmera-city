@@ -100,7 +100,8 @@ function comeAlong(state, input, world, dt, may) {
   fight.wait = 1;                                              // no place for him now: again in a second
   const player = state.players[0];
   if (!inside(world, player, c.edge) || !bring(state, world, 0)) return;
-  if (input.thieves > 1 && random(fight) < c.pair) bring(state, world, 1);
+  // The first fight is always against one: until one fight has been won or lost, no second one comes.
+  if (input.thieves > 1 && fight.won + fight.lost > 0 && random(fight) < c.pair) bring(state, world, 1);
   fight.wait = -1;
 }
 

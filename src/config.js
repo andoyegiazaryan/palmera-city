@@ -212,7 +212,7 @@ export const config = {
     first: 120,             // never before this much of the game has passed
     wait: [10, 30],         // then he comes after so long on foot
     rest: 90,               // no other one for this long after a fight, also when he gave up
-    pair: 0.33,             // with High: how often a second one comes too
+    pair: 0.33,             // with High: how often a second one comes too, after the first fight that was won or lost
     edge: 5,                // only in the city: not farther than this beyond its outer streets
     appear: [24, 40],       // he comes from this far away, where nobody sees it
     walk: 0.6,              // how far the joystick is pushed: he walks 2 m a second
