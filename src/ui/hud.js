@@ -83,6 +83,7 @@ export function createHud() {
   let coins = null;
   let flying = -99;          // when the "+1" that is in the air started
   let fresh = 0;             // what it shows
+  let move = 'b';            // the move of the last "+". a and b are the same one: the other name starts it again
   let red = -99;
   let reddened = false;
 
@@ -95,7 +96,9 @@ export function createHud() {
         fresh = (joins ? fresh : 0) + now - coins;
         if (!joins) {
           flying = time;
-          gain.className = gain.className === 'a' ? 'b' : 'a';
+          // Also after the class is gone: the browser may not have seen yet that it was.
+          move = move === 'a' ? 'b' : 'a';
+          gain.className = move;
         }
         gain.textContent = `+${fresh}`;
       } else if (coins !== null) red = time;

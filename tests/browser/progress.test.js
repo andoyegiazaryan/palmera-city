@@ -100,6 +100,35 @@ test('a gain flies to the number, many small ones do not fill the screen, and a 
   } finally { await close(); }
 });
 
+test('a coin in the very picture in which a "+" arrives starts a new "+", which arrives too', async () => {
+  const { page, errors, close } = await open({ query: QUIET });
+  try {
+    await play(page);
+    await until(page, () => document.querySelector('#coins b').textContent === '0');
+    // Twice, because the two names of the move take turns.
+    for (let i = 0; i < 2; i++) {
+      const arrived = await page.evaluate(() => new Promise((done) => {
+        const { state } = window.__game;
+        const gain = document.getElementById('gain');
+        const grant = () => {
+          state.time += 1;                              // by the game's time the last flight is over, too
+          state.coins++;
+        };
+        // This runs after the game's own listener, and before the game draws this picture.
+        gain.addEventListener('animationend', () => {
+          grant();
+          const late = setTimeout(() => done(false), 15000);
+          gain.addEventListener('animationend', () => { clearTimeout(late); done(true); }, { once: true });
+        }, { once: true });
+        grant();
+      }));
+      assert.ok(arrived, `the second "+" of round ${i + 1} never arrived`);
+      assert.equal(await page.getAttribute('#gain', 'class'), null);
+    }
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
 test('written at once when the game is paused, hidden, left, updated or loses the picture', async () => {
   const { page, errors, close } = await open({ query: QUIET });
   try {
