@@ -44,6 +44,7 @@ button:focus-visible { outline: 3px solid var(--sky); outline-offset: 4px; }
   background: url(../../assets/ui/asphalt-1.webp) center / 1100px;
 }
 [data-screen="start"] #start { display: grid; }
+#guide { background: var(--asphalt) url(../../assets/ui/asphalt-1.webp) center / 1100px; }
 
 h1 {
   align-self: center;

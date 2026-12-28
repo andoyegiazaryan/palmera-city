@@ -10,6 +10,7 @@ import { advance, createWorld } from './sim/world.js';
 import { createInput, createState } from './state.js';
 import { createControls } from './ui/controls.js';
 import { createDebugPanel } from './ui/debug.js';
+import { createHomeGuide } from './ui/homeGuide.js';
 import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
 import { createScreens } from './ui/screens.js';
@@ -56,6 +57,14 @@ let wantsPlay = false;
 let lastTime = 0;
 let left = 0;
 let fps = 0;
+
+// Before the screens, so that they write its texts too. Reading it, he is not thrown into the game.
+const guide = createHomeGuide({
+  onOpen: () => { wantsPlay = false; screens.waiting(false); },
+});
+// Chrome on Android offers to install the game. The offer is kept for the button in the guide.
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); guide.offer(e); });
+window.addEventListener('appinstalled', () => guide.offer(null));
 
 const screens = createScreens({
   onPlay: play,
@@ -187,8 +196,10 @@ portrait.addEventListener('change', () => { if (portrait.matches) pauseIfPlaying
 canvas.addEventListener('webglcontextlost', () => location.reload());
 
 // Safari ignores user-scalable=no, so stop its own gestures here.
+// A link that could not be copied can still be selected by hand.
+const selectable = (node) => (node.closest ? node : node.parentElement)?.closest('.selectable');
 for (const type of ['gesturestart', 'dblclick', 'contextmenu', 'selectstart']) {
-  document.addEventListener(type, (e) => e.preventDefault());
+  document.addEventListener(type, (e) => { if (!selectable(e.target)) e.preventDefault(); });
 }
 document.addEventListener('touchmove', (e) => {
   if (!e.target.closest?.('.scrolls')) e.preventDefault();

@@ -1,12 +1,7 @@
 import { lastErrors } from '../errors.js';
+import { systemText } from '../homeScreen.js';
 
 const HOLD_MS = 3000;
-
-function iosVersion() {
-  const m = navigator.userAgent.match(/OS (\d+[_\d]*) like Mac/);
-  const safari = navigator.userAgent.match(/Version\/([\d.]+)/);
-  return `iOS ${m ? m[1].replaceAll('_', '.') : '-'}, Safari ${safari ? safari[1] : '-'}`;
-}
 
 // Hold the version number for 3 seconds to open. Technical text, so it is not translated.
 export function createDebugPanel({ version, stats }) {
@@ -20,7 +15,7 @@ export function createDebugPanel({ version, stats }) {
   const draw = () => {
     const rows = {
       version,
-      system: iosVersion(),
+      system: systemText(navigator.userAgent),
       screen: `${innerWidth} x ${innerHeight} @${devicePixelRatio}`,
       ...stats(),
     };

@@ -6,11 +6,13 @@ export const LANDSCAPE = { width: 844, height: 390 };
 export const SHOTS = new URL('../../screenshots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 
-export async function open({ query = '', viewport = LANDSCAPE, base = process.env.GAME_URL } = {}) {
+// userAgent, locale and init (a script that runs before the page's own) are only for tests that need another phone.
+export async function open({ query = '', viewport = LANDSCAPE, base = process.env.GAME_URL, userAgent, locale = 'en-US', init } = {}) {
   const local = base ? null : await serve();
   const browser = await webkit.launch();
-  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale: 'en-US' });
+  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale, userAgent });
   const page = await context.newPage();
+  if (init) await page.addInitScript(init);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
