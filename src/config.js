@@ -210,6 +210,15 @@ export const config = {
   // this; the wait doubles each time it says no again, up to most.
   load: { stall: 20, refused: 10, most: 60 },
 
+  // The garage, see sim/garage.js. The car must stand in front of the door, this far out and to the side at most,
+  // slower than slow. It drives at speed (and no shorter than least seconds) to inside meters behind the door;
+  // turn: how far it goes straight before it turns. open: seconds for the door. price: a new color, after the first.
+  // room: the bay behind the door.
+  garage: {
+    reach: { out: 8, along: 4 }, slow: 2, speed: 4, least: 1.6, turn: 3, inside: 4.3, open: 1.1, price: 50, fov: 55,
+    room: { width: 5, depth: 8, height: 2.8 },
+  },
+
   // Coins, see sim/coins.js. A won fight gives thief.coins, a lost one takes thief.fine, being caught police.caught.fine.
   // smash: for each thing he knocks over or shoots. escape: for each star, when he gets away. most: the counter stops
   // here. saveAfter: seconds until a change is written. red: how long the number is red after a loss. fly: how long a
@@ -374,6 +383,12 @@ export const config = {
       yay: { priority: 0, level: 0.45, gap: 2, most: 1, vary: 0.15, tones: [['triangle', 0, 0.13, 620, 830, 0.7], ['triangle', 0.15, 0.16, 830, 1100, 0.6]] },
       // A small soft bell, a moment after the crash. gap: smashing many things rings at most five times a second.
       coin: { priority: 0, level: 0.5, gap: 0.2, most: 2, vary: 0.02, tones: [['sine', 0.04, 0.09, 1175, 1175, 0.55], ['triangle', 0.1, 0.2, 1568, 1568, 0.3]] },
+      // The garage. The roller door rattles up or down, the spray hisses, two bright notes when a color is bought,
+      // two low buzzes when the coins are not enough.
+      door: { priority: 1, level: 0.7, gap: 0.5, most: 1, vary: 0, tones: [['square', 0, 0.05, 92, 80, 0.25], ['square', 0.18, 0.05, 96, 84, 0.25], ['square', 0.36, 0.05, 90, 78, 0.25], ['square', 0.54, 0.05, 98, 86, 0.25], ['square', 0.72, 0.05, 92, 80, 0.25], ['square', 0.92, 0.12, 70, 55, 0.4]], noise: [[0, 1.05, 420, 620, 1.1, 0.5]] },
+      spray: { priority: 1, level: 0.5, gap: 0.15, most: 2, vary: 0.08, tones: [], noise: [[0, 0.32, 5200, 4300, 0.7, 0.8]] },
+      bought: { priority: 2, level: 0.9, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.1, 1319, 1319, 0.7], ['triangle', 0.1, 0.35, 1976, 1976, 0.6], ['sine', 0.1, 0.35, 988, 988, 0.4]] },
+      nope: { priority: 1, level: 0.65, gap: 0.3, most: 1, vary: 0, tones: [['square', 0, 0.1, 185, 175, 0.35], ['square', 0.15, 0.18, 150, 140, 0.35]] },
       // Two low notes down, after the sound of the catch or the lost fight.
       coinLost: { priority: 1, level: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0.75, 0.14, 494, 466, 0.7], ['triangle', 0.9, 0.28, 370, 330, 0.7]] },
     },

@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import { beachHeight } from '../data/place.js';
 import { stepCaught, stepChaos } from './chaos.js';
 import { stepCoins } from './coins.js';
+import { stepGarage } from './garage.js';
 import { PIER, onPier } from '../data/landmarks.js';
 import { shapeDistance } from '../data/shape.js';
 import { createGrid, createLookup, findDeepest } from './collision.js';
@@ -107,6 +108,7 @@ export function createWorld(city) {
     grid,
     paths: createPaths(city.blocks, pushWalker, city.roads),
     garage: city.garage ?? city.spawn,
+    paintDoor: city.paintDoor ?? null,
     roads: createRoads(city.roads),
     hill,
     groundHeight: (x, z) => flat(x, z) + hill(x, z) + Math.max(0, ramp(x, z)),
@@ -181,10 +183,11 @@ export function stepWorld(state, input, world, dt) {
   state.time += dt;
   if (state.chaos.held) input = Object.assign(still, input, { moveX: 0, moveY: 0, gas: false, brake: false, fire: false });
   input = stillDown(state, input);
+  stepGarage(state, input, world, dt);                  // before the players: it takes over the button
   for (let i = 0; i < state.players.length; i++) stepPlayer(state, state.players[i], input, world, dt);
   stepTraffic(state, input, world, dt);
   stepPolice(state, input, world, dt);
-  for (let i = 0; i < state.cars.length; i++) if (state.cars[i].on) stepCar(state.cars[i], pedalsOf(state, i, input, world, dt), world, dt);
+  for (let i = 0; i < state.cars.length; i++) if (state.cars[i].on && !state.cars[i].ghost) stepCar(state.cars[i], pedalsOf(state, i, input, world, dt), world, dt);
   stepCrashes(state);
   placePolice(state);
   stepPeople(state, input, world, dt);

@@ -362,3 +362,51 @@ describe('coin sounds', () => {
     assert.ok(most <= c.sounds.coin.most, `${most} voices`);
   });
 });
+
+describe('garage sounds', () => {
+  test('the door as it opens and closes, the spray for each color, and one sound for a bought color', () => {
+    const listen = createListener();
+    const state = createState(city);
+    const { garage } = state;
+    state.coins = 120;
+    assert.deepEqual(names(listen(state)), []);
+    garage.phase = 'open';
+    assert.deepEqual(names(listen(state)), ['door']);
+    assert.deepEqual(names(listen(state)), []);
+    garage.phase = 'in';
+    assert.deepEqual(names(listen(state)), []);
+    garage.phase = 'choose';
+    garage.pick = -1;
+    assert.deepEqual(names(listen(state)), []);
+    garage.pick = 4;
+    assert.deepEqual(names(listen(state)), ['spray']);
+    assert.deepEqual(names(listen(state)), []);
+    garage.pick = 2;
+    assert.deepEqual(names(listen(state)), ['spray']);
+    // Paid: not also the sound of coins that are lost.
+    state.coins -= 50;
+    garage.bought++;
+    garage.phase = 'out';
+    assert.deepEqual(names(listen(state)), ['bought']);
+    garage.phase = 'close';
+    assert.deepEqual(names(listen(state)), ['door']);
+    garage.phase = 'off';
+    assert.deepEqual(names(listen(state)), []);
+  });
+
+  test('too few coins says no, every time the check is tapped', () => {
+    const listen = createListener();
+    const state = createState(city);
+    Object.assign(state.garage, { phase: 'choose', pick: 1 });
+    assert.deepEqual(names(listen(state)), []);
+    state.garage.refused++;
+    assert.deepEqual(names(listen(state)), ['nope']);
+    assert.deepEqual(names(listen(state)), []);
+    state.garage.refused++;
+    assert.deepEqual(names(listen(state)), ['nope']);
+  });
+
+  test('each garage sound exists', () => {
+    for (const name of ['door', 'spray', 'bought', 'nope']) assert.ok(c.sounds[name], name);
+  });
+});

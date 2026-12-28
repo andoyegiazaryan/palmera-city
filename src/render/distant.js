@@ -33,6 +33,9 @@ const OFFICE = 5;              // all glass
 const RED = [0.25, 0.1, 0.06];
 const PAVERS = [0.21, 0.15, 0.1];
 const RAIL = [0.3, 0.31, 0.32];
+const DOOR = [0.2, 0.26, 0.32];
+// A little wider, higher and deeper than the real bay, or the two would flicker.
+const farBay = (door, room) => ({ ...door, width: room.width + 0.2, height: room.height + 0.1, depth: room.depth + 0.3 });
 
 export function createDistantMaterial() {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
@@ -122,7 +125,8 @@ class DistantBuilder extends MeshBuilder {
 
   // inset: smaller than the real house, so it hides inside when both are there.
   // rich: with balconies and shops, for the middle distance
-  house(b, { inset = 0, rich = false } = {}) {
+  // garage: its door and bay, when they could be in this house. They are left open, or a wall would stand across them.
+  house(b, { inset = 0, rich = false, garage = null } = {}) {
     if (b.style === 'glass') { this.office(b, inset); return; }
     if (b.style === 'hall' || b.style === 'church') { this.shed(b, inset); return; }
     const brick = b.style === 'brick';
@@ -136,7 +140,24 @@ class DistantBuilder extends MeshBuilder {
       const n = [side.nx, 0, side.nz];
       const closed = b.detail && !b.detail.includes(name);
       const bays = brick ? Math.round(side.len / 3) : Math.max(2, Math.round(side.len / 3.5));
-      const wall = (y0, y1, kind) => this.face(at(0, y0), at(side.len, y0), at(side.len, y1), at(0, y1), n, color, closed ? PLAIN : kind, 0, (y0 - curb) / FLOOR, bays, (y1 - curb) / FLOOR);
+      const part = (a, c, y0, y1, kind) => this.face(at(a, y0), at(c, y0), at(c, y1), at(a, y1), n, color, closed ? PLAIN : kind, (bays * a) / side.len, (y0 - curb) / FLOOR, (bays * c) / side.len, (y1 - curb) / FLOOR);
+      const door = garage && Math.abs((garage.x - side.x) * side.nx + (garage.z - side.z) * side.nz) < inset + 0.1
+        ? (garage.x - side.x) * side.tx + (garage.z - side.z) * side.tz : -1;
+      const holed = door > 0 && door < side.len;
+      const wall = (y0, y1, kind) => {
+        if (!holed) { part(0, side.len, y0, y1, kind); return; }
+        const [a, c, high] = [door - garage.width / 2, door + garage.width / 2, curb + garage.height];
+        part(0, a, y0, y1, kind);
+        part(c, side.len, y0, y1, kind);
+        part(a, c, Math.max(y0, high), y1, kind);
+      };
+      // Far away the opening looks like the closed door: a wall in its color at the back of the bay.
+      if (holed) {
+        const [a, c, y1, back] = [door - garage.width / 2, door + garage.width / 2, curb + garage.height, -(garage.depth - inset)];
+        this.face(at(a, curb, back), at(c, curb, back), at(c, y1, back), at(a, y1, back), n, DOOR);
+        this.face(at(a, curb), at(a, curb, back), at(a, y1, back), at(a, y1), [side.tx, 0, side.tz], DOOR);
+        this.face(at(c, curb, back), at(c, curb), at(c, y1), at(c, y1, back), [-side.tx, 0, -side.tz], DOOR);
+      }
       const usual = brick ? TALL : WINDOWS;
       // The dark edge at the top of a brick house.
       if (brick) this.face(at(0, top - 0.75, 0.12), at(side.len, top - 0.75, 0.12), at(side.len, top, 0.12), at(0, top, 0.12), n, DARK);
@@ -360,7 +381,7 @@ export function buildFar(city) {
       if (a.points) b.sheet(a.points, y, color);
       else b.flat(a.x - a.w / 2, a.z - a.d / 2, a.x + a.w / 2, a.z + a.d / 2, y, color);
     });
-    for (const house of piece.buildings) b.house(house, { inset: 0.4 });
+    for (const house of piece.buildings) b.house(house, { inset: 0.4, garage: city.paintDoor && farBay(city.paintDoor, config.garage.room) });
     if (piece.landmarks.length) writeFarLandmarks(piece, (...corners) => b.face(...corners));
     for (const c of piece.containers) b.crate(c, 0.15);
     for (const w of piece.walls) b.bar(w.from, w.to, w.pier ? 1.4 : 0.1, w.pier ? -2.6 : 0, curb + w.height - 0.05, scale([0.92, 0.88, 0.8], PLASTER * 0.9));

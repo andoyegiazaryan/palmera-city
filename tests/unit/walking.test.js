@@ -111,6 +111,7 @@ test('nobody walks around the end of the beach', () => {
 
 test('getting out works next to every side and corner of every building', () => {
   let count = 0;
+  let painting = 0;
   for (const b of city.buildings) {
     for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       for (const heading of angles) {
@@ -119,10 +120,16 @@ test('getting out works next to every side and corner of every building', () => 
         run(state, createInput(), 0.5);
         const [car] = state.cars;
         if (outside(car.x, car.z) || world.pushWalker(car.x, car.z, 0.5, car.y)) continue;
+        const where = `${b.x}, ${b.z}, side ${sx} ${sz}, heading ${heading}`;
+        // At the garage door the button is the paint can, see sim/garage.js.
+        if (state.garage.ready) {
+          assert.ok(Math.abs(b.x + b.w / 2 - city.paintDoor.x) < 0.1 && sx === 1 && sz === 0, `a paint can away from the door: ${where}`);
+          painting++;
+          continue;
+        }
         const input = { ...createInput(), actions: 1 };
         run(state, input, 0.2);
         const [p] = state.players;
-        const where = `${b.x}, ${b.z}, side ${sx} ${sz}, heading ${heading}`;
         assert.equal(p.driving, false, where);
         assert.ok(!world.inBuilding(p.x, p.z, radius * 0.9), `in a building: ${where}`);
         assert.ok(!world.pushWalker(p.x, p.z, radius * 0.9, p.y), `in a wall: ${where}`);
@@ -133,6 +140,7 @@ test('getting out works next to every side and corner of every building', () => 
     }
   }
   assert.ok(count > 3000, `${count}`);
+  assert.ok(painting > 0);
 });
 
 test('getting out and in again works on every ramp', () => {

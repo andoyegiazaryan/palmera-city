@@ -62,6 +62,28 @@
 @keyframes fly-a { 0% { opacity: 0; transform: translateY(56px) scale(1.15); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: none; } }
 @keyframes fly-b { 0% { opacity: 0; transform: translateY(56px) scale(1.15); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: none; } }
 
+/* The garage: the colors along the bottom, above them the cross on the left, the price and the check on the right. */
+#garage { display: none; }
+[data-screen="playing"] #garage.on { display: block; }
+#colors { position: fixed; left: var(--left); right: var(--right); bottom: var(--bottom); display: flex; justify-content: center; gap: clamp(4px, 1.1vw, 12px); pointer-events: none; }
+#colors button { width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 8px #0009; pointer-events: auto; }
+#colors button[aria-pressed="true"] { border-width: 5px; box-shadow: 0 0 0 4px var(--yellow), 0 2px 8px #0009; transform: translateY(-6px); }
+#leave, #buy { position: fixed; bottom: calc(var(--bottom) + 82px); display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px #0009; }
+#leave { left: var(--left); background: #d3332c; }
+#buy { right: var(--right); background: #2a9d3f; }
+#buy.off { background: #7d848a; }
+#leave svg, #buy svg { width: 56%; fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+#price { position: fixed; right: calc(var(--right) + 88px); bottom: calc(var(--bottom) + 100px); display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 6px; border-radius: 20px; background: #1f2428d9; pointer-events: none; }
+#price svg { width: 30px; height: 30px; }
+#price .rim { fill: var(--yellow); stroke: #8a5a00; stroke-width: 1.2; }
+#price .face { fill: #ffd86b; stroke: #b97e00; stroke-width: 1.2; }
+#price .mark { fill: #b97e00; }
+#price b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+#price.a { animation: shake-a .5s; }
+#price.b { animation: shake-b .5s; }
+@keyframes shake-a { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+@keyframes shake-b { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+
 /* The hearts in a fight, where the stars are */
 #hearts { position: fixed; top: calc(var(--top) + 6px); left: 50%; transform: translateX(-50%); display: none; gap: 4px; pointer-events: none; }
 [data-screen="playing"] #hearts.on { display: flex; }

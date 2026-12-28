@@ -9,10 +9,11 @@ const { server, url } = await serve();
 const browser = await webkit.launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 let bytes = 0;
-// Each file once: the game fetches its modules ahead, and a phone keeps them.
+// Each file once: the game fetches its modules ahead, and a phone keeps them. blob: addresses are local copies of
+// files that are counted already.
 const counted = new Set();
 page.on('response', (r) => {
-  if (counted.has(r.url())) return;
+  if (!r.url().startsWith('http') || counted.has(r.url())) return;
   counted.add(r.url());
   bytes += Number(r.headers()['content-length'] ?? 0);
 });

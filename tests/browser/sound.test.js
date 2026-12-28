@@ -192,6 +192,7 @@ const NAMES = {
   star: 'A new star', policeDown: 'Police car shut down', catch: 'The ring fills', caught: 'Caught', escape: 'Escaped',
   warn: 'A thief is near', swish: 'Punch in the air', punch: 'Punch hits', hurt: 'You are hit', heart: 'A heart is lost', hearts: 'Hearts are back',
   win: 'Fight won, with coins', loss: 'Fight lost', yay: 'People dance',
+  door: 'Garage door', spray: 'Paint spray', bought: 'Color bought', nope: 'Too few coins',
 };
 
 function page(levels) {

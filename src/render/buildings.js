@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { writeGarage } from './garageHouse.js';
 import { lightweight, packNormals, random } from './mesh.js';
 import { writeLandmarks } from './landmarks.js';
 import { writeRails } from './ring.js';
@@ -13,7 +14,8 @@ const FRAME_WHITE = [0.72, 0.71, 0.68];
 const TRIM = [0.8, 0.775, 0.73];
 
 // Plaster houses are modeled from real wall openings: reveals, frames, sills, balconies and roofs.
-function plasterHouse(b, index, out, extras) {
+// garage: the roller door with its bay, when it is on this house.
+function plasterHouse(b, index, out, extras, garage) {
   const rnd = random(index * 977 + 5);
   const height = b.floors * FLOOR;
   const sides = sidesOf(b);
@@ -74,7 +76,28 @@ function plasterHouse(b, index, out, extras) {
     const hasShops = b.shops?.includes(name);
     const hasBalconies = b.balconies?.includes(name);
     const frame = index % 3 === 1 ? FRAME_WHITE : FRAME_DARK;
-    for (let f = 0; f < b.floors; f++) {
+    // The garage takes the middle of the ground floor. Shops stay beside it.
+    const door = garageOn(side, garage);
+    if (door) {
+      const half = door.width / 2;
+      for (const [from, to] of [[0, door.u - half], [door.u + half, side.len]]) {
+        const count = Math.max(1, Math.round((to - from) / 3.2));
+        const bay = (to - from) / count;
+        for (let i = 0; i < count; i++) {
+          const u = from + i * bay;
+          const [a, c] = [u + 0.35, u + bay - 0.35];
+          wall(u, 0, u + bay, 0.35, [0.52, 0.52, 0.8, 0.8]);
+          wall(u, 0.35, a, 2.65, [0.8, 0.8, 1, 1]);
+          wall(c, 0.35, u + bay, 2.65, [0.8, 0.8, 1, 1]);
+          wall(u, 2.65, u + bay, FLOOR, [1, 1, 1, 1]);
+          opening(a, 0.35, c, 2.65, 2, frame, true);
+          if (b.awning) awning(a - 0.1, c + 0.1, 2.72);
+        }
+      }
+      wall(door.u - half, door.height, door.u + half, FLOOR, [1, 1, 1, 1]);
+      writeGarage({ at, side, door, skin, s, tint: b.tint, out, ledge });
+    }
+    for (let f = door ? 1 : 0; f < b.floors; f++) {
       const y = f * FLOOR;
       const balconyAbove = hasBalconies && f + 1 < b.floors;
       const topShade = f === b.floors - 1 ? 0.68 : balconyAbove ? 0.62 : 1;
@@ -161,6 +184,14 @@ function plasterHouse(b, index, out, extras) {
     for (let k = 0; k < 3; k++) extras.push({ x: b.x - b.w * 0.28 + k * 1.4, y: top + 0.32, z: b.z + b.d * 0.1, angle: 0 });
   } else if (b.roof === 'gable') gableRoof(b, top, out, { rise: 0.45, walls: b.wall === 'bricks' ? 'bricks' : 'plaster', alongX: b.ridge ? b.ridge === 'x' : b.w >= b.d });
   else tiledRoof(b, top, out);
+}
+
+// Where the garage door is on this side of a house, or nothing. u: its middle, along the side
+function garageOn(side, garage) {
+  if (!garage) return null;
+  const [dx, dz] = [garage.x - side.x, garage.z - side.z];
+  const u = dx * side.tx + dz * side.tz;
+  return Math.abs(dx * side.nx + dz * side.nz) < 0.1 && u > 0 && u < side.len ? { ...garage, u } : null;
 }
 
 // Hip roof with an overhang.
@@ -317,14 +348,15 @@ function brickHouse(b, facade, out, bricks) {
 // bricks: { walls: Map of PartBuilders, windows: [] }. aircons: places for the air conditioners.
 // Frames and railings are kept per quarter, because they are only drawn close to the camera.
 // height: of the ground outside the city, for guard rails
-export function* writeBuildings(piece, facade, out, bricks, aircons, height) {
+// garage: {x, z, width, depth, height}, the door and the bay behind it
+export function* writeBuildings(piece, facade, out, bricks, aircons, height, garage) {
   for (const b of piece.buildings) {
     const frame = out.frames[(b.x > piece.x ? 1 : 0) + (b.z > piece.z ? 2 : 0)];
     if (b.style === 'brick') brickHouse(b, facade, out, bricks);
     else if (b.style === 'glass') glassTower(b, { ...out, frame });
     else if (b.style === 'hall') hall(b, { ...out, frame });
     else if (b.style === 'church') church(b, { ...out, frame });
-    else plasterHouse(b, b.look, { ...out, frame }, aircons);
+    else plasterHouse(b, b.look, { ...out, frame }, aircons, garage);
     yield;
   }
   for (const c of piece.containers) {

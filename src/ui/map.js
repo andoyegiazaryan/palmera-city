@@ -114,6 +114,26 @@ function drawCity(city, scale) {
   return { canvas, x0, z0, side };
 }
 
+// The garage: the can of paint of its sign, on a white dot.
+function paintCan(g, size) {
+  g.beginPath();
+  g.arc(0, 0, size, 0, 7);
+  g.fillStyle = '#fff';
+  g.fill();
+  g.lineWidth = size * 0.22;
+  g.strokeStyle = '#2b2622';
+  g.stroke();
+  g.fillStyle = '#6b7178';
+  g.fillRect(-size * 0.48, -size * 0.2, size * 0.96, size * 0.82);
+  g.fillStyle = '#c3261f';
+  g.fillRect(-size * 0.54, -size * 0.3, size * 1.08, size * 0.24);
+  g.fillRect(-size * 0.3, -size * 0.1, size * 0.2, size * 0.5);
+  g.beginPath();
+  g.arc(0, -size * 0.24, size * 0.4, Math.PI, 0);
+  g.lineWidth = size * 0.14;
+  g.stroke();
+}
+
 // The player: an arrow that points along +y of the canvas turned by the heading.
 function arrow(g, size) {
   g.beginPath();
@@ -187,6 +207,13 @@ export function createMap(city) {
       const w = Math.min(picture.canvas.width - sx, reach * 2 * c.detail);
       const h = Math.min(picture.canvas.height - sz, reach * 2 * c.detail);
       g.drawImage(picture.canvas, sx, sz, w, h, picture.x0 + sx / c.detail - body.x, picture.z0 + sz / c.detail - body.z, w / c.detail, h / c.detail);
+      if (city.paintDoor) {
+        g.save();
+        g.translate(city.paintDoor.x - body.x, city.paintDoor.z - body.z);
+        g.rotate(Math.PI - facing);                                        // upright, however he turns
+        paintCan(g, (7 * ratio) / scale);
+        g.restore();
+      }
       for (const m of state.marks ?? []) {
         g.save();
         g.translate(m.x - body.x, m.z - body.z);
@@ -228,6 +255,7 @@ export function createMap(city) {
       };
       const player = state.players[0];
       const dot = (m) => mark({ x: m.x, z: m.z, heading: 0 }, markDot(m.kind));
+      if (city.paintDoor) mark({ ...city.paintDoor, heading: 0 }, (g2, size) => paintCan(g2, size * 1.7));
       for (const m of state.marks ?? []) if (m.kind !== 'thief') dot(m);
       if (!player.driving) mark(state.cars[player.car], carDot);
       mark(bodyOf(state, player), arrow);

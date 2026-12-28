@@ -37,7 +37,7 @@ export function createListener() {
     Object.assign(was, {
       fired: combat.fired, ended: combat.ended, weapon: player.weapon, punches: player.punches,
       stars: chaos.stars, held: chaos.held, escaped: chaos.escaped, hearts: fight.hearts, won: fight.won, lost: fight.lost,
-      coins: now.coins,
+      coins: now.coins, garage: now.garage.phase, pick: now.garage.pick, bought: now.garage.bought, refused: now.garage.refused,
     });
   }
 
@@ -134,9 +134,17 @@ export function createListener() {
       was.dance.set(p, dancing);
     }
 
-    // Coins. Many at once are one sound.
+    // The garage.
+    const { garage } = now;
+    if (garage.phase !== was.garage && (garage.phase === 'open' || garage.phase === 'close')) add('door');
+    if (garage.phase === 'choose' && garage.pick !== was.pick && garage.pick >= 0) add('spray');
+    if (garage.refused > was.refused) add('nope');
+    const paid = garage.bought > was.bought;
+    if (paid) add('bought');
+
+    // Coins. Many at once are one sound. A color that is bought has its own.
     if (now.coins > was.coins) add('coin');
-    else if (now.coins < was.coins) add('coinLost');
+    else if (now.coins < was.coins && !paid) add('coinLost');
     remember(now);
     return heard;
   };

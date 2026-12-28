@@ -18,6 +18,8 @@ export default {
   personBoy: 'Мальчик',
   escaped: 'Побег удался!',
   caught: 'Полиция поймала!',
+  garage: 'Гараж',
+  paint: 'Покрась',
   coins: 'Монеты',
   close: 'Закрой',
   homeAdd: 'Добавь игру на главный экран',

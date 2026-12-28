@@ -6,9 +6,9 @@ import { typeOf } from './types.js';
 export function stepCrashes(state) {
   const { cars } = state;
   for (let i = 0; i < cars.length; i++) {
-    if (!cars[i].on) continue;
+    if (!cars[i].on || cars[i].ghost) continue;
     for (let j = i + 1; j < cars.length; j++) {
-      if (cars[j].on) touch(state, cars[i], cars[j]);
+      if (cars[j].on && !cars[j].ghost) touch(state, cars[i], cars[j]);
     }
   }
 }

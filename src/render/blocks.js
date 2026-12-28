@@ -85,7 +85,7 @@ export function createBlocks(city, state, assets, materials, light) {
       const out = emptied(closeBuilders);
       const bricks = { walls: new Map(), windows: [] };
       yield* writeGroundDetails(piece, streets.get(piece.id), out);
-      yield* writeBuildings(piece, facade, out, bricks, stage.aircons, city.height);
+      yield* writeBuildings(piece, facade, out, bricks, stage.aircons, city.height, city.paintDoor && { ...city.paintDoor, ...config.garage.room });
       yield* writeHedges(piece, out.coat);
       yield* finishBuilders(stage, out);
       for (const builder of out.frames) {

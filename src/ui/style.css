@@ -176,6 +176,13 @@ h1 {
 .pedal.held .figure path { stroke: var(--ink); }
 [data-mode="walk"] :is(#gas, #brake, #exit), [data-mode="drive"] :is(#jump, #action), #action:not(.ready) { display: none; }
 #exit { right: calc(var(--right) + 122px); bottom: calc(var(--bottom) + 96px); width: 66px; height: 66px; }
+#exit .can, #exit.paint .figure { display: none; }
+#exit.paint { background: #ffc52ee6; }
+#exit.paint .can { display: block; width: 62%; fill: var(--ink); }
+#exit .can .bow { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+#exit .can .drip { fill: #c3261f; }
+/* In the garage nothing drives: the pedals are gone. */
+body.in-garage :is(#controls, #swap) { display: none; }
 #jump { right: calc(var(--right) + 6px); bottom: calc(var(--bottom) + 26px); width: 92px; height: 92px; }
 #action { right: calc(var(--right) + 114px); bottom: calc(var(--bottom) + 4px); width: 82px; height: 82px; background: #ffc52ee6; }
 #action svg { fill: var(--ink); }

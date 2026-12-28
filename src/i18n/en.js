@@ -18,6 +18,8 @@ export default {
   personBoy: 'Boy',
   escaped: 'You escaped!',
   caught: 'The police got you!',
+  garage: 'Garage',
+  paint: 'Paint it',
   coins: 'Coins',
   close: 'Close',
   homeAdd: 'Add the game to the Home Screen',

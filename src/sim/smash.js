@@ -24,7 +24,8 @@ export function stepSmash(state, world, dt) {
   const { smash: list, loose } = state;
   for (let p = 0; p < state.players.length; p++) {
     const player = state.players[p];
-    sweep(state, bodyOf(state, player), player.driving ? hit : nudge, dt);
+    const body = bodyOf(state, player);
+    if (!body.ghost) sweep(state, body, player.driving ? hit : nudge, dt);      // not while the garage moves his car
   }
 
   // Other cars push things away too, but only the player's hits are counted. Police drive through everything.

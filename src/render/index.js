@@ -8,6 +8,7 @@ import { createCrowdView } from './crowdView.js';
 import { createDroneView } from './droneView.js';
 import { createEffects } from './effects.js';
 import { createFleet } from './fleet.js';
+import { createGarageView } from './garageView.js';
 import { createGunView } from './gunView.js';
 import { createPersonView } from './personView.js';
 import { flashLamps } from './policeView.js';
@@ -51,6 +52,8 @@ export async function createView({ canvas, city, world, state, quality, person: 
   const shots = createShots(fleet.group, drones.group);
   const thief = createThiefView(assets.loadThief, assets.moves, state, person);
   scene.add(drones.group, gun.group, shots.group, thief.group);
+  const garage = createGarageView(city, materials.frame);
+  scene.add(garage.mesh);
   const seen = new THREE.Vector3();
   let wantedPerson = personName;
   // Where the player is, and where he goes. Blocks load around this place.
@@ -112,7 +115,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   applyQuality();
 
   return {
-    renderer, scene, camera, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief,
+    renderer, scene, camera, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief, garage,
     draw(current, alpha, dt) {
       const player = current.players[0];
       const vehicle = current.cars[player.car];
@@ -133,6 +136,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       gun.update(player, dt);
       drones.update(current, alpha);
       shots.update(current, alpha, dt, level.dust);
+      garage.update(current, dt, camera);
       if (free.on) {
         camera.position.copy(free.position);
         camera.lookAt(free.target);

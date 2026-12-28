@@ -1009,6 +1009,8 @@ export const city = place({
   spawn: { x: 40, z: -5.4, heading: W },
   // Here the player comes back after the police caught him: at the curb, near the middle of the city.
   garage: { x: -8.7, z: 60, heading: S },
+  // The roller door of the garage, on a house front. angle: the way it looks, out of the house.
+  paintDoor: { x: -15, z: 61, angle: E },
   size, ring, lane, height, flats, pier,
   // The beach lies west of this line and slopes down into the sea. slope: [distance from the line, height].
   shore,

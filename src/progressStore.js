@@ -1,6 +1,7 @@
-// Keeps the coins, and that the first fight is over, on the phone. Changes are collected and written a moment
-// later, and at once when the game goes away. Without storage the game plays the same.
+// Keeps the coins, the color of his car, and that the first fight is over, on the phone. Changes are collected
+// and written a moment later, and at once when the game goes away. Without storage the game plays the same.
 import { config } from './config.js';
+import { GARAGE } from './data/cars.js';
 import { load, save } from './save.js';
 import { mergeProgress, readProgress, VERSION } from './sim/progress.js';
 
@@ -17,6 +18,7 @@ const storage = {
 export function createProgressStore(state, io = storage) {
   let synced = 0;                 // the coins as they were last read or written
   let fought = false;             // the storage knows that the first fight is over
+  let colored = null;             // the color as it was last read or written
   let timer = null;
   const over = () => state.fight.before || state.fight.won + state.fight.lost > 0;
 
@@ -25,25 +27,33 @@ export function createProgressStore(state, io = storage) {
     const progress = readProgress(io.read());
     state.coins = synced = progress.coins;
     state.fight.before = fought = progress.firstFight;
+    state.freeColorUsed = progress.freeColorUsed;
+    state.color = colored = GARAGE[progress.color] === undefined ? null : progress.color;
+    if (state.color !== null) state.cars[0].paint = GARAGE[state.color];
   }
 
   function write() {
     if (timer !== null) { io.cancel(timer); timer = null; }
     const saved = io.read();
     if (readProgress(saved).newer) return;
-    const next = mergeProgress(saved, { coins: state.coins, synced, firstFight: over() });
-    const same = saved?.v === VERSION && saved.coins === next.coins && saved.firstFight === next.firstFight;
-    const nothing = saved === null && next.coins === 0 && !next.firstFight;
+    const next = mergeProgress(saved, { coins: state.coins, synced, firstFight: over(), color: state.color, painted: state.color !== colored, freeColorUsed: state.freeColorUsed });
+    const same = saved?.v === VERSION && saved.coins === next.coins && saved.firstFight === next.firstFight && saved.color === next.color && saved.freeColorUsed === next.freeColorUsed;
+    const nothing = saved === null && next.coins === 0 && !next.firstFight && next.color === null;
     const written = same || nothing || io.write(next);
     // When it could not be written, what was earned stays to be added the next time.
     synced = written ? next.coins : next.coins - (state.coins - synced);
     state.coins = next.coins;
     if (next.firstFight) state.fight.before = true;
-    if (written) fought = next.firstFight;
+    state.freeColorUsed = next.freeColorUsed;
+    if (written) {
+      fought = next.firstFight;
+      state.color = colored = GARAGE[next.color] === undefined ? null : next.color;
+    }
   }
 
-  // After every picture: is there something that is not written yet?
+  // After every picture: is there something that is not written yet? A new color is written at once.
   function changed() {
+    if (state.color !== colored) { write(); return; }
     if (timer === null && (state.coins !== synced || (!fought && over()))) timer = io.later(write, config.coins.saveAfter * 1000);
   }
 

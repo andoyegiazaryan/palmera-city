@@ -21,15 +21,16 @@ export function readProgress(saved) {
 }
 
 // What to write. Another window of the game may have written meanwhile, so only what this one earned or lost
-// since it last looked is added to the saved coins. synced: the coins at that last look.
-export function mergeProgress(saved, { coins, synced, firstFight }) {
+// since it last looked is added to the saved coins. synced: the coins at that last look. The same for the color:
+// it is written only when this window changed it.
+export function mergeProgress(saved, { coins, synced, firstFight, color = null, painted = false, freeColorUsed = false }) {
   const old = readProgress(saved);
   const base = isCoins(saved?.coins) ? saved.coins : synced;
   return {
     v: VERSION,
     coins: Math.max(0, Math.min(config.coins.most, base + coins - synced)),
-    color: old.color,
-    freeColorUsed: old.freeColorUsed,
+    color: painted ? color : old.color,
+    freeColorUsed: old.freeColorUsed || freeColorUsed,
     secrets: old.secrets,
     firstFight: old.firstFight || firstFight,
   };
