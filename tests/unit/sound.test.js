@@ -442,3 +442,36 @@ describe('the codes', () => {
     for (const name of ['key', 'magic', 'nope', 'boing', 'grow', 'shrink']) assert.ok(c.sounds[name], name);
   });
 });
+
+describe('pizza sounds', () => {
+  test('one call to set off, a tick for each of the last seconds, and one sound at the end', () => {
+    const listen = createListener();
+    const state = createState(city);
+    const { mission } = state;
+    assert.deepEqual(names(listen(state)), []);
+    Object.assign(mission, { phase: 'on', left: 90, started: 1 });
+    assert.deepEqual(names(listen(state)), ['pizzaGo']);
+    assert.deepEqual(names(listen(state)), []);
+    let ticks = 0;
+    for (let left = 20; left > 0.01; left -= 1 / 60) {
+      mission.left = left;
+      const heard = names(listen(state));
+      assert.ok(heard.every((name) => name === 'tick'), `${heard}`);
+      ticks += heard.length;
+    }
+    assert.equal(ticks, c.sounds.tick && config.mission.tick);
+    // Delivered: its own song, not also the coin.
+    Object.assign(mission, { phase: 'off', delivered: 1 });
+    state.coins += config.mission.coins;
+    assert.deepEqual(names(listen(state)), ['delivered']);
+    Object.assign(mission, { phase: 'on', left: 90, started: 2 });
+    assert.deepEqual(names(listen(state)), ['pizzaGo']);
+    Object.assign(mission, { phase: 'off', left: 0, late: 1 });
+    assert.deepEqual(names(listen(state)), ['tooLate']);
+    assert.deepEqual(names(listen(state)), []);
+  });
+
+  test('each pizza sound exists', () => {
+    for (const name of ['pizzaGo', 'delivered', 'tooLate', 'tick']) assert.ok(c.sounds[name], name);
+  });
+});

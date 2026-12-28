@@ -228,6 +228,18 @@ export const config = {
     giant: { size: 2, tall: 4.6, seconds: 0.5, weight: 3, camera: { distance: 3.5, height: 2.4, rise: 0.45 }, pitch: 0.65 },
   },
 
+  // The pizza, see sim/mission.js. time: seconds to deliver, the last tick seconds are counted aloud. shop: where
+  // he gets one: along the house front to both sides, and out from it; a car must be slower than slow. arrive: how
+  // near to the person, by car (slower than slow) or on foot. look: the arrow shows where the way is this far ahead;
+  // nearer than direct it shows the person. show: seconds of the text at the start and the end. cheer: how long the
+  // person is glad. near: from this far the picture over the person's head is shown.
+  mission: {
+    time: 90, tick: 10, coins: 50,
+    shop: { along: 9, out: 16, slow: 2 },
+    arrive: { car: 11, foot: 3.5, slow: 6 },
+    look: 22, direct: 25, show: 2.6, cheer: 3.5, near: 120,
+  },
+
   // Coins, see sim/coins.js. A won fight gives thief.coins, a lost one takes thief.fine, being caught police.caught.fine.
   // smash: for each thing he knocks over or shoots. escape: for each star, when he gets away. most: the counter stops
   // here. saveAfter: seconds until a change is written. red: how long the number is red after a loss. fly: how long a
@@ -404,6 +416,12 @@ export const config = {
       boing: { priority: 1, level: 0.75, gap: 0.2, most: 1, vary: 0.08, tones: [['sine', 0, 0.28, 180, 620, 0.85], ['triangle', 0, 0.16, 90, 310, 0.4]] },
       grow: { priority: 1, level: 0.85, gap: 0.3, most: 1, vary: 0, tones: [['triangle', 0, 0.55, 90, 360, 0.7], ['sine', 0, 0.55, 45, 180, 0.6]], noise: [[0, 0.5, 300, 1400, 0.8, 0.35]] },
       shrink: { priority: 1, level: 0.75, gap: 0.3, most: 1, vary: 0, tones: [['triangle', 0, 0.42, 420, 110, 0.7], ['sine', 0, 0.42, 210, 55, 0.5]], noise: [[0, 0.35, 1400, 300, 0.8, 0.3]] },
+      // The pizza. A bright call to set off, a little song when it arrives, three falling notes when it is too cold, and
+      // a short tick for each of the last seconds.
+      pizzaGo: { priority: 2, level: 0.9, hold: 0.5, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.1, 587, 587, 0.7], ['triangle', 0.11, 0.1, 740, 740, 0.7], ['triangle', 0.22, 0.3, 880, 880, 0.75]] },
+      delivered: { priority: 2, level: 1.1, hold: 0.55, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.11, 784, 784, 0.7], ['triangle', 0.11, 0.11, 988, 988, 0.7], ['triangle', 0.22, 0.11, 1175, 1175, 0.7], ['triangle', 0.33, 0.09, 988, 988, 0.6], ['triangle', 0.43, 0.5, 1568, 1568, 0.7], ['sine', 0.43, 0.5, 784, 784, 0.5]] },
+      tooLate: { priority: 2, level: 1, hold: 0.55, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.28, 392, 370, 0.7], ['triangle', 0.3, 0.28, 330, 311, 0.7], ['triangle', 0.6, 0.7, 262, 196, 0.7]] },
+      tick: { priority: 1, level: 0.55, gap: 0.4, most: 1, vary: 0, tones: [['triangle', 0, 0.05, 1500, 1500, 0.8], ['sine', 0, 0.09, 750, 750, 0.4]] },
       // Two low notes down, after the sound of the catch or the lost fight.
       coinLost: { priority: 1, level: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0.75, 0.14, 494, 466, 0.7], ['triangle', 0.9, 0.28, 370, 330, 0.7]] },
     },

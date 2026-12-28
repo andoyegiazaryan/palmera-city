@@ -98,6 +98,11 @@ export async function loadAssets(renderer, person, onProgress, downloads) {
     }));
   }
   jobs.push(start(new HDRLoader(manager), 'assets/sky/light-1.hdr').then((t) => { assets.light = t; }));
+  jobs.push(start(images, 'assets/ui/pizza-sign-1.webp').then((t) => {       // the sign of the pizza shop
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = anisotropy;
+    assets.pizzaSign = t;
+  }));
   jobs.push(start(images, 'assets/ui/worn-paint-1.webp').then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropy;

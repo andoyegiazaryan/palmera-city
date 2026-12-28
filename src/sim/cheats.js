@@ -38,15 +38,21 @@ export function hopCar(state, car) {
 }
 
 export function stepCheats(state, world, dt) {
+  grow(state, world, dt);
+  if (state.cheats.check) free(state, world);
+}
+
+// Called when everybody has moved: does the button of getting out show "jump"? A tap in the next step does what it
+// showed. The paint can at the garage door and the pizza at the shop come first, see sim/mission.js.
+export function offerHop(state) {
   const { cheats } = state;
   const player = state.players[0];
   const car = state.cars[player.car];
   const [start, stop] = config.cheats.jump.moving;
   const speed = Math.hypot(car.vx, car.vz);
   // Two speeds, so the button does not change back and forth.
-  cheats.hop = cheats.jump && player.driving && !car.ghost && (car.air ? cheats.hop : speed > (cheats.hop ? stop : start));
-  grow(state, world, dt);
-  if (cheats.check) free(state, world);
+  cheats.hop = cheats.jump && player.driving && !player.leaving && !car.ghost && !state.garage.ready && !state.mission.ready
+    && (car.air ? cheats.hop : speed > (cheats.hop ? stop : start));
 }
 
 // Only one car is giant: the one that he drives, or drove last. It is small while the garage has it.

@@ -35,6 +35,7 @@ function comeAndGo(state, input, world) {
   let count = 0;
   for (const p of state.people) {
     if (!p.on) continue;
+    if (p.waiting) { count++; continue; }                        // he stays, however far the player is
     const d = Math.hypot(p.x - x, p.z - z);
     if (d > c.far + 25 || ((d > c.leave || count >= input.people) && hidden(state, world, p.x, p.z, 0.5))) p.on = false;
     else count++;
@@ -108,6 +109,7 @@ function decide(state, p, world, dt) {
     return;
   }
   if (standsStill(p, dt)) return;
+  if (p.waiting) { wait(state, p, dt); return; }
 
   let way = ways[p.way];
   let to = points[way.to];
@@ -148,6 +150,55 @@ function decide(state, p, world, dt) {
   }
   p.view = wanted;
   steps.moveY = (way.street ? 1.15 : 1) * p.pace;
+}
+
+// The one who waits for a pizza is one of the people: he jumps away from cars, dances when painted, and then goes
+// back to his place. He looks at the player when that one comes near.
+function wait(state, p, dt) {
+  const { home } = p;
+  if (Math.hypot(home.x - p.x, home.z - p.z) > 0.35) {
+    p.view = Math.atan2(home.x - p.x, home.z - p.z);
+    steps.moveY = 0.5;
+    return;
+  }
+  const body = bodyOf(state, state.players[0]);
+  const near = Math.hypot(body.x - p.x, body.z - p.z) < 25;
+  turnTo(p, near ? Math.atan2(body.x - p.x, body.z - p.z) : home.heading, dt);
+}
+
+// Puts the person who waits for a pizza at this place. A look that is loaded is taken.
+export function addWaiter(state, input, world, { x, z, heading }) {
+  const ready = LOOKS.filter((look) => !input.looks || input.looks[look.id]);
+  const look = (ready.length ? ready : LOOKS)[Math.floor(random(state.mission) * (ready.length || LOOKS.length))].id;
+  // Afterwards he walks on along the nearest sidewalk.
+  const { points, ways } = world.paths;
+  let way = 0;
+  let best = Infinity;
+  for (let i = 0; i < ways.length; i++) {
+    if (ways[i].street) continue;
+    const a = points[ways[i].from];
+    const b = points[ways[i].to];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+    const d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
+    if (d < best) { best = d; way = i; }
+  }
+  const person = {
+    ...createWalker(x, world.groundHeight(x, z), z, heading), on: true, look, way, pace: config.people.pace[0], beside: 0.5,
+    flee: 0, fleeX: 0, fleeZ: 0, still: 0, tries: 0, turn: 0, turnFor: 0, waiting: true, home: { x, z, heading },
+  };
+  const slot = state.people.findIndex((p) => !p.on);
+  if (slot < 0) state.people.push(person);
+  else state.people[slot] = person;
+  return person;
+}
+
+// He goes back to being somebody on the street. glad: seconds that he dances first.
+export function releaseWaiter(person, glad = 0) {
+  if (!person) return;
+  person.waiting = false;
+  if (glad) person.dance = glad;
 }
 
 function turnTo(p, heading, dt) {

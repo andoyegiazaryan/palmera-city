@@ -22,7 +22,7 @@ export function stepPlayer(state, player, input, world, dt) {
     return;
   }
   stepWalker(state, player, input, world, dt);
-  player.action = nearestCar(state, player) >= 0 ? 'enter' : null;
+  lookForCar(state, player);
   if (pressed && player.action === 'enter') getIn(state, player);
 }
 
@@ -45,6 +45,11 @@ function turnCamera(player, input, dt) {
   // While walking it turns with the sideways part only, so walking towards the camera does not spin it.
   if (moving) player.view += Math.sin(away) * c.followRate * dt;
   else player.view += Math.atan2(Math.sin(away), Math.cos(away)) * Math.min(1, c.returnRate * dt);
+}
+
+// What the button does for him on foot: beside a car that he can take, he gets in.
+export function lookForCar(state, player) {
+  player.action = nearestCar(state, player) >= 0 ? 'enter' : null;
 }
 
 function nearestCar(state, player) {

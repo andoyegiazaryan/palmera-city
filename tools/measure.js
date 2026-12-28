@@ -42,6 +42,8 @@ const result = await page.evaluate(async ([part, parts]) => {
   for (const { diagonal: d } of city.pieces) if (d) for (const s of [-50, 0, 50]) places.push([d.x + d.dx * s - d.dz * 5.4, d.z + d.dz * s + d.dx * 5.4]);
   // The landmarks, also from inside.
   for (const l of city.landmarks) for (const [x, z] of [[0, 0], [-40, 6], [30, 32], [-30, -32], [-90, 0], [80, 0]]) if (l.kind !== 'tower' || z) places.push([l.x + x, l.z + z]);
+  // The pizza shop: in front of it, from across the street, and along the street from both sides.
+  if (city.pizza) for (const [x, z] of [[0, 0], [0, 8], [-25, 0], [25, 0]]) places.push([city.pizza.stop.x + x, city.pizza.stop.z + z]);
   // Every 100 m of the ring road, in the lane next to the city.
   const { points } = city.ring;
   for (let i = 0; i < points.length; i += 50) places.push([points[i].x + points[i].rx * 5.4, points[i].z + points[i].rz * 5.4]);

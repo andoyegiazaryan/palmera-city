@@ -5,6 +5,7 @@ import { createCheats } from './sim/cheats.js';
 import { createCombat } from './sim/combat.js';
 import { createFight } from './sim/thief.js';
 import { createGarage } from './sim/garage.js';
+import { createMission } from './sim/mission.js';
 import { createPolice } from './sim/police.js';
 
 // type: see config.carTypes. paint: number of the color in data/cars.js. on: false when the place in the list is free.
@@ -92,6 +93,7 @@ export function createState(city) {
     freeColorUsed: false,
     garage: createGarage(),
     cheats: createCheats(),
+    mission: createMission(),
     marks: [],               // dots on the maps: { x, z, kind }
     seed: 7,
     // types: the types of cars that can come now. crossings: which car may use a crossing, or -1.

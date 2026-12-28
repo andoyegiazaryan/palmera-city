@@ -3,6 +3,7 @@
 import { config } from '../config.js';
 import { PIER, stadiumLine, towerPlan } from '../data/landmarks.js';
 import { shapeOutline } from '../data/shape.js';
+import { goalOf } from '../sim/mission.js';
 import { bodyOf } from '../state.js';
 
 const COLORS = {
@@ -134,6 +135,22 @@ function paintCan(g, size) {
   g.stroke();
 }
 
+// The pizza shop: its pizza, on a white dot.
+const pie = new Image();
+pie.src = 'assets/ui/pizza-1.webp';
+function pizza(g, size) {
+  g.beginPath();
+  g.arc(0, 0, size, 0, 7);
+  g.fillStyle = '#fff';
+  g.fill();
+  g.lineWidth = size * 0.22;
+  g.strokeStyle = '#2b2622';
+  g.stroke();
+  if (pie.complete && pie.naturalWidth) g.drawImage(pie, -size * 0.82, -size * 0.82, size * 1.64, size * 1.64);
+}
+// Where the pizza goes.
+const GOAL = '#ff6a00';
+
 // The player: an arrow that points along +y of the canvas turned by the heading.
 function arrow(g, size) {
   g.beginPath();
@@ -214,6 +231,13 @@ export function createMap(city) {
         paintCan(g, (7 * ratio) / scale);
         g.restore();
       }
+      if (city.pizza) {
+        g.save();
+        g.translate(city.pizza.door.x - body.x, city.pizza.door.z - body.z);
+        g.rotate(Math.PI - facing);
+        pizza(g, (7 * ratio) / scale);
+        g.restore();
+      }
       for (const m of state.marks ?? []) {
         g.save();
         g.translate(m.x - body.x, m.z - body.z);
@@ -221,17 +245,20 @@ export function createMap(city) {
         g.restore();
       }
       const car = state.cars[player.car];
-      if (!player.driving) {
-        // Far away it stays at the edge, so he always finds his car. The middle of the map is ahead of him.
+      // Far away it stays at the edge, so he always finds his car, or where the pizza goes. The middle of the map is
+      // ahead of him.
+      const atEdge = (thing, size, color) => {
         const ahead = (c.below - 0.5) * 2 * c.radius;
         const [mx, mz] = [Math.sin(facing) * ahead, Math.cos(facing) * ahead];
-        const [dx, dz] = [car.x - body.x - mx, car.z - body.z - mz];
+        const [dx, dz] = [thing.x - body.x - mx, thing.z - body.z - mz];
         const k = Math.min(1, (c.radius * 0.84) / (Math.hypot(dx, dz) || 1));
         g.save();
         g.translate(mx + dx * k, mz + dz * k);
-        carDot(g, (5 * ratio) / scale);
+        carDot(g, (size * ratio) / scale, color);
         g.restore();
-      }
+      };
+      if (!player.driving) atEdge(car, 5);
+      if (goalOf(state)) atEdge(goalOf(state), 6, GOAL);
       g.rotate(-body.heading);
       arrow(g, (9 * ratio) / scale);
     },
@@ -256,6 +283,9 @@ export function createMap(city) {
       const player = state.players[0];
       const dot = (m) => mark({ x: m.x, z: m.z, heading: 0 }, markDot(m.kind));
       if (city.paintDoor) mark({ ...city.paintDoor, heading: 0 }, (g2, size) => paintCan(g2, size * 1.7));
+      if (city.pizza) mark({ ...city.pizza.door, heading: 0 }, (g2, size) => pizza(g2, size * 1.7));
+      const goal = goalOf(state);
+      if (goal) mark({ x: goal.x, z: goal.z, heading: 0 }, (g2, size) => carDot(g2, size * 1.3, GOAL));
       for (const m of state.marks ?? []) if (m.kind !== 'thief') dot(m);
       if (!player.driving) mark(state.cars[player.car], carDot);
       mark(bodyOf(state, player), arrow);
