@@ -127,7 +127,7 @@ test('a right code closes it and does its work, a wrong one says so, and the gam
   } finally { await close(); }
 });
 
-test('pause, another app and turning the phone never keep him on it', LIMIT, async () => {
+test('pause and another app never keep him on it, and turning the phone leaves it as it is', LIMIT, async () => {
   const { page, errors, close } = await game({ query: query() });
   try {
     const leave = {
@@ -137,11 +137,6 @@ test('pause, another app and turning the phone never keep him on it', LIMIT, asy
         document.dispatchEvent(new Event('visibilitychange'));
         delete document.hidden;
       }),
-      turn: async () => {
-        await page.setViewportSize({ width: 414, height: 896 });
-        await on(page, 'paused');
-        await page.setViewportSize({ width: 896, height: 414 });
-      },
     };
     for (const [name, go] of Object.entries(leave)) {
       await page.tap('#phone');
@@ -158,6 +153,19 @@ test('pause, another app and turning the phone never keep him on it', LIMIT, asy
       await page.tap('#hang-up');
       await on(page, 'playing');
     }
+    // Turned upright and back again he is still on it, with what he typed.
+    await page.tap('#phone');
+    await on(page, 'phone');
+    await press(page, '22');
+    for (const viewport of [{ width: 414, height: 896 }, { width: 896, height: 414 }]) {
+      await page.setViewportSize(viewport);
+      await until(page, (width) => Math.round(document.body.getBoundingClientRect().width) === width, viewport.width);
+      assert.equal(await screen(page), 'phone');
+      assert.equal(await digits(page), '22');
+      assert.ok(await onTop(page, '#call'));
+    }
+    await page.tap('#hang-up');
+    await on(page, 'playing');
     assert.equal(await page.evaluate(() => window.__game.state.cheats.giant), false);
     assert.deepEqual(errors, []);
   } finally { await close(); }
