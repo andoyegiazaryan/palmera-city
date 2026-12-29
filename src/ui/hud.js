@@ -3,6 +3,7 @@
 // coins, and in a fist fight the hearts and the icon that shows where the thief is.
 import { config } from '../config.js';
 import { enemies, nextWeapon } from '../sim/combat.js';
+import { gameSize } from './turn.js';
 
 export function createHud() {
   const ring = document.getElementById('target');
@@ -138,8 +139,8 @@ export function createHud() {
         if (edge) {
           // Which way he is, seen from where the player looks. A turn to the left is positive.
           const turn = Math.atan2(thief.x - player.x, thief.z - player.z) - player.view;
-          place.x = window.innerWidth * (0.5 - Math.sin(turn) * 0.3);
-          place.y = window.innerHeight * (0.38 - Math.cos(turn) * 0.2);
+          place.x = gameSize().width * (0.5 - Math.sin(turn) * 0.3);
+          place.y = gameSize().height * (0.38 - Math.cos(turn) * 0.2);
           icon.firstElementChild.style.transform = `rotate(${(-turn).toFixed(2)}rad)`;
         }
         // Above his head, clear of a raised fist.

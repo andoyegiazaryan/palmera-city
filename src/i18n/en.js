@@ -1,6 +1,5 @@
 export default {
   play: 'Play',
-  rotate: 'Rotate your phone',
   pause: 'Pause',
   continue: 'Continue',
   language: 'Language',

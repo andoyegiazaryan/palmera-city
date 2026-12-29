@@ -1,5 +1,6 @@
 import { lastErrors } from '../errors.js';
 import { systemText } from '../homeScreen.js';
+import { gameSize, turned } from './turn.js';
 
 const HOLD_MS = 3000;
 
@@ -17,6 +18,7 @@ export function createDebugPanel({ version, stats }) {
       version,
       system: systemText(navigator.userAgent),
       screen: `${innerWidth} x ${innerHeight} @${devicePixelRatio}`,
+      game: `${gameSize().width} x ${gameSize().height}${turned() ? ', turned' : ''}`,
       ...stats(),
     };
     const lines = Object.entries(rows).map(([k, v]) => `${k}: ${v}`);

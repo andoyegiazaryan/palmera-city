@@ -3,6 +3,9 @@ import { webkit } from 'playwright';
 import { serve } from '../../tools/serve.js';
 
 export const LANDSCAPE = { width: 844, height: 390 };
+// An iPhone 11 held upright, opened from its icon, and what its notch and home bar take there.
+export const UPRIGHT = { width: 414, height: 896 };
+export const NOTCH = ':root{--notch-top:48px;--notch-bottom:34px}';
 export const SHOTS = new URL('../../screenshots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 

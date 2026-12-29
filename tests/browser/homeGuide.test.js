@@ -19,7 +19,7 @@ const SIZES = [
 const cards = (page) => page.$$eval('#guide ol:not([hidden]) li', (list) => list.length);
 const names = (page) => page.$$eval('#guide ol:not([hidden]) .name', (list) => list.filter((el) => el.getClientRects().length).map((el) => `${el.lang}:${el.textContent}`));
 // Which screen is in front in the middle of the phone.
-const front = (page) => page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('#guide, #rotate, #start')?.id);
+const front = (page) => page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('#guide, #start')?.id);
 
 // Every request of the page and of anything it opens, as "GET address".
 const record = (page) => {
@@ -278,14 +278,20 @@ test('the button covers nothing on small and notched phones, and Play stays the 
   }
 });
 
-test('held upright the cards are in front, they scroll, and X shows "rotate your phone" again', async () => {
+test('held upright the cards stay upright, they scroll, and X brings back the turned start screen', async () => {
   const { page, errors, close } = await open({ userAgent: SAFARI, query: '?lang=hy' });
   try {
     await page.waitForLoadState('networkidle');
     await page.tap('#home-add');
     await page.setViewportSize(UPRIGHT);
-    await page.waitForSelector('#rotate', { state: 'visible' });
     assert.equal(await front(page), 'guide');
+    // Not turned with the game: the guide covers the upright screen, and its title runs across it.
+    const where = await page.evaluate(() => {
+      const box = (selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+      const [, , wide, high] = box('#guide h2');
+      return { guide: box('#guide'), title: wide > high };
+    });
+    assert.deepEqual(where, { guide: [0, 0, UPRIGHT.width, UPRIGHT.height], title: true });
     const scroll = await page.evaluate(() => {
       const move = (el) => { const e = new Event('touchmove', { bubbles: true, cancelable: true }); el.dispatchEvent(e); return !e.defaultPrevented; };
       const list = document.querySelector('#guide .cards');
@@ -294,7 +300,9 @@ test('held upright the cards are in front, they scroll, and X shows "rotate your
     assert.deepEqual(scroll, { more: true, cards: true, page: false });
     await page.screenshot({ path: `${SHOTS}guide-upright.png` });
     await page.tap('#guide-close');
-    assert.equal(await front(page), 'rotate');
+    assert.equal(await front(page), 'start');
+    assert.equal(await page.evaluate(() => Math.round(document.body.getBoundingClientRect().height)), UPRIGHT.height);
+    assert.equal(await page.evaluate(() => document.body.clientWidth), UPRIGHT.height);
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });

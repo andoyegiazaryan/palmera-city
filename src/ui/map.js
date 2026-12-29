@@ -266,10 +266,11 @@ export function createMap(city) {
     // The whole city, north up.
     full(state) {
       need();
-      const box = large.getBoundingClientRect();
-      if (!box.width) return;
-      large.width = Math.round(box.width * ratio);
-      large.height = Math.round(box.height * ratio);
+      // Not getBoundingClientRect: on a turned picture its width is the height.
+      const { offsetWidth: width, offsetHeight: height } = large;
+      if (!width) return;
+      large.width = Math.round(width * ratio);
+      large.height = Math.round(height * ratio);
       const f = large.getContext('2d');
       const scale = Math.min(large.width, large.height) / picture.side;
       f.drawImage(picture.canvas, 0, 0, large.width, large.height);

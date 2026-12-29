@@ -65,7 +65,7 @@
 /* The garage: the colors along the bottom, above them the cross on the left, the price and the check on the right. */
 #garage { display: none; }
 [data-screen="playing"] #garage.on { display: block; }
-#colors { position: fixed; left: var(--left); right: var(--right); bottom: var(--bottom); display: flex; justify-content: center; gap: clamp(4px, 1.1vw, 12px); pointer-events: none; }
+#colors { position: fixed; left: var(--left); right: var(--right); bottom: var(--bottom); display: flex; justify-content: center; gap: clamp(4px, calc(var(--vw) * 1.1), 12px); pointer-events: none; }
 #colors button { width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 8px #0009; pointer-events: auto; }
 #colors button[aria-pressed="true"] { border-width: 5px; box-shadow: 0 0 0 4px var(--yellow), 0 2px 8px #0009; transform: translateY(-6px); }
 #leave, #buy { position: fixed; bottom: calc(var(--bottom) + 82px); display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px #0009; }
@@ -95,7 +95,7 @@ body.in-garage #phone { display: none; }
 #codes i.on { display: grid; }
 #codes svg { width: 28px; height: 28px; fill: var(--ink); }
 /* Its keypad: the digits and the red close on the left, the keys on the right. */
-#dial { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; gap: clamp(20px, 6vw, 56px); padding: var(--top) var(--right) var(--bottom) var(--left); background: #12161ae0; }
+#dial { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; gap: clamp(20px, calc(var(--vw) * 6), 56px); padding: var(--top) var(--right) var(--bottom) var(--left); background: #12161ae0; }
 [data-screen="phone"] #dial { display: flex; }
 /* Pause stays on top of the keypad. */
 [data-screen="phone"] #pause { display: grid; z-index: 3; }
@@ -203,7 +203,7 @@ body.in-garage #phone { display: none; }
 #pizza-run.over :is(#pizza-bar, #pizza-arrow) { visibility: hidden; }
 #pizza-run.over > div { transform: scale(1.6) translateX(88px); }
 #pizza-run.cold img { filter: sepia(1) saturate(2) hue-rotate(165deg) brightness(1.05) drop-shadow(0 0 6px #9fd8ff); }
-.pizza-text { position: fixed; margin: 0; top: calc(var(--top) + 166px); left: calc(var(--right) + 204px); right: calc(var(--right) + 204px); display: none; text-align: center; font-size: min(30px, 6.8vh); font-weight: 800; color: #fff; text-shadow: 0 2px 8px #000c, 0 0 2px #000; pointer-events: none; }
+.pizza-text { position: fixed; margin: 0; top: calc(var(--top) + 166px); left: calc(var(--right) + 204px); right: calc(var(--right) + 204px); display: none; text-align: center; font-size: min(30px, calc(var(--vh) * 6.8)); font-weight: 800; color: #fff; text-shadow: 0 2px 8px #000c, 0 0 2px #000; pointer-events: none; }
 [data-screen="playing"] .pizza-text.on { display: block; }
 /* The one who waits: the pizza over their head. */
 #pizza-head { position: fixed; left: 0; top: 0; width: 46px; height: 46px; margin: -46px 0 0 -23px; display: none; pointer-events: none; }

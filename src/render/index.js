@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { bodyOf } from '../state.js';
+import { gameSize, onResize } from '../ui/turn.js';
 import { loadAssets } from './assets.js';
 import { createBlocks } from './blocks.js';
 import { createFollowCamera } from './camera.js';
@@ -87,16 +88,17 @@ export async function createView({ canvas, city, world, state, quality, person: 
 
   function resize() {
     const ratio = Math.min(window.devicePixelRatio, quality.pixelRatio);
+    const { width, height } = gameSize();
     renderer.setPixelRatio(ratio);
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setSize(width, height, false);
     bloom?.setPixelRatio(ratio);
-    bloom?.setSize(window.innerWidth, window.innerHeight);
-    effects.setHeight(window.innerHeight * ratio * 0.87);
-    shots.setHeight(window.innerHeight * ratio * 0.87);
-    camera.aspect = window.innerWidth / window.innerHeight;
+    bloom?.setSize(width, height);
+    effects.setHeight(height * ratio * 0.87);
+    shots.setHeight(height * ratio * 0.87);
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener('resize', resize);
+  onResize(resize);
 
   // Takes over the level and pixel ratio from the quality object.
   function applyQuality() {
@@ -166,14 +168,15 @@ export async function createView({ canvas, city, world, state, quality, person: 
       if (bloom) bloom.render();
       else renderer.render(scene, camera);
     },
-    // Where something is on the screen, in CSS pixels. wide: its width in meters
+    // Where something is on the screen, in CSS pixels of the game. wide: its width in meters
     locate(thing, wide, out) {
       const far = seen.set(thing.x, thing.y, thing.z).distanceTo(camera.position);
       seen.project(camera);
       out.seen = seen.z < 1 && Math.abs(seen.x) < 1 && Math.abs(seen.y) < 1;
-      out.x = ((seen.x + 1) / 2) * window.innerWidth;
-      out.y = ((1 - seen.y) / 2) * window.innerHeight;
-      out.size = (wide / far) * camera.projectionMatrix.elements[5] * window.innerHeight * 0.5;
+      const { width, height } = gameSize();
+      out.x = ((seen.x + 1) / 2) * width;
+      out.y = ((1 - seen.y) / 2) * height;
+      out.size = (wide / far) * camera.projectionMatrix.elements[5] * height * 0.5;
       return out;
     },
     // Changes the person on foot. Resolves when the new one can be seen.

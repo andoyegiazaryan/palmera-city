@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { gamePoint } from './turn.js';
 
 const PEDALS = ['gas', 'brake', 'fire'];     // held down
 const TAPS = { exit: 'actions', action: 'actions', jump: 'jumps', swap: 'swaps' };      // counted, so a short tap is never lost
@@ -64,16 +65,16 @@ export function createControls(input) {
   zone.addEventListener('pointerdown', (e) => {
     if (finger !== null) return;
     finger = e.pointerId;
-    start = point = { x: e.clientX, y: e.clientY };
+    start = point = gamePoint(e);
     zone.setPointerCapture(finger);
     base.classList.add('active');
-    base.style.left = `${e.clientX}px`;
-    base.style.top = `${e.clientY}px`;
+    base.style.left = `${start.x}px`;
+    base.style.top = `${start.y}px`;
     update();
   });
   zone.addEventListener('pointermove', (e) => {
     if (e.pointerId !== finger) return;
-    point = { x: e.clientX, y: e.clientY };
+    point = gamePoint(e);
     update();
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, endSteer);
@@ -83,13 +84,14 @@ export function createControls(input) {
   view.addEventListener('pointerdown', (e) => {
     if (looking !== null) return;
     looking = e.pointerId;
-    lookX = e.clientX;
+    lookX = gamePoint(e).x;
     view.setPointerCapture(looking);
   });
   view.addEventListener('pointermove', (e) => {
     if (e.pointerId !== looking) return;
-    input.turned += e.clientX - lookX;
-    lookX = e.clientX;
+    const { x } = gamePoint(e);
+    input.turned += x - lookX;
+    lookX = x;
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     view.addEventListener(type, (e) => { if (e.pointerId === looking) looking = null; });
@@ -97,11 +99,12 @@ export function createControls(input) {
 
   // Dragging from the shoot button turns the camera too, so one thumb can do both.
   let fireX = 0;
-  buttons.fire.addEventListener('pointerdown', (e) => { if (held.fire.size === 0) fireX = e.clientX; input.fires++; });
+  buttons.fire.addEventListener('pointerdown', (e) => { if (held.fire.size === 0) fireX = gamePoint(e).x; input.fires++; });
   buttons.fire.addEventListener('pointermove', (e) => {
     if (!held.fire.has(e.pointerId) || held.fire.values().next().value !== e.pointerId) return;
-    input.turned += e.clientX - fireX;
-    fireX = e.clientX;
+    const { x } = gamePoint(e);
+    input.turned += x - fireX;
+    fireX = x;
   });
 
   for (const [name, el] of Object.entries(buttons)) {
@@ -138,7 +141,7 @@ export function createControls(input) {
       if (finger !== null) start = point;
       update();
     },
-    // Lets go of everything: on pause, phone calls and app switches.
+    // Lets go of everything: on pause, phone calls, app switches and when the picture turns.
     release() {
       letGo();
       keys.clear();

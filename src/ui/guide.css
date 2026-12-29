@@ -18,7 +18,7 @@
 #home-add .badge { fill: var(--yellow); stroke: none; }
 #home-add .plus { stroke: var(--ink); stroke-width: 2.2; }
 
-/* Above the start screen and above "rotate your phone": it is also read with the phone upright. */
+/* Above the start screen. */
 #guide {
   position: fixed;
   inset: 0;
@@ -127,14 +127,23 @@
   -webkit-touch-callout: default;
 }
 
-/* Upright phone: the title on its own line, one card under the other, the icons beside the text. */
+/* Upright phone: here the game is turned (style.css), but not the guide. Somebody reads it and then taps Safari's own
+   upright buttons, so it is turned back. The title is on its own line, one card under the other, the icons beside the
+   text. */
 @media (orientation: portrait) {
-  #guide { padding-top: max(14px, env(safe-area-inset-top)); }
+  #guide {
+    inset: 0 auto auto 0;
+    width: 100cqw;
+    height: 100cqh;
+    transform-origin: 0 0;
+    transform: translateY(100cqw) rotate(-90deg);
+    padding-top: max(14px, var(--notch-top));
+  }
   #guide header { flex-wrap: wrap; padding: 0 16px 10px; }
   #guide h2 { flex: 1 0 calc(100% - 62px); order: 0; font-size: 22px; }
   #guide-close { order: 1; }
   #guide .systems { order: 2; }
-  #guide .cards { padding: 2px 16px max(18px, env(safe-area-inset-bottom)); }
+  #guide .cards { padding: 2px 16px max(18px, var(--notch-bottom)); }
   #guide ol { grid-template-columns: 1fr; }
   #guide li { flex-direction: row; gap: 12px; padding: 12px; }
   #guide .picture { flex: none; flex-direction: column; gap: 6px; width: 60px; }

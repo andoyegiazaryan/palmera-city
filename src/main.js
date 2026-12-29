@@ -20,6 +20,7 @@ import { createMap } from './ui/map.js';
 import { createPhone } from './ui/phone.js';
 import { createMissionUi } from './ui/mission.js';
 import { createScreens } from './ui/screens.js';
+import { onResize, onTurn } from './ui/turn.js';
 import { checkForUpdate } from './update.js';
 
 watchErrors(window);
@@ -35,7 +36,6 @@ setLanguage(language);
 
 const SETTINGS = ['auto', 'standard', 'high'];
 const version = document.querySelector('meta[name="version"]').content;
-const portrait = matchMedia('(orientation: portrait)');
 const canvas = document.getElementById('view');
 const input = createInput();
 const state = createState(city);
@@ -163,6 +163,11 @@ function loadView() {
       if (person !== first) view.setPerson(person).catch((error) => reportError(error?.message ?? error));
       // The first picture prepares all shaders, before the player starts.
       view.draw(state, 1, 0);
+      // A new size empties the picture. While the game stands still it is drawn again, and so is the full map.
+      onResize(() => {
+        if (screen !== 'playing') view.draw(state, 1, 0);
+        if (screen === 'paused') map.full(state);
+      });
       screens.waiting(false);
       requestAnimationFrame(frame);
       if (wantsPlay) go('playing');
@@ -238,7 +243,8 @@ window.addEventListener('pagehide', () => { pauseIfPlaying(); progress.write(); 
 window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) progress.write(); });
 // Once, after the first tap: please do not throw the saved game away. Nothing changes when the answer is no.
 document.addEventListener('pointerup', () => { navigator.storage?.persist?.()?.catch(() => {}); }, { once: true });
-portrait.addEventListener('change', () => { if (portrait.matches) pauseIfPlaying(); });
+// Turning the phone does not stop the game. The buttons move under the thumbs, so they are let go of.
+onTurn(() => controls.release());
 canvas.addEventListener('webglcontextlost', reload);
 
 // Safari ignores user-scalable=no, so stop its own gestures here.

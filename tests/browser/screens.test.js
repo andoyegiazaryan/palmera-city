@@ -14,7 +14,7 @@ const cutTexts = () => [...document.querySelectorAll('button, h1, h2, p, #versio
 describe('screens', { concurrency: 3 }, () => {
 
 for (const lang of ['hy', 'ru', 'en']) {
-  test(`start, pause and rotate screens: ${lang}`, async () => {
+  test(`start and pause screens: ${lang}`, async () => {
     const { page, errors, close } = await open({ query: `?lang=${lang}` });
     try {
       assert.equal(await page.evaluate(() => document.documentElement.lang), lang);
@@ -27,11 +27,6 @@ for (const lang of ['hy', 'ru', 'en']) {
       await page.waitForSelector('#continue', { state: 'visible' });
       await page.screenshot({ path: `${SHOTS}pause-${lang}.png` });
       assert.deepEqual(await page.evaluate(cutTexts), []);
-      await page.tap('#continue');
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForSelector('#rotate', { state: 'visible' });
-      await page.waitForSelector('body[data-screen="paused"]', { timeout: 3000 });
-      await page.screenshot({ path: `${SHOTS}rotate-${lang}.png` });
       assert.deepEqual(errors, []);
     } finally { await close(); }
   });

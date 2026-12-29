@@ -1,6 +1,5 @@
 export default {
   play: 'Խաղալ',
-  rotate: 'Պտտիր հեռախոսը',
   pause: 'Դադար',
   continue: 'Շարունակել',
   language: 'Լեզու',

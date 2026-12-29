@@ -1,6 +1,5 @@
 export default {
   play: 'Играть',
-  rotate: 'Поверни телефон',
   pause: 'Пауза',
   continue: 'Продолжить',
   language: 'Язык',
