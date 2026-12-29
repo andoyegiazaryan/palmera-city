@@ -58,6 +58,13 @@ html, body {
   body { inset: 0 auto auto 100%; width: var(--wide); height: var(--high); transform-origin: 0 0; transform: rotate(90deg); }
 }
 
+/* Opened from its icon, upright on an iPhone: with the root fixed to the edges, iOS lays out a page that is as much
+   shorter than the screen as the status bar is high, and nothing below it is drawn or can be touched. A root that is
+   not fixed, as high as 100vh, gets the whole screen. In Safari this would reach under its bars, so only here. */
+@media (orientation: portrait) and (display-mode: standalone), (orientation: portrait) and (display-mode: fullscreen) {
+  html { position: static; height: 100vh; }
+}
+
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; touch-action: none; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--sky); outline-offset: 4px; }
 [hidden] { display: none !important; }

@@ -1,7 +1,7 @@
 // The turned picture on an upright phone, see src/ui/turn.js: it fills the screen, fingers land where they touch, the
 // phone can be turned at any time, and nothing important is under the notch or the home bar. Nothing here depends on
 // how fast the computer is: the tests wait for the thing itself. A real phone can differ: WebKit on a computer has no
-// bars of its own, no status bar and no real fingers.
+// bars of its own, no status bar, no Home Screen and no real fingers.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { NOTCH, open, SHOTS, UPRIGHT } from './helpers.js';
@@ -68,8 +68,40 @@ const cutTexts = () => [...document.querySelectorAll('button, h1, h2, p, #versio
     return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || el.scrollWidth > el.clientWidth + 1;
   }).map((el) => el.id || el.textContent);
 
+// Opened from its icon, upright on an iPhone, iOS lays out a root that is fixed to the edges shorter than the screen by
+// the status bar, and draws nothing below it. A computer cannot open a page from an icon and does not do this, so both
+// are imitated: the rules for an app are made to hold, and the root is told to end 48 px higher, which only a fixed
+// one obeys.
+const fromIconOnAnIphone = (page) => page.route('**/src/ui/style.css', async (route) => {
+  const response = await route.fetch();
+  const rules = (await response.text()).replace(/\(display-mode: (standalone|fullscreen)\)/g, '(min-width: 1px)');
+  await route.fulfill({ response, body: `${rules}\n@media (orientation: portrait) { html { bottom: 48px; } }\n` });
+});
+
 // Each test has its own browser, so they can run side by side.
 describe('the turned picture', { concurrency: 2 }, () => {
+
+test('opened from its icon on an iPhone, the game reaches the bottom of the screen', LIMIT, async () => {
+  const { page, errors, close } = await game({ query: query(), viewport: APP, notch: APP.notch, before: fromIconOnAnIphone });
+  try {
+    const found = await page.evaluate(() => {
+      const canvas = document.getElementById('view');
+      return {
+        imitated: getComputedStyle(document.documentElement).bottom,
+        game: [canvas.clientWidth, canvas.clientHeight],
+        lowest: Math.round(document.body.getBoundingClientRect().bottom),
+        touchable: Boolean(document.elementFromPoint(innerWidth / 2, innerHeight - 1)?.closest('body')),
+      };
+    });
+    assert.deepEqual(found, { imitated: '48px', game: [APP.height, APP.width], lowest: APP.height, touchable: true });
+    // The right side of the game, down on the phone, still keeps clear of the home bar.
+    const [gas] = await boxes(page, ['#gas']);
+    assert.ok(gas.bottom <= APP.height - 34 && gas.bottom > APP.height - 90, `gas ends at ${gas.bottom}`);
+    assert.equal(await touch(page, 'pointerdown', 1, await middle(page, '#gas')), 'gas');
+    assert.equal((await input(page)).gas, true);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
 
 for (const size of SIZES) {
   test(`${size.name} (${size.width}x${size.height}): the game is turned, fills the screen and draws as many pixels`, LIMIT, async () => {
@@ -85,12 +117,13 @@ for (const size of SIZES) {
           drawn: [canvas.width, canvas.height],
           aspect: window.__game.view.camera.aspect.toFixed(4),
           scrolls: [root.scrollWidth > root.clientWidth, root.scrollHeight > root.clientHeight],
+          root: getComputedStyle(root).position,           // in a browser tab it stays fixed, under no bar
         };
       });
       const { width, height } = size;
       assert.deepEqual(found, {
         page: [0, 0, width, height], game: [height, width], drawn: [height * 2, width * 2],
-        aspect: (height / width).toFixed(4), scrolls: [false, false],
+        aspect: (height / width).toFixed(4), scrolls: [false, false], root: 'fixed',
       });
       // The top of the game is at the right edge of the phone, its left at the top of the phone.
       const [pause] = await boxes(page, ['#pause']);
