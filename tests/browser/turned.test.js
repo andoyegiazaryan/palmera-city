@@ -400,6 +400,30 @@ for (const lang of ['hy', 'ru', 'en']) {
         const [update] = await boxes(page, ['#start .update']);
         const circle = await page.$eval('#play .track', (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
         assert.ok(update.right <= circle.left || circle.right <= update.left || update.bottom <= circle.top || circle.bottom <= update.top, 'the update button lies on Play');
+        // While the city loads, and when it could not.
+        await page.evaluate(() => {
+          const play = document.getElementById('play');
+          play.style.setProperty('--progress', '0.6');
+          play.classList.add('waiting');
+          document.getElementById('load-error').hidden = false;
+          document.querySelector('#start .update').hidden = true;
+        });
+        await shot('loading');
+        await page.evaluate(() => {
+          document.getElementById('play').classList.remove('waiting');
+          document.getElementById('load-error').hidden = true;
+        });
+        // The guide stays upright: its texts run across the phone and none is wider than its card.
+        await page.tap('#home-add');
+        for (const system of ['ios', 'android']) {
+          await page.tap(`[data-system="${system}"]`);
+          await page.screenshot({ path: `${SHOTS}upright-guide-${system}-${size.width}-${lang}.png` });
+          assert.deepEqual(await page.$$eval(`#guide h2, #guide button, #guide-${system} p, #guide-${system} .name`, (list) => list
+            .filter((el) => el.getClientRects().length)
+            .filter((el) => { const r = el.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0; })
+            .map((el) => el.id || el.textContent)), [], system);
+        }
+        await page.tap('#guide-close');
         await page.tap('#play');
         await on(page, 'playing');
         await page.waitForTimeout(800);
@@ -420,6 +444,13 @@ for (const lang of ['hy', 'ru', 'en']) {
         await page.tap('#credits-open');
         await shot('credits');
         await page.tap('#credits-open');
+        // Holding the version number opens the panel for the owner.
+        await touch(page, 'pointerdown', 6, await middle(page, '#version'));
+        await page.waitForSelector('#debug', { state: 'visible' });
+        await touch(page, 'pointerup', 6, await middle(page, '#version'));
+        assert.match(await page.textContent('#debug'), new RegExp(`game: ${size.height} x ${size.width}, turned`));
+        await page.screenshot({ path: `${SHOTS}upright-debug-${size.width}-${lang}.png` });
+        await page.tap('#debug');
         await page.tap('#continue');
         for (const id of ['banner', 'caught', 'pizza-start', 'pizza-done', 'pizza-late']) {
           await page.evaluate((id) => {
