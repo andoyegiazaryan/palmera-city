@@ -170,7 +170,7 @@ describe('finding the secrets', () => {
   test('from below the house is a wall on every side, and so is the high side of the ramp', () => {
     const tries = [
       [roof.x - 20, roof.z, EAST], [roof.x, roof.z - 20, SOUTH], [roof.x, roof.z + 20, NORTH],
-      [roof.ramp.x - 4, roof.z + 12, NORTH], [roof.ramp.x + 4, roof.z + 12, NORTH], [roof.ramp.x - 4, roof.z - 8, SOUTH],
+      ...[-9, -4, 0, 2, 5].flatMap((dx) => [[roof.ramp.x + dx, roof.z + 12, NORTH], [roof.ramp.x + dx, roof.z - 8, SOUTH]]),
     ];
     for (const [x, z, heading] of tries) {
       for (const type of ['sports', 'truck']) {
@@ -178,9 +178,35 @@ describe('finding the secrets', () => {
         g.input.gas = true;
         let high = 0;
         run(g, 3, () => { high = Math.max(high, g.car.y); assert.ok(!inHouse(g.car)); });
-        // The low end of the ramp is open from the sides: there it is no higher than a jump of wood.
-        assert.ok(high < 1.5, `${type} from ${x} ${z}: came up to ${high}`);
+        // Only the low end of the ramp is open from the sides: there it is no higher than a jump of wood.
+        assert.ok(high < 0.5, `${type} from ${x} ${z}: came up to ${high}`);
       }
+    }
+  });
+
+  test('driving off a side of the ramp drops the car to the ground, outside the wall', () => {
+    for (const dx of [-8, -3, 2, 7]) {
+      for (const [heading, speed] of [[NORTH, 2], [SOUTH, 2], [NORTH, 10], [SOUTH, 10]]) {
+        const x = roof.ramp.x + dx;
+        const g = game(x, roof.z, heading);
+        put(g, g.car, x, roof.z, heading, world.groundHeight(x, roof.z));
+        const where = `at ${x}, heading ${heading.toFixed(1)}, ${speed} m/s`;
+        const from = g.car.y;
+        run(g, 6, () => { g.input.gas = Math.abs(g.car.vz) < speed && Math.abs(g.car.z - roof.z) < 6; assert.ok(!inHouse(g.car), where); assert.ok(g.car.y < from + 0.3, `${where}: up to ${g.car.y}`); });
+        g.input.gas = false;
+        assert.ok(g.car.y < curb + 0.1, `${where}: still at ${g.car.y}`);
+        assert.ok(deep(g.car) < 0.05, `${where}: ${deep(g.car)}`);
+        assert.equal(g.car.rescues, 0);
+      }
+    }
+  });
+
+  test('on foot the side of the ramp is a wall too', () => {
+    for (const dx of [-9, -3, 3]) {
+      const g = game();
+      onFoot(g, roof.ramp.x + dx, roof.z + 6, NORTH);
+      walk(g, 3, NORTH, () => { assert.ok(g.player.y < curb + 0.1, `${dx}: up to ${g.player.y}`); });
+      assert.ok(g.player.z > roof.z + roof.ramp.w / 2, `${dx}: ${g.player.z}`);
     }
   });
 

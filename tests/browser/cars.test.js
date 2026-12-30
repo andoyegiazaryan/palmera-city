@@ -61,10 +61,11 @@ describe('cars', { concurrency: 3 }, () => {
         };
       });
       const mixed = ['sedan', 'van', 'police', 'limo', 'pickup'];
-      await fill(19, mixed);
+      await fill(20, mixed);
       await until(page, (types) => types.every((type) => window.__game.view.fleet.ready[type]), mixed);
       const some = await drawn();
-      assert.deepEqual({ ...some, room: 0 }, { error: 0, cars: 19, shadows: 19, room: 0, over: 0 });
+      // One of the cars is the golden car in its alley, out of view: it is not drawn.
+      assert.deepEqual({ ...some, room: 0 }, { error: 0, cars: 20, shadows: 19, room: 0, over: 0 });
       await page.screenshot({ path: `${SHOTS}test-many-cars.png` });
       // Far more than there can be, most of them police cars: the ones that fit keep their shadow.
       await fill(46, ['police']);

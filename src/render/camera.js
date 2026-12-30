@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { ROOF_STEP } from '../sim/collision.js';
 import { carType, giantType, scaleOf, typeOf } from '../sim/types.js';
 
 const STEP = 0.12;             // small enough not to cut a corner
@@ -37,7 +38,7 @@ export function createFollowCamera(world) {
 
   // How far the camera can go back before it reaches a building.
   // blocked: in a fight also walls, trees and cars keep it closer.
-  // y: how high he is: a house with a roof under him is not in the way.
+  // y: how high he is, or lower: a house with a roof under him is not in the way.
   function freeDistance(x, z, sin, cos, wanted, space, blocked, y) {
     for (let d = 0; ; d = Math.min(wanted, d + STEP)) {
       if (world.inBuilding(x - sin * d, z - cos * d, space, y) || (blocked && d > 0.5 && blocked(x - sin * d, z - cos * d))) return Math.max(0, d - STEP);
@@ -50,7 +51,8 @@ export function createFollowCamera(world) {
   function place(position, from, wanted, space, dt, up, side, ahead, lookHeight, blocked, near = 0, over = 0) {
     const sin = Math.sin(from);
     const cos = Math.cos(from);
-    const free = freeDistance(position.x, position.z, sin, cos, wanted, space, blocked, position.y);
+    // Over a house the camera has to be clearly above its roof too, also while it follows a jump a little late.
+    const free = freeDistance(position.x, position.z, sin, cos, wanted, space, blocked, Math.min(position.y, height + up - ROOF_STEP - 0.3));
     room = free < room ? free : room + (free - room) * Math.min(1, dt * 3);
     camera.position.set(position.x - sin * room, height + up + (wanted - room) * side, position.z - cos * room);
     if (room < near) camera.position.y = Math.max(camera.position.y, height + over);

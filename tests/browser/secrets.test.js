@@ -137,7 +137,7 @@ describe('secrets', { concurrency: 1 }, () => {
       const result = await page.evaluate(async () => {
         const from = (path) => import(new URL(path, document.baseURI).href);
         const src = document.querySelector('script[src$="main.js"]').getAttribute('src').replace('main.js', '');
-        const [{ createFollowCamera }, { createWorld }, { city }, { createCar }] = await Promise.all(['render/camera.js', 'sim/world.js', 'data/city.js', 'state.js'].map((f) => from(`${src}${f}`)));
+        const [{ createFollowCamera }, { createWorld }, { city }, { createCar }, { config }] = await Promise.all(['render/camera.js', 'sim/world.js', 'data/city.js', 'state.js', 'config.js'].map((f) => from(`${src}${f}`)));
         const world = createWorld(city);
         const { roof, tunnel } = city.secrets;
         const places = [];
@@ -161,8 +161,25 @@ describe('secrets', { concurrency: 1 }, () => {
               const what = `${type ?? 'on foot'}${grow ? ' giant' : ''} at ${place.x.toFixed(0)}, ${place.y.toFixed(1)}, ${place.z.toFixed(0)}, heading ${heading.toFixed(1)}: camera ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`;
               count++;
               if (!Number.isFinite(x + y + z)) bad.push(`broken: ${what}`);
-              else if (world.inBuilding(x, z, 0.2, y)) bad.push(`in a house or a wall: ${what}`);
+              else if (world.inBuilding(x, z, 0.2, y - 0.65)) bad.push(`in a house or a wall: ${what}`);
               else if (world.hideout(place) === 'tunnel' && y > tunnel.ceil) bad.push(`over the tunnel: ${what}`);
+            }
+          }
+        }
+        // Super jumps on foot beside the house: the camera follows him up and down, a little late.
+        const up = config.cheats.jump.foot;
+        for (let z = roof.z - roof.d / 2 - 1; z <= roof.z + roof.d / 2 + 1; z += 2) {
+          for (const x of [roof.x - roof.w / 2 - 1, roof.x + roof.w / 2 + 1]) {
+            for (let a = 0; a < 8; a++) {
+              const heading = a * (Math.PI / 4);
+              const follow = createFollowCamera(world);
+              for (let time = 0; time < (2 * up) / config.walker.gravity; time += 1 / 30) {
+                const place = { x, y: 0.14 + up * time - (config.walker.gravity * time * time) / 2, z };
+                follow.walk(place, heading, 1 / 30);
+                const c = follow.camera.position;
+                count++;
+                if (world.inBuilding(c.x, c.z, 0.2, c.y - 0.65)) bad.push(`jumping at ${x}, ${z.toFixed(0)}, ${place.y.toFixed(1)}: camera ${c.x.toFixed(1)}, ${c.y.toFixed(1)}, ${c.z.toFixed(1)}`);
+              }
             }
           }
         }

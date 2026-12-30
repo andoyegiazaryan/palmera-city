@@ -142,7 +142,7 @@ describe('walking', { concurrency: 3 }, () => {
           const check = (follow, how) => {
             const { position } = follow.camera;
             count[how]++;
-            const wrong = !Number.isFinite(position.x + position.y + position.z) ? 'broken' : world.inBuilding(position.x, position.z, 0.25) ? 'building' : inCar(position) ? 'car' : null;
+            const wrong = !Number.isFinite(position.x + position.y + position.z) ? 'broken' : world.inBuilding(position.x, position.z, 0.25, position.y - 0.65) ? 'building' : inCar(position) ? 'car' : null;
             if (!wrong) return;
             const key = `${how}: ${wrong}`;
             bad[key] ??= { n: 0, at: `${car.x.toFixed(1)}, ${car.z.toFixed(1)}, grow ${car.grow}, camera ${position.x.toFixed(1)} ${position.y.toFixed(1)} ${position.z.toFixed(1)}` };

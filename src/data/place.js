@@ -185,11 +185,21 @@ function solidsOf(piece) {
   };
   // Sides and back of a ramp. Cars on the ramp pass over them.
   const rampSides = (r) => {
-    const at = (across, along, w, d) => ({
+    const at = (across, along, w, d, top = r.h) => ({
       x: r.x + Math.cos(r.angle) * across + Math.sin(r.angle) * along, z: r.z - Math.sin(r.angle) * across + Math.cos(r.angle) * along,
-      w, d, angle: r.angle, top: r.h,
+      w, d, angle: r.angle, top,
     });
-    return [at(0, r.d / 2 - 0.1, r.w, 0.2), at(-r.w / 2 + 0.1, r.d / 4, 0.2, r.d / 2), at(r.w / 2 - 0.1, r.d / 4, 0.2, r.d / 2)];
+    if (!r.deck) return [at(0, r.d / 2 - 0.1, r.w, 0.2), at(-r.w / 2 + 0.1, r.d / 4, 0.2, r.d / 2), at(r.w / 2 - 0.1, r.d / 4, 0.2, r.d / 2)];
+    // The long ramp to the roof is much higher: its sides are walls in short steps, each as high as the ramp is
+    // there. The low end stays open, like the edge of a jump ramp. It has no back: the house is there.
+    const steps = 10;
+    const long = r.d / steps;
+    const sides = [];
+    for (let i = 0; i < steps; i++) {
+      if ((r.h * i) / steps < 1.2) continue;
+      for (const side of [-1, 1]) sides.push(at(side * (r.w / 2 - 0.1), -r.d / 2 + (i + 0.5) * long, 0.2, long, (r.h * (i + 0.5)) / steps));
+    }
+    return sides;
   };
   return [
     // roof: the house is no wall for somebody who stands on it, see sim/collision.js.
