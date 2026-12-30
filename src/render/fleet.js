@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { PAINTS } from '../data/cars.js';
+import { GOLDEN } from '../data/secrets.js';
 import { carType, scaleOf, typeOf } from '../sim/types.js';
 import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
@@ -16,15 +17,26 @@ const RETRY = 5000;                          // milliseconds until a car that co
 const VIEW = Math.cos(1.12);
 const lerp = THREE.MathUtils.lerp;
 
+// The gold paint is metal: it mirrors the sky.
+const GOLD = PAINTS[GOLDEN.paint].map((v) => v.toFixed(4)).join(', ');
+
 // The color of a vertex says where the paint is (red), and how open it is to the sky (green).
 function carMaterial(textures, options) {
   const material = new THREE.MeshStandardMaterial({ map: textures.color, roughnessMap: textures.data, metalnessMap: textures.data, metalness: 1, roughness: 1, ...options });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 color;\nvarying float vSky;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = mix( vec3( 1.0 ), vColor.rgb, color.r );\nvSky = color.g;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 color;\nvarying float vSky;\nvarying float vGold;')
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        vColor.rgb = mix( vec3( 1.0 ), vColor.rgb, color.r );
+        vSky = color.g;
+        vGold = 0.0;
+        #ifdef USE_INSTANCING_COLOR
+          vGold = color.r * ( 1.0 - step( 0.01, distance( instanceColor.rgb, vec3( ${GOLD} ) ) ) );
+        #endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vSky;')
+      .replace('#include <common>', '#include <common>\nvarying float vSky;\nvarying float vGold;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, 0.24, vGold );')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix( metalnessFactor, 1.0, vGold );')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vSky;\nreflectedLight.indirectSpecular *= vSky;');
     addLamps(shader);
   };

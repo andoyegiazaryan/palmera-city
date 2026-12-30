@@ -74,7 +74,7 @@ export function stepCar(car, input, world, dt) {
 // The car follows the ground, and flies when the ground drops away under it.
 function moveUpDown(car, world, dt) {
   const c = typeOf(car);
-  const ground = world.groundHeight(car.x, car.z);
+  const ground = world.carGround(car, c.circles);
   if (!car.air && car.y - ground > c.leaveGround) {
     car.air = true;
     car.vy = Math.min(c.maxLift, Math.max(0, car.climb));
@@ -91,12 +91,21 @@ function moveUpDown(car, world, dt) {
       car.air = false;
       car.hop = false;
     }
+    underCeiling(car, c, world);
     return;
   }
   const before = car.y;
   const slope = world.onRamp(car.x, car.z);
   car.y = slope ? ground : car.y + (ground - car.y) * Math.min(1, c.heightRate * dt);
   car.climb = slope ? mix(car.climb, (car.y - before) / dt, 0.4) : 0;
+}
+
+// A jump in the tunnel ends at its roof.
+function underCeiling(car, c, world) {
+  const most = world.ceiling(car.x, car.z) - c.height - 0.05;
+  if (car.y <= most) return;
+  car.y = most;
+  car.vy = Math.min(0, car.vy);
 }
 
 // Pressing gas without moving for 3 seconds puts the car back on the nearest road.
@@ -121,7 +130,7 @@ function collide(car, world, dt) {
       const at = c.circles[i];
       const x = car.x + sin * at;
       const z = car.z + cos * at;
-      const height = Math.max(car.y, world.groundHeight(x, z));
+      const height = world.wallHeight(car, x, z);
       // After a jump by code it flies over walls and hedges that end below it.
       if (!findDeepest(world.grid, x, z, c.radius, contact, height, car.hop ? car.y : -1)) continue;
       touched = true;

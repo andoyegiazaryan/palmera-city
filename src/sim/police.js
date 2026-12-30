@@ -196,7 +196,7 @@ function watch(state, unit, i, world, dt, act) {
   unit.look -= dt;
   if (unit.look <= 0) {
     unit.look = c.look[Math.max(0, chaos.stars - 1)];
-    unit.sees = chase && canSee(world, car, body);
+    unit.sees = chase && !state.hideout && canSee(world, car, body);
     if (unit.sees) report(police, body);
   }
   // It waits where it saw him. When he is not there any more, it searches around. After an escape it drives on.

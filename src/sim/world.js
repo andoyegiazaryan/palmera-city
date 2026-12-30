@@ -8,12 +8,13 @@ import { offerPizza, stepMission } from './mission.js';
 import { createRoute } from './route.js';
 import { PIER, onPier } from '../data/landmarks.js';
 import { shapeDistance } from '../data/shape.js';
-import { createGrid, createLookup, findDeepest } from './collision.js';
+import { ROOF_STEP, createGrid, createLookup, findDeepest } from './collision.js';
 import { stepCombat } from './combat.js';
 import { stepDrones, stepPoliceDrones } from './drones.js';
 import { createPaths } from './paths.js';
 import { stepPeople } from './people.js';
 import { stepPlayer } from './player.js';
+import { stepSecrets, where } from './secrets.js';
 import { drivePolice, placePolice, stepPolice } from './police.js';
 import { stepCar } from './car.js';
 import { stepCrashes } from './crash.js';
@@ -107,6 +108,16 @@ export function createWorld(city) {
 
   const pushWalker = (x, z, radius, feet) => (findDeepest(grid, x, z, radius, push, feet, feet) ? push : null);
 
+  // The roof that one can stand on, and the tunnel, see data/secrets.js. Without them nothing changes.
+  const { roof = null, tunnel = null } = city.secrets ?? {};
+  const overRoof = (x, z) => roof !== null && Math.abs(x - roof.x) <= roof.w / 2 && Math.abs(z - roof.z) <= roof.d / 2;
+  const upThere = (y) => roof !== null && y !== undefined && y >= roof.y - ROOF_STEP;
+  const inTunnel = (x, z) => tunnel !== null && x > tunnel.x0 && x < tunnel.x1 && z > tunnel.z0 && z < tunnel.z1;
+  // y: how high the one who asks is. Only for him on the roof the roof is the ground.
+  const groundHeight = (x, z, y) => (upThere(y) && overRoof(x, z) ? roof.y : flat(x, z) + hill(x, z) + Math.max(0, ramp(x, z)));
+  // On the upper half of the ramp a car is as good as on the roof: its front may already be over the house.
+  const lifted = (car) => upThere(car.y) || (roof !== null && car.y > roof.y / 2 && rampHeight(roof.ramp, car.x, car.z) >= 0);
+
   return {
     size: city.size,
     grid,
@@ -117,7 +128,25 @@ export function createWorld(city) {
     pizza: city.pizza ?? null,
     route: createRoute(streets),
     hill,
-    groundHeight: (x, z) => flat(x, z) + hill(x, z) + Math.max(0, ramp(x, z)),
+    groundHeight,
+    secrets: city.secrets ?? null,
+    roof,
+    tunnel,
+    // The ground under a car. On the roof it stays up as long as one of its bumper circles is over the roof, so
+    // it does not dive into the house as it drives over the edge.
+    carGround(car, circles) {
+      const ground = groundHeight(car.x, car.z, car.y);
+      if (!upThere(car.y) || ramp(car.x, car.z) >= 0) return ground;
+      const [sin, cos] = [Math.sin(car.heading), Math.cos(car.heading)];
+      for (let i = 0; i < circles.length; i++) if (overRoof(car.x + sin * circles[i], car.z + cos * circles[i])) return roof.y;
+      return ground;
+    },
+    // How high a part of a car at this point is, for walls.
+    wallHeight: (car, x, z) => (lifted(car) ? Math.max(car.y, roof.y) : Math.max(car.y, groundHeight(x, z, car.y))),
+    // What is over the head here: the roof of the tunnel.
+    ceiling: (x, z) => (inTunnel(x, z) ? tunnel.ceil : Infinity),
+    // Which hiding place this is: 'roof', 'tunnel' or null. Nobody finds him there.
+    hideout: (body) => (upThere(body.y) && overRoof(body.x, body.z) ? 'roof' : inTunnel(body.x, body.z) && body.y < tunnel.ceil ? 'tunnel' : null),
     // On slopes the car follows the ground exactly, not softly as over a curb.
     onRamp: (x, z) => ramp(x, z) >= 0 || hill(x, z) > 0.001,
     onBeach,
@@ -140,7 +169,7 @@ export function createWorld(city) {
     // Writes the push that frees somebody on foot, or returns null. feet: height of the feet
     pushWalker,
     // True when a building is at this point. Used by the camera.
-    inBuilding: (x, z, radius) => findDeepest(tall, x, z, radius, spot, 0),
+    inBuilding: (x, z, radius, y = 0) => findDeepest(tall, x, z, radius, spot, y),
 
     // The nearest free place on a road, in the right-hand lane that fits the direction best.
     nearestRoad(x, z, heading) {
@@ -187,6 +216,7 @@ function pedalsOf(state, car, input, world, dt) {
 
 export function stepWorld(state, input, world, dt) {
   state.time += dt;
+  state.hideout = where(state, world);                   // first: police, drones and the thief ask for it
   if (state.chaos.held) input = Object.assign(still, input, { moveX: 0, moveY: 0, gas: false, brake: false, fire: false });
   input = stillDown(state, input);
   stepGarage(state, input, world, dt);                  // before the players: it takes over the button
@@ -204,6 +234,7 @@ export function stepWorld(state, input, world, dt) {
   stepPoliceDrones(state, input, world, dt);
   stepThief(state, input, world, dt);
   stepCombat(state, input, world, dt);
+  stepSecrets(state, world);
   stepCoins(state);
   stepChaos(state, dt);
   stepCaught(state, world, dt);

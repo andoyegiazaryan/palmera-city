@@ -17,6 +17,8 @@ export default {
   personBoy: 'Տղա',
   escaped: 'Փախուստը հաջողվեց',
   caught: 'Ոստիկանությունը բռնեց',
+  secretFound: 'Գաղտնիքը գտնված է',
+  secrets: 'Գաղտնիքներ',
   garage: 'Ավտոտնակ',
   paint: 'Ներկիր',
   phone: 'Հեռախոս',

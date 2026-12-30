@@ -7,6 +7,7 @@ import { createFight } from './sim/thief.js';
 import { createGarage } from './sim/garage.js';
 import { createMission } from './sim/mission.js';
 import { createPolice } from './sim/police.js';
+import { createGolden } from './sim/secrets.js';
 
 // type: see config.carTypes. paint: number of the color in data/cars.js. on: false when the place in the list is free.
 // role: player, parked, traffic or police. scored: when it gave chaos points last.
@@ -76,7 +77,8 @@ export function createState(city) {
   return {
     time: 0,
     players: [createPlayer(0)],
-    cars: [createCar(city.spawn)],
+    // The second one is the golden car of the first secret, see sim/secrets.js.
+    cars: [createCar(city.spawn), ...(city.secrets ? [createGolden(createCar, city.secrets.golden)] : [])],
     // Things that can be smashed. home: where they stand. away: seconds since the hit, or -1.
     smash: city.smash.map((s, i) => ({
       kind: s.kind, x: s.x, y: s.y ?? 0, z: s.z, angle: s.angle ?? 0, tilt: 0, roll: 0,
@@ -91,6 +93,9 @@ export function createState(city) {
     paid: 0,                 // how many smashed things have given a coin already
     color: null,             // the garage color of his first car, as a place in GARAGE, see data/cars.js
     freeColorUsed: false,
+    secrets: [false, false, false],          // golden car, roof, tunnel: found. Kept like the coins
+    found: 0,                // how many were found in this game, for the sound and the text
+    hideout: null,           // 'roof' or 'tunnel' while he is there, see sim/world.js
     garage: createGarage(),
     cheats: createCheats(),
     mission: createMission(),

@@ -28,7 +28,7 @@ export function stepTraffic(state, input, world, dt) {
     const car = state.cars[i];
     if (!car.on) continue;
     const d = Math.hypot(car.x - x, car.z - z);
-    if (car.role === 'parked') {
+    if (car.role === 'parked' && !car.golden) {
       parked++;
       if (!oldest || car.since < oldest.since) oldest = car;
       continue;

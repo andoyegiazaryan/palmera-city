@@ -84,9 +84,13 @@ export function pushOut(solid, x, z, radius, out) {
 
 const push = { nx: 0, nz: 0, depth: 0 };
 
+// Somebody who is at most this much under a roof stands on it.
+export const ROOF_STEP = 0.35;
+
 // Finds the deepest push for a circle among all solids. Returns true when there was one.
 // height: solids with a top (ramps) do not stop a car that is higher than half of them.
 // feet: a jumping player passes over solids that end below the feet.
+// A house with a roof to stand on does not stop what is as high as the roof.
 export function findDeepest(grid, x, z, radius, out, height = 0, feet = -1) {
   let found = false;
   out.depth = 0;
@@ -98,6 +102,7 @@ export function findDeepest(grid, x, z, radius, out, height = 0, feet = -1) {
       for (let k = 0; k < list.length; k++) {
         if (list[k].top !== undefined && height > list[k].top * 0.5) continue;
         if (feet >= list[k].rise) continue;
+        if (height >= list[k].roof - ROOF_STEP) continue;
         if (pushOut(list[k], x, z, radius, push) && push.depth > out.depth) {
           out.nx = push.nx;
           out.nz = push.nz;

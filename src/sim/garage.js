@@ -12,6 +12,8 @@ import { typeOf } from './types.js';
 export const createGarage = () => ({
   phase: 'off', t: 0, door: 0, ready: false, car: 0, from: null, way: 1, seconds: 0, old: 0, pick: -1,
   bought: 0, refused: 0, picks: 0, buys: 0, leaves: 0, homes: 0,
+  // there: the golden car stands at the door. gold: how often it did, for the sign that it cannot be painted.
+  there: false, gold: 0,
 });
 
 // The player does not drive: the game shows the garage.
@@ -143,7 +145,12 @@ export function stepGarage(state, input, world, dt) {
   const g = state.garage;
   const player = state.players[0];
   if (g.phase === 'off') {
-    g.ready = atDoor(state, world);
+    const there = atDoor(state, world);
+    // The golden car stays as it is: there is only a sign, and it costs nothing.
+    const golden = there && Boolean(state.cars[player.car].golden);
+    if (golden && !g.there) g.gold++;
+    g.there = golden;
+    g.ready = there && !golden;
     // The button of getting out is the paint can here.
     if (g.ready && input.actions > player.actions) {
       player.actions = input.actions;

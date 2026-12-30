@@ -93,21 +93,23 @@ function grow(state, world, dt) {
 
 const contact = { nx: 0, nz: 0, depth: 0 };
 
-// True when a car of this type stands free here: no wall, post or tree inside its bumpers.
-export function hasRoom(world, type, x, z, heading) {
+// True when a car of this type stands free here: no wall, post or tree inside its bumpers. y: how high it is, so
+// that the house under a car on the roof is no wall.
+export function hasRoom(world, type, x, z, heading, y = 0) {
+  const car = { x, y, z };
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
   for (let i = 0; i < type.circles.length; i++) {
     const cx = x + sin * type.circles[i];
     const cz = z + cos * type.circles[i];
-    if (findDeepest(world.grid, cx, cz, type.radius, contact, world.groundHeight(cx, cz))) return false;
+    if (findDeepest(world.grid, cx, cz, type.radius, contact, world.wallHeight(car, cx, cz))) return false;
   }
   return true;
 }
 
 // Where a car of this type can stand: here, a few steps from here, or on the nearest road.
 function roomFor(world, car, type) {
-  const { x, z, heading } = car;
-  const free = (px, pz, h) => (hasRoom(world, type, px, pz, h) ? { x: px, z: pz, heading: h } : null);
+  const { x, y, z, heading } = car;
+  const free = (px, pz, h, up = y) => (hasRoom(world, type, px, pz, h, up) ? { x: px, y: up, z: pz, heading: h } : null);
   let spot = free(x, z, heading);
   const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
   for (let d = 0.6; !spot && d <= 3; d += 0.6) {
@@ -117,7 +119,7 @@ function roomFor(world, car, type) {
   if (spot) return spot;
   const road = world.nearestRoad(x, z, heading);
   const [rs, rc] = [Math.sin(road.heading), Math.cos(road.heading)];
-  for (let d = 0; !spot && d <= 36; d += 4) spot = free(road.x + rs * d, road.z + rc * d, road.heading) ?? free(road.x - rs * d, road.z - rc * d, road.heading);
+  for (let d = 0; !spot && d <= 36; d += 4) spot = free(road.x + rs * d, road.z + rc * d, road.heading, road.y) ?? free(road.x - rs * d, road.z - rc * d, road.heading, road.y);
   return spot;
 }
 
@@ -125,6 +127,7 @@ function move(thing, spot) {
   // Far enough that the camera should not fly there through the houses: as after being stuck.
   if (thing.rescues !== undefined && Math.hypot(spot.x - thing.x, spot.z - thing.z) > 4) thing.rescues++;
   Object.assign(thing, { x: spot.x, z: spot.z, heading: spot.heading, vx: 0, vz: 0, steer: 0 });
+  if (spot.y !== undefined) thing.y = thing.prev.y = spot.y;
   Object.assign(thing.prev, { x: thing.x, z: thing.z, heading: thing.heading, steer: 0 });
 }
 
@@ -140,11 +143,11 @@ function free(state, world) {
     thing.y = thing.prev.y = road.y;
     return road;
   };
-  if (car.on && penned(world, car.x, car.z, typeOf(car).radius, 1)) move(car, toRoad(car));
+  if (car.on && penned(world, car.x, car.z, typeOf(car).radius, 1, 0, car.y)) move(car, toRoad(car));
   // On foot, what a normal jump clears does not keep him.
   const { jump, gravity } = config.walker;
   const hop = (jump * jump) / (2 * gravity) - 0.1;
-  if (!player.driving && penned(world, player.x, player.z, config.walker.radius, 0.7, hop)) {
+  if (!player.driving && penned(world, player.x, player.z, config.walker.radius, 0.7, hop, player.y)) {
     const road = toRoad(player);
     Object.assign(player, { x: road.x, z: road.z, vx: 0, vz: 0 });
     Object.assign(player.prev, { x: road.x, z: road.z });
@@ -152,12 +155,12 @@ function free(state, world) {
 }
 
 // True when there is no way from here to anywhere far off. It looks at the ground in steps of cell meters.
-// radius: of who wants to get out. over: how high he gets over things without the code.
-export function penned(world, x, z, radius, cell, over = 0) {
+// radius: of who wants to get out. over: how high he gets over things without the code. y: how high he is now.
+export function penned(world, x, z, radius, cell, over = 0, y = undefined) {
   const reach = Math.ceil(config.cheats.jump.penned / cell);
   const side = reach * 2 + 1;
   const seen = new Uint8Array(side * side);
-  const queue = [[reach, reach, world.groundHeight(x, z)]];
+  const queue = [[reach, reach, world.groundHeight(x, z, y)]];
   seen[reach * side + reach] = 1;
   while (queue.length) {
     const [i, j, ground] = queue.pop();
@@ -167,7 +170,7 @@ export function penned(world, x, z, radius, cell, over = 0) {
       if (seen[a * side + b]) continue;
       seen[a * side + b] = 1;
       const [px, pz] = [x + (a - reach) * cell, z + (b - reach) * cell];
-      const height = world.groundHeight(px, pz);
+      const height = world.groundHeight(px, pz, ground);
       if (height - ground >= config.walker.step || world.pushWalker(px, pz, radius, height + over)) continue;
       queue.push([a, b, height]);
     }

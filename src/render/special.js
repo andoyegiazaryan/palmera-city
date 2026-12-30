@@ -248,6 +248,9 @@ export function container(c, out) {
   const low = c.level ? 0.8 : 0.55;
   const uv = (u, len) => [u / 3, 0, (u + len) / 3, 0, (u + len) / 3, h / 3, u / 3, h / 3];
   for (const s of [-1, 1]) {
+    // The side that looks into the tunnel of the secret is dark, see data/secrets.js.
+    const face = c.inner === s ? tint.map((v) => v * 0.45) : tint;
+    const rim = c.inner === s ? edge.map((v) => v * 0.45) : edge;
     // Long sides: folds like in a real container.
     const step = 0.28;
     const n = Math.floor((w - 0.3) / step);
@@ -259,7 +262,7 @@ export function container(c, out) {
         const len = Math.hypot(e - a, ze - za);
         const normal = way(-(ze - za) / len, 0, ((e - a) / len) * s);
         const [p, q, zp, zq] = s > 0 ? [a, e, za, ze] : [e, a, ze, za];
-        b.quad(at(p, 0.1, zp * s), at(q, 0.1, zq * s), at(q, h - 0.1, zq * s), at(p, h - 0.1, zp * s), normal, uv(a + 4, e - a), tint, [low, low, 1, 1]);
+        b.quad(at(p, 0.1, zp * s), at(q, 0.1, zq * s), at(q, h - 0.1, zq * s), at(p, h - 0.1, zp * s), normal, uv(a + 4, e - a), face, [low, low, 1, 1]);
       };
       strip(x0, i0, m0, i0);
       strip(m0, i0, m1, i1);
@@ -278,10 +281,10 @@ export function container(c, out) {
     // Frame along the edges.
     for (const [y0, y1] of [[0, 0.14], [h - 0.12, h]]) {
       const [p, q] = s > 0 ? [-w / 2, w / 2] : [w / 2, -w / 2];
-      b.quad(at(p, y0, (d / 2 + 0.01) * s), at(q, y0, (d / 2 + 0.01) * s), at(q, y1, (d / 2 + 0.01) * s), at(p, y1, (d / 2 + 0.01) * s), way(0, 0, s), [0, 0, 2, 0, 2, 0.05, 0, 0.05], edge);
+      b.quad(at(p, y0, (d / 2 + 0.01) * s), at(q, y0, (d / 2 + 0.01) * s), at(q, y1, (d / 2 + 0.01) * s), at(p, y1, (d / 2 + 0.01) * s), way(0, 0, s), [0, 0, 2, 0, 2, 0.05, 0, 0.05], rim);
     }
     for (const x of [-w / 2 + 0.08, w / 2 - 0.08]) {
-      b.quad(at(x - 0.08 * s, 0, (d / 2 + 0.01) * s), at(x + 0.08 * s, 0, (d / 2 + 0.01) * s), at(x + 0.08 * s, h, (d / 2 + 0.01) * s), at(x - 0.08 * s, h, (d / 2 + 0.01) * s), way(0, 0, s), [0, 0, 0.05, 0, 0.05, 1, 0, 1], edge);
+      b.quad(at(x - 0.08 * s, 0, (d / 2 + 0.01) * s), at(x + 0.08 * s, 0, (d / 2 + 0.01) * s), at(x + 0.08 * s, h, (d / 2 + 0.01) * s), at(x - 0.08 * s, h, (d / 2 + 0.01) * s), way(0, 0, s), [0, 0, 0.05, 0, 0.05, 1, 0, 1], rim);
     }
   }
   b.quad(at(-w / 2, h, d / 2), at(w / 2, h, d / 2), at(w / 2, h, -d / 2), at(-w / 2, h, -d / 2), [0, 1, 0], [0, 0, 2, 0, 2, 0.8, 0, 0.8], tint.map((v) => v * 0.85));

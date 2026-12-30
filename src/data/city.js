@@ -1,8 +1,10 @@
 // The city as data. A design is one block with positions measured from its middle. The layout says
 // where designs stand. x points east, z points south, y points up. Meters and radians.
+import { config } from '../config.js';
 import { BRIDGE, PIER, bridgeHeight } from './landmarks.js';
 import { place } from './place.js';
 import { createLane, createRing, cutRing } from './ring.js';
+import { GOLDEN, ROOF, TUNNEL } from './secrets.js';
 import { createTerrain } from './terrain.js';
 
 const N = Math.PI;             // turned towards north (-z)
@@ -1009,7 +1011,50 @@ const roads = lines.flatMap((v) => [
 // stop: where he stands in the street to get a pizza. See sim/mission.js and render/pizzaSign.js.
 const pizza = { door: { x: -24, z: 225 }, angle: S, stop: { x: -24, z: 234 } };
 
+// The secrets, see secrets.js. They are built into one copy of a block each.
+const curb = config.world.curb;
+const BOX = { w: 6.06, d: 2.44, h: 2.59 };                  // a container
+const roofY = curb + 2 * 3 + 0.02;                          // the flat roof of a house with two floors
+const secrets = { golden: GOLDEN };
+
+// The ramp leans on the east side of the house. What stands where it goes moves a few meters.
+function buildRoof(piece) {
+  const house = piece.buildings.find((h) => Math.abs(h.x - ROOF.house.x) < 0.5 && Math.abs(h.z - ROOF.house.z) < 0.5);
+  house.deck = roofY;                                       // no wall around the roof, and one can stand on it
+  const { w, d } = ROOF.ramp;
+  const ramp = { x: house.x + house.w / 2 + d / 2, z: house.z, w, d, h: roofY - curb, angle: W, deck: true };
+  piece.ramps.push(ramp);
+  for (const s of piece.smash) if (s.x > ramp.x - d / 2 && s.x < ramp.x + d / 2 + 4 && Math.abs(s.z - ramp.z) < w / 2 + 1) s.z -= w;
+  secrets.roof = { x: house.x, z: house.z, w: house.w, d: house.d, y: roofY, ramp };
+}
+
+function buildTunnel(piece) {
+  const { from, z, boxes, width, hide } = TUNNEL;
+  const to = from + boxes * BOX.w;
+  const side = width / 2 + BOX.d / 2;
+  const box = (x, bz, level, angle, tint, more) => piece.containers.push({ x, z: bz, level, angle, tint: BOX_TINTS[tint % 7], ...more });
+  for (let i = 0; i < boxes; i++) {
+    const x = from + (i + 0.5) * BOX.w;
+    // inner: which long side looks into the tunnel, so it is painted darker.
+    for (const s of [-1, 1]) for (let level = 0; level < 2; level++) box(x, z + s * side, level, 0, i * 3 + level * 2 + (s > 0 ? 1 : 0), { inner: -s });
+  }
+  // The roof: containers across the way, with narrow gaps between them.
+  const across = Math.floor((to - from) / BOX.d);
+  for (let i = 0; i < across; i++) box(from + (i + 0.5) * ((to - from) / across), z, 2, E, i * 2 + 3);
+  for (let level = 0; level < 2; level++) box(hide.x, hide.z, level, E, 4 + level);
+  // The ways in are free for a long car and a giant one: what stands there moves to the side.
+  const inside = (x, bz) => x > from - 14 && x < to + 16 && Math.abs(bz - z) < side + 1.5;
+  for (const s of piece.smash) if (inside(s.x, s.z)) s.z = z + 9;
+  for (const p of piece.props) if (inside(p.x, p.z)) p.z = z + 8;
+  for (const lamp of piece.lamps) if (inside(lamp[0], lamp[1])) lamp[1] = z + 8;
+  piece.tunnel = { x0: from, x1: to, z0: z - width / 2, z1: z + width / 2, ceil: curb + 2 * BOX.h, x: (from + to) / 2, z };
+  secrets.tunnel = piece.tunnel;
+}
+layout.find((spot) => spot.id === ROOF.piece).extra = buildRoof;
+layout.find((spot) => spot.id === TUNNEL.piece).extra = buildTunnel;
+
 export const city = place({
+  secrets,
   pizza,
   spawn: { x: 40, z: -5.4, heading: W },
   // Here the player comes back after the police caught him: at the curb, near the middle of the city.

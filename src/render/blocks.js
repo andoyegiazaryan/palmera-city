@@ -40,7 +40,7 @@ export function createBlocks(city, state, assets, materials, light) {
   // Of each kind only one stage is built at a time, so all blocks share the same builders.
   const makeBuilders = (names) => Object.fromEntries(names.map((name) => [name, new MeshBuilder({ alpha: name === 'decal' })]));
   const baseBuilders = makeBuilders(['asphalt', 'sidewalk', 'grass', 'pavers', 'paint']);
-  const closeBuilders = makeBuilders(['concrete', 'plaster', 'bricks', 'glass', 'tiles', 'pool', 'wood', 'decal', 'coat']);
+  const closeBuilders = makeBuilders(['concrete', 'plaster', 'bricks', 'glass', 'tiles', 'pool', 'wood', 'decal', 'coat', 'glow']);
   closeBuilders.frames = [0, 1, 2, 3].map(() => new MeshBuilder());
   const emptied = (out) => {
     for (const builder of Object.values(out).flat()) builder.reset();

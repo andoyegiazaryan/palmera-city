@@ -283,6 +283,15 @@ body.in-garage :is(#controls, #swap) { display: none; }
   border: 3px solid #1f2428b3;
 }
 #paused h2 { font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
+/* The title and beside it the three secrets: a star for each, over a small picture of what to look for. */
+#paused .head { display: flex; align-items: center; gap: 22px; }
+#secrets { display: flex; gap: 8px; }
+#secrets i { display: grid; justify-items: center; width: 34px; }
+#secrets svg { fill: currentColor; }
+#secrets .star { width: 30px; fill: none; stroke: #ffffff8c; stroke-width: 1.6; stroke-linejoin: round; }
+#secrets .what { width: 24px; opacity: .65; }
+#secrets i.found .star { fill: var(--yellow); stroke: var(--yellow); }
+#secrets i.found .what { opacity: 1; }
 #continue {
   display: flex;
   align-items: center;

@@ -55,7 +55,8 @@ function cutPiece(piece, cut) {
 }
 
 // turn: quarter turns to the left, seen from above. mirror: left and right are swapped first.
-function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0, cut = null }) {
+// extra: adds to this one copy, or moves things in it. See the secrets in city.js.
+function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0, cut = null, extra = null }) {
   const at = (px, pz) => {
     let [a, b] = [mirror ? -px : px, pz];
     for (let i = 0; i < turn; i++) [a, b] = [b, -a];
@@ -125,6 +126,7 @@ function placePiece(design, { id, x, z, turn = 0, mirror = false, colors = 0, cu
   // Plants outside the sidewalks stand on the grass.
   piece.raised = raised;
   piece.smash = all('smash', turned).filter((s) => !cut || piece.stays(s.x, s.z, 1.5)).map((s) => ({ ...s, piece: id, y: (s.y ?? 0) + (raised(s) ? config.world.curb : 0) }));
+  extra?.(piece);
   piece.solids = solidsOf(piece);
   return piece;
 }
@@ -190,7 +192,8 @@ function solidsOf(piece) {
     return [at(0, r.d / 2 - 0.1, r.w, 0.2), at(-r.w / 2 + 0.1, r.d / 4, 0.2, r.d / 2), at(r.w / 2 - 0.1, r.d / 4, 0.2, r.d / 2)];
   };
   return [
-    ...piece.buildings.map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, angle: 0, tall: true })),
+    // roof: the house is no wall for somebody who stands on it, see sim/collision.js.
+    ...piece.buildings.map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, angle: 0, tall: true, ...(b.deck ? { roof: b.deck } : {}) })),
     ...piece.buildings.filter((b) => b.style === 'church').map((b) => ({ ...churchTower(b), angle: 0, tall: true })),
     ...piece.containers.filter((c) => !c.level).map((c) => ({ x: c.x, z: c.z, w: 6.06, d: 2.44, angle: c.angle, tall: true })),
     ...piece.landmarks.flatMap(landmarkSolids),

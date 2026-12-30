@@ -58,7 +58,7 @@ export function* writeGround(piece, streets, out) {
 export function* writeGroundDetails(piece, streets, out) {
   for (const block of piece.blocks) writeCurb(block, out.concrete);
   writePools(piece, out);
-  writeRamps(piece, out.wood);
+  writeRamps(piece, out.wood, out.concrete);
   yield;
   if (piece.track) writeRingWear(piece, out.decal);
   if (piece.diagonal) writeDiagonalWear(piece, out.decal);
@@ -206,9 +206,41 @@ function writePools(piece, out) {
   }
 }
 
+// The long concrete ramp to the roof of the secret: a solid wedge with yellow lines along its edges and arrows at
+// its foot that show the way up.
+function writeDeckRamp(r, b) {
+  const [cos, sin] = [Math.cos(r.angle), Math.sin(r.angle)];
+  const [w, d, h] = [r.w / 2, r.d / 2, r.h];
+  const base = curb + 0.02;
+  const rise = (along) => h * (along / r.d + 0.5);
+  const at = (across, along, lift = 0) => [r.x + cos * across + sin * along, base + rise(along) + lift, r.z - sin * across + cos * along];
+  const len = Math.hypot(r.d, h);
+  const up = [(-sin * h) / len, r.d / len, (-cos * h) / len];
+  b.quad(at(-w, d), at(w, d), at(w, -d), at(-w, -d), up, [len / 3, 0, len / 3, r.w / 3, 0, r.w / 3, 0, 0], [0.92, 0.9, 0.86]);
+  for (const s of [-1, 1]) {
+    const n = [cos * s, 0, -sin * s];
+    const low = (along) => { const p = at(w * s, along); p[1] = base; return p; };
+    const p = [low(-d), low(d), at(w * s, d), at(w * s, -d)];
+    const uv = [0, 0, r.d / 3, 0, r.d / 3, h / 3, 0, 0];
+    if (s < 0) b.quad(p[0], p[1], p[2], p[3], n, uv, [0.72, 0.7, 0.66], [0.55, 0.55, 1, 1]);
+    else b.quad(p[1], p[0], p[3], p[2], n, [uv[2], uv[3], 0, 0, 0, 0, uv[4], uv[5]], [0.72, 0.7, 0.66], [0.55, 0.55, 1, 1]);
+    // A curb along the edge, and the yellow line beside it.
+    const [a, c] = [w * s, (w - 0.22) * s];
+    const strip = (x0, x1, lift, tint) => b.quad(at(Math.min(x0, x1), d, lift), at(Math.max(x0, x1), d, lift), at(Math.max(x0, x1), -d, lift), at(Math.min(x0, x1), -d, lift), up, [0, 0, 8, 0, 8, 0.1, 0, 0.1], tint);
+    strip(a, c, 0.014, [0.6, 0.58, 0.55]);
+    strip((w - 0.34) * s, (w - 0.56) * s, 0.012, [1.7, 1.05, 0.12]);
+  }
+  // Arrows up the ramp.
+  for (let k = 0; k < 3; k++) {
+    const along = -d + 1.6 + k * 1.8;
+    for (const s of [-1, 1]) b.quad(at(0, along + 0.9, 0.016), at(1.3 * s, along, 0.016), at(1.3 * s, along + 0.34, 0.016), at(0, along + 1.24, 0.016), up, [0, 0, 1, 0, 1, 0.2, 0, 0.2], [1.7, 1.05, 0.12]);
+  }
+}
+
 // Wooden jumps: planks on top, dark boards on the sides.
-function writeRamps(piece, b) {
+function writeRamps(piece, b, concrete) {
   for (const r of piece.ramps) {
+    if (r.deck) { writeDeckRamp(r, concrete); continue; }
     const [cos, sin] = [Math.cos(r.angle), Math.sin(r.angle)];
     const base = curb + 0.02;
     const at = (across, along, y) => [r.x + cos * across + sin * along, base + y, r.z - sin * across + cos * along];

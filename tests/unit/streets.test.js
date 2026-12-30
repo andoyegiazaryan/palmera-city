@@ -77,7 +77,7 @@ test('cars can go every way at the wide crossings, but not around the sharp corn
 });
 
 test('traffic drives through the wide crossings for 5 minutes, stays on the road, and nobody gets stuck', () => {
-  const state = createState({ ...city, smash: [] });
+  const state = createState({ ...city, smash: [], secrets: null });      // only the traffic, no golden car
   Object.assign(state.cars[0], { x: 40, z: -8.7 });
   const types = ['sedan', 'limo', 'van', 'truck', 'hatch'];
   const near = (x, z) => [[240, -240], [360, -120], [360, 240], [240, 360]].some(([a, b]) => Math.hypot(a - x, b - z) < 150);

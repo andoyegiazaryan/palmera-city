@@ -102,8 +102,9 @@ describe('losing coins', () => {
     state.coins = 105;
     addChaos(state, config.chaos.stars[2]);
     state.chaos.grip = config.police.caught.time;
-    Object.assign(state.police.units[0], { on: true, slot: state.cars.push(createCar(city.spawn, 'police', 4)) - 1 });
-    Object.assign(state.cars[1], { role: 'police', x: state.cars[0].x + 3, z: state.cars[0].z, y: state.cars[0].y });
+    const slot = state.cars.push(createCar(city.spawn, 'police', 4)) - 1;
+    Object.assign(state.police.units[0], { on: true, slot });
+    Object.assign(state.cars[slot], { role: 'police', x: state.cars[0].x + 3, z: state.cars[0].z, y: state.cars[0].y });
     stepWorld(state, { ...createInput(), police: 1 }, world, dt);
     assert.equal(state.chaos.stars, 0);
     assert.equal(state.coins, 105 - Math.round(105 * config.police.caught.fine));

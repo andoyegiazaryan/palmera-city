@@ -100,7 +100,7 @@ test('a fast driver laps the ring in both directions without touching anything',
 });
 
 test('traffic drives on the ring for 5 minutes, and nobody gets stuck', () => {
-  const state = createState({ ...city, smash: [] });
+  const state = createState({ ...city, smash: [], secrets: null });      // only the traffic, no golden car
   Object.assign(state.cars[0], { x: 40, z: -8.7 });
   const types = ['sedan', 'limo', 'van', 'truck', 'hatch'];
   const list = edges.map((e, i) => i).filter((i) => edges[i].kind === 'ring' && edges[i].length > 20);

@@ -134,7 +134,8 @@ class DistantBuilder extends MeshBuilder {
     const small = { ...b, w: b.w - inset * 2, d: b.d - inset * 2 };
     const height = b.floors * FLOOR;
     const flat = brick || b.roof === 'flat';
-    const top = curb + height + (flat ? 0.75 : 0) - inset;
+    const parapet = flat && !b.deck;
+    const top = curb + height + (parapet ? 0.75 : 0) - inset;
     for (const [name, side] of Object.entries(sidesOf(small))) {
       const at = (u, y, out = 0) => [side.x + side.tx * u + side.nx * out, y, side.z + side.tz * u + side.nz * out];
       const n = [side.nx, 0, side.nz];
@@ -166,7 +167,7 @@ class DistantBuilder extends MeshBuilder {
       const shops = b.shops?.includes(name);
       wall(curb, curb + FLOOR, shops ? SHOP : usual);
       if (b.floors > 1) wall(curb + FLOOR, curb + height, balconies ? DOORS : usual);
-      if (flat) wall(curb + height, top, PLAIN);
+      if (parapet) wall(curb + height, top, PLAIN);
       const bay = side.len / bays;
       for (let f = 1; balconies && f < b.floors; f++) {
         for (let i = 0; i < bays; i++) {
@@ -189,8 +190,8 @@ class DistantBuilder extends MeshBuilder {
     }
     const [x0, x1, z0, z1] = [b.x - small.w / 2, b.x + small.w / 2, b.z - small.d / 2, b.z + small.d / 2];
     if (flat) {
-      this.flat(x0, z0, x1, z1, rich && !brick ? top - 0.7 : top, scale(CONCRETE, 0.53));
-      if (!brick) this.block(b.x + b.w * 0.18, b.z - b.d * 0.15, 4.2 - inset, 3.4 - inset, curb + height, curb + height + 2.6 - inset, color);
+      this.flat(x0, z0, x1, z1, rich && !brick && parapet ? top - 0.7 : top, scale(CONCRETE, 0.53));
+      if (!brick && !b.deck) this.block(b.x + b.w * 0.18, b.z - b.d * 0.15, 4.2 - inset, 3.4 - inset, curb + height, curb + height + 2.6 - inset, color);
     } else if (b.roof === 'gable') this.gable(b, curb + height - inset, { rise: 0.45, over: 0.5 - inset, color, roof: TILES, alongX: b.ridge ? b.ridge === 'x' : b.w >= b.d });
     else this.hip(b, curb + height - inset, 0.65 - inset);
   }
@@ -348,10 +349,11 @@ export function buildMiddle(piece, height) {
     const [cos, sin] = [Math.cos(r.angle), Math.sin(r.angle)];
     const at = (across, along, y) => [r.x + cos * across + sin * along, curb + 0.02 + y, r.z - sin * across + cos * along];
     const [w, d, h] = [r.w / 2, r.d / 2, r.h];
-    b.face(at(-w, d, h), at(w, d, h), at(w, -d, 0), at(-w, -d, 0), [-sin * 0.18, 0.98, -cos * 0.18], WOOD);
-    b.face(at(-w, d, 0), at(w, d, 0), at(w, d, h), at(-w, d, h), [sin, 0, cos], scale(WOOD, 0.7));
-    b.face(at(w, d, 0), at(w, -d, 0), at(w, -d, 0), at(w, d, h), [cos, 0, -sin], scale(WOOD, 0.7));
-    b.face(at(-w, -d, 0), at(-w, d, 0), at(-w, d, h), at(-w, -d, 0), [-cos, 0, sin], scale(WOOD, 0.7));
+    const skin = r.deck ? scale(CONCRETE, 0.8) : WOOD;
+    b.face(at(-w, d, h), at(w, d, h), at(w, -d, 0), at(-w, -d, 0), [-sin * 0.18, 0.98, -cos * 0.18], skin);
+    b.face(at(-w, d, 0), at(w, d, 0), at(w, d, h), at(-w, d, h), [sin, 0, cos], scale(skin, 0.7));
+    b.face(at(w, d, 0), at(w, -d, 0), at(w, -d, 0), at(w, d, h), [cos, 0, -sin], scale(skin, 0.7));
+    b.face(at(-w, -d, 0), at(-w, d, 0), at(-w, d, h), at(-w, -d, 0), [-cos, 0, sin], scale(skin, 0.7));
   }
   return b.empty ? null : b.build();
 }

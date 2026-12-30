@@ -40,7 +40,7 @@ export function createListener() {
     Object.assign(was, {
       fired: combat.fired, ended: combat.ended, weapon: player.weapon, punches: player.punches,
       stars: chaos.stars, held: chaos.held, escaped: chaos.escaped, hearts: fight.hearts, won: fight.won, lost: fight.lost,
-      coins: now.coins, garage: now.garage.phase, pick: now.garage.pick, bought: now.garage.bought, refused: now.garage.refused,
+      coins: now.coins, garage: now.garage.phase, pick: now.garage.pick, bought: now.garage.bought, refused: now.garage.refused, gold: now.garage.gold, found: now.found,
       hops: now.cheats.hops, grown: now.cheats.grown, shrunk: now.cheats.shrunk,
       started: now.mission.started, delivered: now.mission.delivered, late: now.mission.late, second: secondOf(now.mission),
     });
@@ -143,7 +143,7 @@ export function createListener() {
     const { garage } = now;
     if (garage.phase !== was.garage && (garage.phase === 'open' || garage.phase === 'close')) add('door');
     if (garage.phase === 'choose' && garage.pick !== was.pick && garage.pick >= 0) add('spray');
-    if (garage.refused > was.refused) add('nope');
+    if (garage.refused > was.refused || garage.gold > was.gold) add('nope');
     const paid = garage.bought > was.bought;
     if (paid) add('bought');
 
@@ -161,8 +161,12 @@ export function createListener() {
     const second = secondOf(mission);
     if (second && second !== was.second) add('tick');
 
-    // Coins. Many at once are one sound. A color that is bought has its own, and so has a delivery.
-    if (now.coins > was.coins && !delivered) add('coin');
+    // A secret has a sound of its own.
+    const secret = now.found > was.found;
+    if (secret) add('secret');
+
+    // Coins. Many at once are one sound. A color that is bought has its own, and so has a delivery and a secret.
+    if (now.coins > was.coins && !delivered && !secret) add('coin');
     else if (now.coins < was.coins && !paid) add('coinLost');
     remember(now);
     return heard;

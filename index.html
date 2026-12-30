@@ -73,6 +73,8 @@
   <div id="catch" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="back" cx="50" cy="50" r="43"/><circle class="arc" cx="50" cy="50" r="43" pathLength="100"/><g class="cuffs"><circle cx="35" cy="38" r="13"/><circle cx="65" cy="64" r="13"/><path class="lock" d="M40.5 50.500l7-6 5.500 6.300-7 6zM59.500 51.500l-7 6-5.500-6.300 7-6z"/></g></svg></div>
   <p id="banner" role="status" data-text="escaped"></p>
   <p id="caught" role="status" data-text="caught"></p>
+  <p id="secret-found" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6.2 6.7.8-4.9 4.7 1.3 6.7-6-3.3-6 3.3 1.3-6.7-4.9-4.7 6.7-.8z"/></svg><span data-text="secretFound"></span></p>
+  <div id="no-paint" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="bow" d="M5.500 10c0-4 2.800-6.500 6-6.500s6 2.500 6 6.500"/><path d="M5 10h13v10.200c0 .7-.6 1.300-1.300 1.3H6.3c-.7 0-1.3-.6-1.3-1.3z"/><path class="no" d="M3 3l18 18M21 3L3 21"/></svg></div>
   <div id="pizza-run" aria-hidden="true">
     <div><img src="assets/ui/pizza-1.webp" alt=""><span id="pizza-bar"><i></i></span></div>
     <svg id="pizza-arrow" viewBox="0 0 100 100"><path d="M50 5L91 49H67v44H33V49H9z"/></svg>
@@ -107,7 +109,11 @@
   </div>
 
   <section id="paused" aria-labelledby="pause-title">
-    <h2 id="pause-title" data-text="pause"></h2>
+    <div class="head">
+      <h2 id="pause-title" data-text="pause"></h2>
+      <!-- The three secrets: golden car, ramp to a roof, tunnel. A star for each one that he found. -->
+      <div id="secrets" role="img" data-label="secrets"><i><svg class="star" viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.7.8-4.9 4.7 1.3 6.7-6-3.3-6 3.3 1.3-6.7-4.9-4.7 6.7-.8z"/></svg><svg class="what" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5.2 10.5l1.5-4A2.2 2.2 0 0 1 8.8 5h6.4a2.2 2.2 0 0 1 2.1 1.5l1.5 4A2.3 2.3 0 0 1 21 12.8V17h-1.5v2h-3v-2h-9v2h-3v-2H3v-4.2a2.3 2.3 0 0 1 2.2-2.3zM7.5 10.500h9l-1.2-3.2H8.7z"/></svg></i><i><svg class="star" viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.7.8-4.9 4.7 1.3 6.7-6-3.3-6 3.3 1.3-6.7-4.9-4.7 6.7-.8z"/></svg><svg class="what" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 20L13 8h9v12h-3v-9h-4.700L7.5 20z"/></svg></i><i><svg class="star" viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.7.8-4.9 4.7 1.3 6.7-6-3.3-6 3.3 1.3-6.7-4.9-4.7 6.7-.8z"/></svg><svg class="what" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 4h20v17h-5v-11H7v11H2zM4 6v13h1V6zm15 0v13h1V6z"/></svg></i></div>
+    </div>
     <button class="update" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l5 5.5h-3.3v6h-3.4V9H7zM5 17.5h14V20H5z"/></svg><span data-text="update"></span></button>
     <div class="go">
     <button id="continue" type="button">

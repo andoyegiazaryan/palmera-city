@@ -226,7 +226,7 @@ function fly(state, d, i, world, dt) {
   const around = (i * Math.PI * 2) / config.police.drones.at(-1) + (player.driving ? body.heading : player.view);
   const sx = body.x + Math.sin(around) * c.ring;
   const sz = body.z + Math.cos(around) * c.ring;
-  if (far < c.see && straight(world, d.x, d.z, sx, sz)) { goal.x = sx; goal.z = sz; }
+  if (far < c.see && !state.hideout && straight(world, d.x, d.z, sx, sz)) { goal.x = sx; goal.z = sz; }
   else along(state, d, world);
 
   const gx = goal.x - d.x;

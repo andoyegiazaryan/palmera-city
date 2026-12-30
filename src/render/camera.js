@@ -26,6 +26,8 @@ export function createFollowCamera(world) {
   let fighting = 0;
   let cars = [];
   let fought = null;
+  let low = 0;                  // 1: in the tunnel, the camera stays under its roof
+  let lid = Infinity;
   // A grown car is as high as the camera of somebody on foot, or higher: it keeps it closer, as a wall does.
   const bigAt = (x, z) => {
     for (let i = 0; i < cars.length; i++) if (cars[i].grow && under(cars[i], x, z)) return cars[i];
@@ -35,9 +37,10 @@ export function createFollowCamera(world) {
 
   // How far the camera can go back before it reaches a building.
   // blocked: in a fight also walls, trees and cars keep it closer.
-  function freeDistance(x, z, sin, cos, wanted, space, blocked) {
+  // y: how high he is: a house with a roof under him is not in the way.
+  function freeDistance(x, z, sin, cos, wanted, space, blocked, y) {
     for (let d = 0; ; d = Math.min(wanted, d + STEP)) {
-      if (world.inBuilding(x - sin * d, z - cos * d, space) || (blocked && d > 0.5 && blocked(x - sin * d, z - cos * d))) return Math.max(0, d - STEP);
+      if (world.inBuilding(x - sin * d, z - cos * d, space, y) || (blocked && d > 0.5 && blocked(x - sin * d, z - cos * d))) return Math.max(0, d - STEP);
       if (d === wanted) return wanted;
     }
   }
@@ -47,10 +50,15 @@ export function createFollowCamera(world) {
   function place(position, from, wanted, space, dt, up, side, ahead, lookHeight, blocked, near = 0, over = 0) {
     const sin = Math.sin(from);
     const cos = Math.cos(from);
-    const free = freeDistance(position.x, position.z, sin, cos, wanted, space, blocked);
+    const free = freeDistance(position.x, position.z, sin, cos, wanted, space, blocked, position.y);
     room = free < room ? free : room + (free - room) * Math.min(1, dt * 3);
     camera.position.set(position.x - sin * room, height + up + (wanted - room) * side, position.z - cos * room);
     if (room < near) camera.position.y = Math.max(camera.position.y, height + over);
+    // In the tunnel, or with him in it, the camera comes down under its roof, softly.
+    const over0 = Math.min(world.ceiling(position.x, position.z), world.ceiling(camera.position.x, camera.position.z));
+    if (over0 < Infinity) lid = over0;
+    low += ((over0 < Infinity ? 1 : 0) - low) * Math.min(1, dt * 6);
+    if (lid < Infinity) camera.position.y -= Math.max(0, camera.position.y - (lid - 0.3)) * low;
     // Next to a steep slope the camera stays above the grass.
     camera.position.y = Math.max(camera.position.y, world.hill(camera.position.x, camera.position.z) + 0.7);
     target.set(position.x + sin * ahead, height + lookHeight, position.z + cos * ahead);
@@ -58,7 +66,7 @@ export function createFollowCamera(world) {
 
   return {
     camera,
-    jump() { heading = null; },
+    jump() { heading = null; low = 0; lid = Infinity; },
 
     // position and heading of the car on screen. look: how far the player has turned the camera
     drive(position, carHeading, look, car, speed, dt) {

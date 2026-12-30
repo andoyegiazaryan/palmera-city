@@ -138,7 +138,7 @@ test('getting out works next to every side and corner of every building', () => 
         run(state, input, 0.2);
         const [p] = state.players;
         assert.equal(p.driving, false, where);
-        assert.ok(!world.inBuilding(p.x, p.z, radius * 0.9), `in a building: ${where}`);
+        assert.ok(!world.inBuilding(p.x, p.z, radius * 0.9, p.y), `in a building: ${where}`);   // on the roof is not in it
         assert.ok(!world.pushWalker(p.x, p.z, radius * 0.9, p.y), `in a wall: ${where}`);
         assert.ok(distanceToCar(car, p.x, p.z) > radius * 0.9, `in the car: ${where}`);
         assert.ok(Math.hypot(p.x - car.x, p.z - car.z) < 6, `too far: ${where}`);

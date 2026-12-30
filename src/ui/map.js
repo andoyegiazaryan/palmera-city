@@ -151,6 +151,23 @@ function pizza(g, size) {
 // Where the pizza goes.
 const GOAL = '#ff6a00';
 
+// A secret that he found: a star.
+function secretStar(g, size) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5;
+    const r = i % 2 ? size * 0.5 : size * 1.15;
+    g.lineTo(Math.sin(a) * r, -Math.cos(a) * r);
+  }
+  g.closePath();
+  g.lineWidth = size * 0.34;
+  g.lineJoin = 'round';
+  g.strokeStyle = '#2b2622';
+  g.stroke();
+  g.fillStyle = '#ffd23f';
+  g.fill();
+}
+
 // The player: an arrow that points along +y of the canvas turned by the heading.
 function arrow(g, size) {
   g.beginPath();
@@ -191,6 +208,9 @@ export function createMap(city) {
   let picture = null;
   let wait = 0;
   const need = () => { picture ??= drawCity(city, c.detail); };
+  // Where the secrets are, in the order of the saved game. Only the found ones are on the map.
+  const { golden, roof, tunnel } = city.secrets ?? {};
+  const places = city.secrets ? [golden, roof, tunnel] : [];
 
   return {
     // Turns with the player: what is in front of him is up.
@@ -236,6 +256,14 @@ export function createMap(city) {
         g.translate(city.pizza.door.x - body.x, city.pizza.door.z - body.z);
         g.rotate(Math.PI - facing);
         pizza(g, (7 * ratio) / scale);
+        g.restore();
+      }
+      for (let i = 0; i < places.length; i++) {
+        if (!state.secrets[i]) continue;
+        g.save();
+        g.translate(places[i].x - body.x, places[i].z - body.z);
+        g.rotate(Math.PI - facing);
+        secretStar(g, (6 * ratio) / scale);
         g.restore();
       }
       for (const m of state.marks ?? []) {
@@ -285,6 +313,7 @@ export function createMap(city) {
       const dot = (m) => mark({ x: m.x, z: m.z, heading: 0 }, markDot(m.kind));
       if (city.paintDoor) mark({ ...city.paintDoor, heading: 0 }, (g2, size) => paintCan(g2, size * 1.7));
       if (city.pizza) mark({ ...city.pizza.door, heading: 0 }, (g2, size) => pizza(g2, size * 1.7));
+      places.forEach((p, i) => { if (state.secrets[i]) mark({ x: p.x, z: p.z, heading: 0 }, (g2, size) => secretStar(g2, size * 1.5)); });
       const goal = goalOf(state);
       if (goal) mark({ x: goal.x, z: goal.z, heading: 0 }, (g2, size) => carDot(g2, size * 1.3, GOAL));
       for (const m of state.marks ?? []) if (m.kind !== 'thief') dot(m);

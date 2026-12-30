@@ -211,7 +211,7 @@ export function danger(state, p) {
   const c = config.people;
   for (let i = 0; i < state.cars.length; i++) {
     const car = state.cars[i];
-    if (!car.on) continue;
+    if (!car.on || Math.abs(car.y - p.y) > 2) continue;          // one on the roof is no danger
     const speed = Math.hypot(car.vx, car.vz);
     if (speed < c.fast) continue;
     const dx = p.x - car.x;
@@ -272,7 +272,7 @@ function escape(state, p, world) {
   for (const car of state.cars) {
     const type = typeOf(car);
     if (!car.on || Math.abs(car.x - p.x) > type.reach + 1 || Math.abs(car.z - p.z) > type.reach + 1) continue;
-    if (p.y > car.y + type.height || distanceToCar(car, p.x, p.z) > 0.12) continue;
+    if (p.y > car.y + type.height || p.y < car.y - 2 || distanceToCar(car, p.x, p.z) > 0.12) continue;
     const sin = Math.sin(car.heading);
     const cos = Math.cos(car.heading);
     const along = Math.max(-type.reach, Math.min(type.reach, (p.x - car.x) * sin + (p.z - car.z) * cos));

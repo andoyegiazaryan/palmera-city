@@ -63,12 +63,12 @@ function move(state, player, dx, dz, world) {
 // Room for somebody with feet at this height, without a high step up.
 function standable(state, x, z, feet, world) {
   const c = config.walker;
-  return world.groundHeight(x, z) - feet < c.step && !world.pushWalker(x, z, c.radius * 0.9, feet) && !insideCar(state, x, z, feet, c.radius * 0.9);
+  return world.groundHeight(x, z, feet) - feet < c.step && !world.pushWalker(x, z, c.radius * 0.9, feet) && !insideCar(state, x, z, feet, c.radius * 0.9);
 }
 
 function upAndDown(player, world, dt) {
   const c = config.walker;
-  const ground = world.groundHeight(player.x, player.z);
+  const ground = world.groundHeight(player.x, player.z, player.y);
   if (!player.air && player.y - ground > c.step) { player.air = true; player.vy = 0; }
   if (!player.air) {
     player.y += (ground - player.y) * Math.min(1, 18 * dt);
@@ -76,6 +76,9 @@ function upAndDown(player, world, dt) {
   }
   player.vy -= c.gravity * dt;
   player.y += player.vy * dt;
+  // A super jump in the tunnel ends at its roof.
+  const most = world.ceiling(player.x, player.z) - c.height;
+  if (player.y > most) { player.y = most; player.vy = Math.min(0, player.vy); }
   if (player.y > ground || player.vy > 0) return;
   player.landed = Math.min(1, -player.vy / 8);
   player.y = ground;
@@ -138,7 +141,7 @@ export function exitSpot(state, car, world) {
   const at = (side, along) => ({ x: car.x + cos * side + sin * along, z: car.z - sin * side + cos * along });
   const side = typeOf(car).radius + c.radius + 0.25;
   const free = (p) => {
-    const ground = world.groundHeight(p.x, p.z);
+    const ground = world.groundHeight(p.x, p.z, car.y);
     if (Math.abs(ground - car.y) > 2.2) return false;
     if (world.pushWalker(p.x, p.z, c.radius + 0.05, ground) || insideCar(state, p.x, p.z, ground, c.radius + 0.05)) return false;
     // Nobody gets out through a wall.

@@ -87,7 +87,7 @@ function getOut(state, player, world) {
   car.role = 'parked';
   car.since = state.time;
   Object.assign(player, {
-    driving: false, action: 'enter', x: spot.x, y: world.groundHeight(spot.x, spot.z), z: spot.z, heading: car.heading, view: car.heading + player.look,
+    driving: false, action: 'enter', x: spot.x, y: world.groundHeight(spot.x, spot.z, car.y), z: spot.z, heading: car.heading, view: car.heading + player.look,
     vx: 0, vy: 0, vz: 0, air: false, landed: 0, look: 0, rest: 0,
   });
   Object.assign(player.prev, { x: player.x, y: player.y, z: player.z, heading: player.heading, look: 0, view: player.view });

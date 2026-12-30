@@ -88,7 +88,7 @@ describe('traffic', () => {
   test('without cars allowed nothing comes, and there are never too many cars or types', () => {
     const none = createState(city);
     for (let i = 0; i < 600; i++) stepWorld(none, createInput(), world, dt);
-    assert.equal(none.cars.length, 1);
+    assert.equal(none.cars.filter((c) => !c.golden).length, 1);          // the golden car of the secrets is always there
     for (const [cars, types] of [[5, 4], [8, 6]]) {
       const state = createState(city);
       let most = 0;
@@ -218,7 +218,7 @@ describe('traffic', () => {
       assert.ok(state.cars.filter((c) => c.on && c.role === 'player').length === 1);
     }
     for (let i = 0; i < 60 * 5; i++) stepWorld(state, controls, world, dt);
-    assert.ok(state.cars.filter((c) => c.on && c.role === 'parked').length <= 3);
+    assert.ok(state.cars.filter((c) => c.on && c.role === 'parked' && !c.golden).length <= 3);
     assert.ok(taken.size >= 3);
   });
 

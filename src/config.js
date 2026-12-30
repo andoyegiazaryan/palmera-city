@@ -82,6 +82,7 @@ export const config = {
     wade: 0.55,             // speed in the water
     radius: 0.3,
     jump: 6,                // speed upwards: 1.2 m high with this gravity
+    height: 1.85,           // his head, for the roof of the tunnel
     gravity: 15,
     step: 0.42,             // higher edges stop the player
     enterReach: 2.4,        // from the outline of a car
@@ -239,6 +240,12 @@ export const config = {
     arrive: { car: 11, foot: 3.5, slow: 6 },
     look: 22, direct: 25, show: 2.6, cheer: 3.5, near: 120,
   },
+
+  // The secrets, see sim/secrets.js and data/secrets.js. coins: for each one, once. middle: in the tunnel he must
+  // come this near to its middle. golden: it goes back to its alley when it is farther than moved from there, he is
+  // farther than away from it and from the alley, and he sees neither. show: seconds of the text. refuse: seconds
+  // that the garage shows that it cannot paint the golden car.
+  secrets: { coins: 100, middle: 4, golden: { moved: 2, away: 20 }, show: 3, refuse: 2.5 },
 
   // Coins, see sim/coins.js. A won fight gives thief.coins, a lost one takes thief.fine, being caught police.caught.fine.
   // smash: for each thing he knocks over or shoots. escape: for each star, when he gets away. most: the counter stops
@@ -422,6 +429,8 @@ export const config = {
       delivered: { priority: 2, level: 1.1, hold: 0.55, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.11, 784, 784, 0.7], ['triangle', 0.11, 0.11, 988, 988, 0.7], ['triangle', 0.22, 0.11, 1175, 1175, 0.7], ['triangle', 0.33, 0.09, 988, 988, 0.6], ['triangle', 0.43, 0.5, 1568, 1568, 0.7], ['sine', 0.43, 0.5, 784, 784, 0.5]] },
       tooLate: { priority: 2, level: 1, hold: 0.55, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.28, 392, 370, 0.7], ['triangle', 0.3, 0.28, 330, 311, 0.7], ['triangle', 0.6, 0.7, 262, 196, 0.7]] },
       tick: { priority: 1, level: 0.55, gap: 0.4, most: 1, vary: 0, tones: [['triangle', 0, 0.05, 1500, 1500, 0.8], ['sine', 0, 0.09, 750, 750, 0.4]] },
+      // A secret is found: bright notes that climb high and ring on.
+      secret: { priority: 2, level: 1.15, hold: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.14, 659, 659, 0.7], ['triangle', 0.12, 0.14, 988, 988, 0.7], ['triangle', 0.24, 0.14, 1319, 1319, 0.7], ['triangle', 0.36, 0.6, 1976, 1976, 0.65], ['sine', 0.36, 0.6, 988, 988, 0.45], ['sine', 0.52, 0.5, 2637, 2637, 0.25]] },
       // Two low notes down, after the sound of the catch or the lost fight.
       coinLost: { priority: 1, level: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0.75, 0.14, 494, 466, 0.7], ['triangle', 0.9, 0.28, 370, 330, 0.7]] },
     },

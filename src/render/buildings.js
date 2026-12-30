@@ -18,6 +18,8 @@ const TRIM = [0.8, 0.775, 0.73];
 function plasterHouse(b, index, out, extras, garage) {
   const rnd = random(index * 977 + 5);
   const height = b.floors * FLOOR;
+  // A roof to drive on has no wall around it and nothing on it, see data/secrets.js.
+  const parapet = b.roof === 'flat' && !b.deck;
   const sides = sidesOf(b);
   const uvShift = rnd() * 7;
   // wall: 'bricks' for red brick, otherwise plaster.
@@ -68,7 +70,7 @@ function plasterHouse(b, index, out, extras, garage) {
     };
 
     if (b.detail && !b.detail.includes(name)) {
-      wall(0, 0, side.len, height + (b.roof === 'flat' ? 0.75 : 0), [0.6, 0.6, 1, 1]);
+      wall(0, 0, side.len, height + (parapet ? 0.75 : 0), [0.6, 0.6, 1, 1]);
       continue;
     }
     const bays = Math.max(2, Math.round(side.len / 3.5));
@@ -172,16 +174,18 @@ function plasterHouse(b, index, out, extras, garage) {
         }
       }
     }
-    if (b.roof === 'flat') {
+    if (parapet) {
       wall(0, height, side.len, height + 0.75, [0.95, 0.95, 1, 1]);
       ledge(out.concrete, -0.05, height + 0.75, side.len + 0.05, height + 0.85, -0.3, 0.06, TRIM);
-    }
+    } else if (b.deck) ledge(out.concrete, -0.05, height - 0.12, side.len + 0.05, height + 0.02, -0.02, 0.08, TRIM);
   }
   const top = BASE + height;
   if (b.roof === 'flat') {
     out.concrete.floor(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, top + 0.02, 4, [0.55, 0.53, 0.5]);
-    out.plaster.box(b.x + b.w * 0.18, top, b.z - b.d * 0.15, 4.2, 2.6, 3.4, 0, 3, b.tint, 0.6);
-    for (let k = 0; k < 3; k++) extras.push({ x: b.x - b.w * 0.28 + k * 1.4, y: top + 0.32, z: b.z + b.d * 0.1, angle: 0 });
+    if (!b.deck) {
+      out.plaster.box(b.x + b.w * 0.18, top, b.z - b.d * 0.15, 4.2, 2.6, 3.4, 0, 3, b.tint, 0.6);
+      for (let k = 0; k < 3; k++) extras.push({ x: b.x - b.w * 0.28 + k * 1.4, y: top + 0.32, z: b.z + b.d * 0.1, angle: 0 });
+    }
   } else if (b.roof === 'gable') gableRoof(b, top, out, { rise: 0.45, walls: b.wall === 'bricks' ? 'bricks' : 'plaster', alongX: b.ridge ? b.ridge === 'x' : b.w >= b.d });
   else tiledRoof(b, top, out);
 }
@@ -344,6 +348,17 @@ function brickHouse(b, facade, out, bricks) {
   out.concrete.floor(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, top + 0.1, 4, [0.5, 0.49, 0.47]);
 }
 
+// The tunnel of the secret is made of containers. Inside: a dark ceiling under them and lamps in the middle.
+function writeTunnel({ x0, x1, z0, z1, ceil, z }, out) {
+  const y = ceil - 0.02;
+  out.plaster.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, -1, 0], [0, 0, (x1 - x0) / 3, 0, (x1 - x0) / 3, (z1 - z0) / 3, 0, (z1 - z0) / 3], [0.16, 0.16, 0.17]);
+  for (let x = x0 + 3; x < x1; x += 6) {
+    out.concrete.box(x, y - 0.09, z, 1.5, 0.09, 0.42, 0, 1.5, [0.2, 0.2, 0.21]);
+    const [a, b] = [z - 0.16, z + 0.16];
+    out.glow.quad([x - 0.66, y - 0.095, a], [x + 0.66, y - 0.095, a], [x + 0.66, y - 0.095, b], [x - 0.66, y - 0.095, b], [0, -1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [3.2, 2.6, 1.7]);
+  }
+}
+
 // Writes the houses and walls of one piece of the city into the builders of its materials.
 // bricks: { walls: Map of PartBuilders, windows: [] }. aircons: places for the air conditioners.
 // Frames and railings are kept per quarter, because they are only drawn close to the camera.
@@ -365,6 +380,7 @@ export function* writeBuildings(piece, facade, out, bricks, aircons, height, gar
   }
   for (const f of piece.fountains) fountain(f, out);
   writeRails(piece, height, out.frames[0]);
+  if (piece.tunnel) writeTunnel(piece.tunnel, out);
   if (piece.landmarks.length) writeLandmarks(piece, { ...out, frame: out.frames[1] });
   for (const w of piece.walls) {
     const [dx, dz] = [w.to[0] - w.from[0], w.to[1] - w.from[1]];

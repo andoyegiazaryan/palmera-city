@@ -7,7 +7,7 @@ export const VERSION = 1;
 const isCoins = (v) => Number.isInteger(v) && v >= 0 && v <= config.coins.most;
 
 // saved: what came out of the storage, or anything else. newer: a later game wrote it, so it must stay as it is.
-// color, freeColorUsed and secrets have their place already; nothing uses them yet.
+// secrets: golden car, roof, tunnel, see sim/secrets.js.
 export function readProgress(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
   return {
@@ -23,7 +23,7 @@ export function readProgress(saved) {
 // What to write. Another window of the game may have written meanwhile, so only what this one earned or lost
 // since it last looked is added to the saved coins. synced: the coins at that last look. The same for the color:
 // it is written only when this window changed it.
-export function mergeProgress(saved, { coins, synced, firstFight, color = null, painted = false, freeColorUsed = false }) {
+export function mergeProgress(saved, { coins, synced, firstFight, color = null, painted = false, freeColorUsed = false, secrets = [] }) {
   const old = readProgress(saved);
   const base = isCoins(saved?.coins) ? saved.coins : synced;
   return {
@@ -31,7 +31,7 @@ export function mergeProgress(saved, { coins, synced, firstFight, color = null, 
     coins: Math.max(0, Math.min(config.coins.most, base + coins - synced)),
     color: painted ? color : old.color,
     freeColorUsed: old.freeColorUsed || freeColorUsed,
-    secrets: old.secrets,
+    secrets: old.secrets.map((found, i) => found || secrets[i] === true),
     firstFight: old.firstFight || firstFight,
   };
 }

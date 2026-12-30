@@ -17,6 +17,8 @@ export default {
   personBoy: 'Мальчик',
   escaped: 'Побег удался!',
   caught: 'Полиция поймала!',
+  secretFound: 'Секрет найден!',
+  secrets: 'Секреты',
   garage: 'Гараж',
   paint: 'Покрась',
   phone: 'Телефон',

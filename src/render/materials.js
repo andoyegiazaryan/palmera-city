@@ -42,6 +42,7 @@ export function createMaterials({ textures, paint }) {
     wood: photo(t.wood, { side: THREE.DoubleSide }),
     pool: new THREE.MeshStandardMaterial({ color: 0x2f9fb0, roughness: 0.07, normalMap: t.plaster.normal, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1 }),
     frame: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 }),
+    glow: new THREE.MeshBasicMaterial({ vertexColors: true }),          // lamps that are on
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.92, envMapIntensity: 1.15 }),
   };
   for (const [name, material] of Object.entries(list)) material.name = name;

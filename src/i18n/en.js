@@ -17,6 +17,8 @@ export default {
   personBoy: 'Boy',
   escaped: 'You escaped!',
   caught: 'The police got you!',
+  secretFound: 'Secret found!',
+  secrets: 'Secrets',
   garage: 'Garage',
   paint: 'Paint it',
   phone: 'Phone',
