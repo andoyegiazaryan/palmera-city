@@ -1,5 +1,6 @@
-// Keeps the coins, the color of his car, the secrets that he found, and that the first fight is over, on the phone. Changes are collected
-// and written a moment later, and at once when the game goes away. Without storage the game plays the same.
+// Keeps the coins, the color of his car, the secrets that he found, and that the first fight is over, on the phone.
+// Changes are collected and written a moment later, and at once when the game goes away. Without storage the game
+// plays the same.
 import { config } from './config.js';
 import { GARAGE } from './data/cars.js';
 import { load, save } from './save.js';

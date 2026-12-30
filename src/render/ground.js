@@ -233,7 +233,12 @@ function writeDeckRamp(r, b) {
   // Arrows up the ramp.
   for (let k = 0; k < 3; k++) {
     const along = -d + 1.6 + k * 1.8;
-    for (const s of [-1, 1]) b.quad(at(0, along + 0.9, 0.016), at(1.3 * s, along, 0.016), at(1.3 * s, along + 0.34, 0.016), at(0, along + 1.24, 0.016), up, [0, 0, 1, 0, 1, 0.2, 0, 0.2], [1.7, 1.05, 0.12]);
+    for (const s of [-1, 1]) {
+      const half = [at(0, along + 0.9, 0.016), at(1.3 * s, along, 0.016), at(1.3 * s, along + 0.34, 0.016), at(0, along + 1.24, 0.016)];
+      // The halves mirror each other, so the corners of one go round the other way: else it faces down, unseen.
+      if (s > 0) half.reverse();
+      b.quad(...half, up, [0, 0, 1, 0, 1, 0.2, 0, 0.2], [1.7, 1.05, 0.12]);
+    }
   }
 }
 

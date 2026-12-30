@@ -7,6 +7,9 @@ import { GARAGE } from '../../src/data/cars.js';
 import { city } from '../../src/data/city.js';
 import { GOLDEN } from '../../src/data/secrets.js';
 import { createProgressStore } from '../../src/progressStore.js';
+import { writeBuildings } from '../../src/render/buildings.js';
+import { writeGroundDetails } from '../../src/render/ground.js';
+import { MeshBuilder } from '../../src/render/mesh.js';
 import { addChaos } from '../../src/sim/chaos.js';
 import { dial } from '../../src/sim/cheats.js';
 import { findDeepest } from '../../src/sim/collision.js';
@@ -529,6 +532,46 @@ describe('garage and pizza', () => {
     }
     assert.equal(g.state.mission.result, 'done');
     assert.equal(g.state.coins, config.mission.coins);
+  });
+});
+
+describe('how the ramp and the tunnel are drawn', () => {
+  // A face is only drawn from the side that its corners turn to. It has to be the side that its direction names.
+  function unseen({ p, n, i }) {
+    let count = 0;
+    let faces = 0;
+    for (let k = 0; k < i.length; k += 3) {
+      const [a, b, c] = [i.array[k] * 3, i.array[k + 1] * 3, i.array[k + 2] * 3];
+      const u = [0, 1, 2].map((d) => p.array[b + d] - p.array[a + d]);
+      const v = [0, 1, 2].map((d) => p.array[c + d] - p.array[a + d]);
+      const face = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      if (Math.hypot(...face) < 1e-6) continue;           // the thin end of a side has no area
+      faces++;
+      if (face[0] * n.array[a] + face[1] * n.array[a + 1] + face[2] * n.array[a + 2] <= 0) count++;
+    }
+    return { faces, count };
+  }
+
+  test('every face of the ramp looks the way it should, the arrows too', () => {
+    const piece = city.pieces.find((each) => each.ramps.some((r) => r.deck));
+    const out = { concrete: new MeshBuilder(), wood: new MeshBuilder(), decal: new MeshBuilder({ alpha: true }) };
+    const only = { ...piece, blocks: [], pools: [], track: null, diagonal: null, ramps: piece.ramps.filter((r) => r.deck) };
+    for (const step of writeGroundDetails(only, { sections: [] }, out)) assert.equal(step, undefined);
+    const { faces, count } = unseen(out.concrete);
+    assert.ok(faces >= 20, `${faces}`);
+    assert.equal(count, 0);
+  });
+
+  test('the ceiling and the lamps of the tunnel too', () => {
+    const piece = city.pieces.find((each) => each.tunnel);
+    const out = { plaster: new MeshBuilder(), concrete: new MeshBuilder(), glow: new MeshBuilder(), frames: [] };
+    const only = { ...piece, buildings: [], containers: [], fountains: [], rails: [], landmarks: [], walls: [] };
+    for (const step of writeBuildings(only, null, out, null, [], () => 0, null)) assert.equal(step, undefined);
+    for (const [name, builder] of Object.entries({ ceiling: out.plaster, glass: out.glow })) {
+      const { faces, count } = unseen(builder);
+      assert.ok(faces >= 2, `${name}: ${faces}`);
+      assert.equal(count, 0, name);
+    }
   });
 });
 
