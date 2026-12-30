@@ -131,6 +131,44 @@ describe('secrets', { concurrency: 1 }, () => {
     } finally { await close(); }
   });
 
+  // A face is only drawn from the side that its corners turn to. It has to be the side that its direction names.
+  test('every face of the ramp and of the tunnel looks the way it should, the arrows too', LIMIT, async () => {
+    const { page, errors, close } = await open({ query: query() });
+    try {
+      const result = await page.evaluate(async () => {
+        const from = (path) => import(new URL(path, document.baseURI).href);
+        const src = document.querySelector('script[src$="main.js"]').getAttribute('src').replace('main.js', '');
+        const [{ writeBuildings }, { writeGroundDetails }, { MeshBuilder }, { city }] = await Promise.all(['render/buildings.js', 'render/ground.js', 'render/mesh.js', 'data/city.js'].map((f) => from(`${src}${f}`)));
+        function look({ p, n, i }) {
+          let [faces, unseen] = [0, 0];
+          for (let k = 0; k < i.length; k += 3) {
+            const [a, b, c] = [i.array[k] * 3, i.array[k + 1] * 3, i.array[k + 2] * 3];
+            const u = [0, 1, 2].map((d) => p.array[b + d] - p.array[a + d]);
+            const v = [0, 1, 2].map((d) => p.array[c + d] - p.array[a + d]);
+            const face = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+            if (Math.hypot(...face) < 1e-6) continue;       // the thin end of a side has no area
+            faces++;
+            if (face[0] * n.array[a] + face[1] * n.array[a + 1] + face[2] * n.array[a + 2] <= 0) unseen++;
+          }
+          return { faces, unseen };
+        }
+        const builders = () => ({ concrete: new MeshBuilder(), wood: new MeshBuilder(), decal: new MeshBuilder({ alpha: true }), plaster: new MeshBuilder(), glow: new MeshBuilder(), frames: [] });
+        const ramp = city.pieces.find((each) => each.ramps.some((r) => r.deck));
+        const onGround = builders();
+        const steps = writeGroundDetails({ ...ramp, blocks: [], pools: [], track: null, diagonal: null, ramps: ramp.ramps.filter((r) => r.deck) }, { sections: [] }, onGround);
+        while (!steps.next().done);
+        const tunnel = city.pieces.find((each) => each.tunnel);
+        const inside = builders();
+        const more = writeBuildings({ ...tunnel, buildings: [], containers: [], fountains: [], rails: [], landmarks: [], walls: [] }, null, inside, null, [], () => 0, null);
+        while (!more.next().done);
+        return { ramp: look(onGround.concrete), ceiling: look(inside.plaster), lamps: look(inside.glow) };
+      });
+      assert.ok(result.ramp.faces >= 20 && result.ceiling.faces >= 2 && result.lamps.faces >= 2, JSON.stringify(result));
+      for (const [what, { unseen }] of Object.entries(result)) assert.equal(unseen, 0, what);
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
   test('the camera is never inside a house or a wall on the roof, on the ramp and in the tunnel', LIMIT, async () => {
     const { page, errors, close } = await open({ query: query() });
     try {
