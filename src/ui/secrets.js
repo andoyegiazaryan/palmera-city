@@ -23,9 +23,10 @@ export function createSecretsUi() {
     }
     if (state.found > found) { found = state.found; told = state.time + config.secrets.show; }
     if (state.garage.gold > gold) { gold = state.garage.gold; refused = state.time + config.secrets.refuse; }
-    const tell = state.time < told;
-    if (tell !== texting) { texting = tell; text.classList.toggle('on', tell); }
     const show = state.time < refused && state.garage.there;
     if (show !== signing) { signing = show; sign.classList.toggle('on', show); }
+    // They are at the same place: the text makes room for the sign.
+    const tell = state.time < told && !show;
+    if (tell !== texting) { texting = tell; text.classList.toggle('on', tell); }
   };
 }
