@@ -35,8 +35,10 @@ function carMaterial(textures, options) {
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vSky;\nvarying float vGold;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, 0.24, vGold );')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, 0.3, vGold );')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix( metalnessFactor, 1.0, vGold );')
+      // Polished metal throws the sun back so hard that it glows like a lamp on High: the gold stays gold.
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, min( outgoingLight, vec3( 1.7, 1.2, 0.5 ) ), vGold );\n#include <opaque_fragment>')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vSky;\nreflectedLight.indirectSpecular *= vSky;');
     addLamps(shader);
   };
