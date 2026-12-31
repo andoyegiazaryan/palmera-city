@@ -1,9 +1,9 @@
 // Takes review pictures: node tools/shots.js [name...]. Saved in screenshots/.
 // node tools/shots.js blocks [design...]: every block design from above and from the street, on one sheet each.
 import { mkdirSync } from 'node:fs';
-import { webkit } from 'playwright';
 import { TYPES } from '../src/data/cars.js';
 import { serve } from './serve.js';
+import { launch } from './browser.js';
 
 const VIEWS = {
   drive: { car: [34, -5.4, -Math.PI / 2] },
@@ -94,7 +94,7 @@ const VIEWS = {
 const out = new URL('../screenshots/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 const { server, url } = await serve();
-const browser = await webkit.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 });
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 600)); });
 page.on('pageerror', (e) => console.log('pageerror', e.stack?.slice(0, 600)));

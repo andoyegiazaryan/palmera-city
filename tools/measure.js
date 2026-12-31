@@ -1,12 +1,12 @@
 // Draw calls, triangles, texture memory and download size, compared with the iPhone 11 limits.
 // node tools/measure.js        all places
 // node tools/measure.js 0 2    first of two halves, to run both at the same time
-import { webkit } from 'playwright';
 import { serve } from './serve.js';
+import { launch } from './browser.js';
 
 const [part = 0, parts = 1] = process.argv.slice(2).map(Number);
 const { server, url } = await serve();
-const browser = await webkit.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 let bytes = 0;
 // Each file once: the game fetches its modules ahead, and a phone keeps them. blob: addresses are local copies of

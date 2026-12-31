@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { webkit } from 'playwright';
+import { launch } from '../../tools/browser.js';
 import { serve } from '../../tools/serve.js';
 
 export const LANDSCAPE = { width: 844, height: 390 };
@@ -11,13 +11,14 @@ mkdirSync(SHOTS, { recursive: true });
 
 // userAgent, locale and init (a script that runs before the page's own) are only for tests that need another phone.
 // before: gets the page before the game is asked for, to make the server answer differently.
-export async function open({ query = '', viewport = LANDSCAPE, base = process.env.GAME_URL, userAgent, locale = 'en-US', init, before } = {}) {
+// The browser is silent (tools/browser.js). realSound: it plays through the computer's output.
+export async function open({ query = '', viewport = LANDSCAPE, base = process.env.GAME_URL, userAgent, locale = 'en-US', init, before, realSound } = {}) {
   const local = base ? null : await serve();
   let browser = null;
   const close = async () => { await browser?.close(); local?.server.close(); };
   // A browser that stays open would keep the test run alive for ever.
   try {
-    browser = await webkit.launch();
+    browser = await launch({ realSound });
     const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale, userAgent });
     const page = await context.newPage();
     if (init) await page.addInitScript(init);

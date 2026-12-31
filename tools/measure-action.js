@@ -3,13 +3,13 @@
 // node tools/measure-action.js        about a minute
 // node tools/measure-action.js calm   the same places and cars without the chase, to see what it adds
 // node tools/measure-action.js high   with the High level, also with calm
-import { webkit } from 'playwright';
 import { serve } from './serve.js';
+import { launch } from './browser.js';
 
 const calm = process.argv.includes('calm');
 const level = process.argv.includes('high') ? 'high' : 'standard';
 const { server, url } = await serve();
-const browser = await webkit.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 await page.goto(`${url}?test=1&quality=${level}&traffic=0&people=0&drones=0&police=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });

@@ -6,9 +6,9 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { webkit } from 'playwright';
 import { serve } from '../../tools/serve.js';
 import { open } from './helpers.js';
+import { launchProfile } from '../../tools/browser.js';
 
 const STALL = 4;
 const REFUSED = 3;
@@ -157,7 +157,7 @@ test('a module that was fetched ahead is not loaded a second time', { skip: proc
   const profile = mkdtempSync(join(tmpdir(), 'palmera-profile-'));
   let context = null;
   try {
-    context = await webkit.launchPersistentContext(profile, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    context = await launchProfile(profile, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${server.address().port}/${QUERY}`);
     await ready(page);

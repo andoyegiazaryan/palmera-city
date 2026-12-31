@@ -1,10 +1,10 @@
 // What is drawn at one place, by material: node tools/costs.js x z degrees
-import { webkit } from 'playwright';
 import { serve } from './serve.js';
+import { launch } from './browser.js';
 
 const [x = 0, z = 0, degrees = 0] = process.argv.slice(2).map(Number);
 const { server, url } = await serve();
-const browser = await webkit.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 await page.goto(`${url}?test=1&quality=standard&traffic=0&people=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });

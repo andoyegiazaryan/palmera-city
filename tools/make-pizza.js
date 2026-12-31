@@ -2,9 +2,9 @@
 // sign of the shop. Both are photographed from above from a scanned pizza, see assets/LICENSES.md. The model itself
 // is not part of the game. Run with its file: node tools/make-pizza.js .cache/<model>.glb
 import { copyFileSync, rmSync } from 'node:fs';
-import { webkit } from 'playwright';
 import sharp from 'sharp';
 import { serve } from './serve.js';
+import { launch } from './browser.js';
 
 const from = process.argv[2];
 if (!from) throw new Error('Give the model file: node tools/make-pizza.js <file.glb>');
@@ -13,7 +13,7 @@ if (from !== copy) copyFileSync(from, copy);
 
 const SIZE = 1024;
 const { server, url } = await serve();
-const browser = await webkit.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE } });
 await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
 await page.goto(url);

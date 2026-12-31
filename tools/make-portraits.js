@@ -1,10 +1,10 @@
 // Round pictures of the people for the start screen and of the weapons for their button, drawn with the game's own models: node tools/make-portraits.js
-import { webkit } from 'playwright';
 import sharp from 'sharp';
 import { serve } from './serve.js';
+import { launch } from './browser.js';
 
 const { server, url } = await serve();
-const browser = await webkit.launch();
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 480, height: 480 } });
 await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
 await page.goto(url);

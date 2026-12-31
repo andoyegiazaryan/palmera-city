@@ -251,14 +251,14 @@ describe('sound in the game', () => {
       await until(tab, () => window.__game.view.fleet.ready.police);
       await tab.evaluate(() => Object.assign(window.__game.state.chaos, { stars: 3, points: 60, since: window.__game.state.time }));
       await until(tab, () => window.__game.state.police.units.some((u) => u.on));
-      // A headless browser may refuse to play; then there is nothing to hear, and nothing may break.
-      const running = await tab.waitForFunction(() => window.__game.sound.action.speaker?.siren.now > 0, null, { timeout: 8000 }).then(() => true, () => false);
+      // The test's silent sound context is running from the tap on, so the siren must start.
+      await until(tab, () => window.__game.sound.action.speaker?.siren.now > 0);
       const siren = () => tab.evaluate(() => window.__game.sound.action.speaker?.siren.now ?? 0);
       await tab.tap('#pause');
       await tab.waitForSelector('body[data-screen="paused"]');
       assert.equal(await siren(), 0);
       await tab.tap('text=Continue');
-      if (running) await until(tab, () => window.__game.sound.action.speaker.siren.now > 0);
+      await until(tab, () => window.__game.sound.action.speaker.siren.now > 0);
       // Getting away: the police are gone, and so is the siren.
       await tab.evaluate(() => Object.assign(window.__game.state.chaos, { stars: 0, points: 0, escaped: window.__game.state.time }));
       await tab.waitForTimeout(500);
@@ -267,7 +267,45 @@ describe('sound in the game', () => {
       await tab.evaluate(finger, ['pointerup', 1, '#exit']);
       await tab.waitForTimeout(500);
       assert.deepEqual(errors, []);
+    } finally { await close(); }
+  });
+
+  // The one test with the computer's real sound output. The sound is switched off in the game, so it plays nothing
+  // that can be heard: what is checked is that the game starts a real context from a tap and runs on it.
+  test('the game runs on the real sound output', async () => {
+    const { page: tab, errors, close } = await open({
+      realSound: true, query: '?test=1&lang=en&quality=standard&traffic=0&people=0&drones=0&police=0&thieves=0',
+      init: () => {
+        localStorage.setItem('palmera-city.sound', 'false');
+        const Real = window.AudioContext ?? window.webkitAudioContext;
+        window.AudioContext = window.webkitAudioContext = class extends Real { constructor() { super(); window.heard = this; } };
+      },
+    });
+    try {
+      await tab.tap('#play');
+      await tab.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
+      // A headless browser may refuse to play; then there is nothing to hear, and nothing may break.
+      const running = await tab.waitForFunction(() => window.heard?.state === 'running' && window.heard.currentTime > 0.5, null, { timeout: 8000 }).then(() => true, () => false);
+      await tab.tap('#pause');
+      await tab.waitForSelector('body[data-screen="paused"]');
+      assert.deepEqual(errors, []);
       console.log(`# the browser played sound: ${running}`);
+    } finally { await close(); }
+  });
+
+  test('every other page of a test is silent: the first, a second one and a popup', async () => {
+    const { page: tab, errors, close } = await open({ query: '?test=1&lang=en&quality=standard&traffic=0&people=0' });
+    try {
+      const kind = () => new window.AudioContext().constructor.name + ' ' + new window.webkitAudioContext().constructor.name;
+      const silent = 'SilentAudioContext SilentAudioContext';
+      assert.equal(await tab.evaluate(kind), silent);
+      const second = await tab.context().newPage();
+      await second.goto(tab.url());
+      assert.equal(await second.evaluate(kind), silent);
+      const [popup] = await Promise.all([tab.waitForEvent('popup'), tab.evaluate(() => { window.open(location.href); })]);
+      await popup.waitForLoadState('load');
+      assert.equal(await popup.evaluate(kind), silent);
+      assert.deepEqual(errors, []);
     } finally { await close(); }
   });
 
@@ -276,6 +314,7 @@ describe('sound in the game', () => {
     try {
       await tab.addInitScript(() => { window.AudioContext = window.webkitAudioContext = undefined; });
       await tab.reload();
+      assert.equal(await tab.evaluate(() => typeof window.AudioContext), 'undefined');
       await tab.tap('#play');
       await tab.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
       const x = await tab.evaluate(() => window.__game.state.cars[0].x + window.__game.state.cars[0].z);
@@ -290,6 +329,7 @@ describe('sound in the game', () => {
     try {
       await tab.addInitScript(() => { window.AudioContext = window.webkitAudioContext = class { constructor() { throw new Error('blocked'); } }; });
       await tab.reload();
+      assert.equal(await tab.evaluate(() => { try { new window.AudioContext(); return 'made'; } catch (e) { return e.message; } }), 'blocked');
       await tab.tap('#play');
       await tab.waitForSelector('body[data-screen="playing"]', { timeout: 45000 });
       await tab.tap('#pause');
