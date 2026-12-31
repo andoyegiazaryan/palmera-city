@@ -412,7 +412,7 @@ export const config = {
     siren: { level: 0.2, low: 520, high: 720, rate: 0.55, deep: 0.5, bright: 1500, full: 5, fade: 4, after: 0.5, near: 10, far: 130 },
     hum: { count: 2, level: 0.13, tone: 172, beat: 21, shake: 0.7, bright: 1100, near: 3, far: 45 },
     // The plain horn while it is held: two tones, below the important sounds. least: seconds of a short touch.
-    horn: { level: 0.13, high: 494, low: 392, deep: 0.35, bright: 2200, least: 0.25 },
+    horn: { level: 0.3, high: 494, low: 392, deep: 0.35, bright: 2200, least: 0.25 },
     catch: { level: 0.26, low: 330, high: 740, beat: [5, 11] },
     // priority: 2 is always heard, 0 gives way. gap: no second one sooner. most: at once. vary: how much the tone changes.
     // tones: [wave, start, length, from Hz, to Hz, level]. noise: [start, length, from Hz, to Hz, sharpness, level].

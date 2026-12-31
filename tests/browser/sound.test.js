@@ -149,6 +149,8 @@ async function render({ name, rate }) {
       }), t, near);
       if (name === 'siren-engine') { car.vx = 30; input.gas = true; sound.update(state, input, camera, t); speaker.loops(heard({ siren: { on: t < seconds - 0.6, x: 0, z: 0 } }), t, near); }
     }
+  } else if (name === 'horn-held') {
+    for (let t = 0; t < seconds; t += frame) sound.action.speaker.horn(t > 0.2 && t < 1.2, t);
   } else sound.action.speaker.play(name, 0.4, 1, 0);
 
   // How much of the real time the computer needs to make the sound.
@@ -196,6 +198,7 @@ const NAMES = {
   door: 'Garage door', spray: 'Paint spray', bought: 'Color bought', nope: 'Too few coins, or a wrong code',
   key: 'Phone key', magic: 'A right code', boing: 'Super jump', grow: 'The car grows', shrink: 'The car shrinks',
   pizzaGo: 'Pizza: off you go', delivered: 'Pizza delivered', tooLate: 'The pizza got cold', tick: 'The last seconds', secret: 'Secret found',
+  'horn-held': 'Plain horn, held', horn0: 'Plain horn in the garage', horn1: 'Goose horn', horn2: 'Whistle horn', horn3: 'Ship horn', horn4: 'Robot horn', horn5: 'Bubble horn',
 };
 
 function page(levels) {
@@ -237,6 +240,10 @@ test('every sound and the four mixes render without clipping, and the siren stay
     }
     for (const name of ['caught', 'star', 'warn', 'escape']) {
       assert.ok(levels[name].rms > levels.siren.rms * 1.25 && levels[name].peak > levels.siren.peak, `${name} against the siren`);
+    }
+    // No horn is as loud as what he has to hear.
+    for (const horn of Object.keys(NAMES).filter((name) => name.startsWith('horn'))) {
+      for (const name of ['caught', 'star', 'warn', 'escape']) assert.ok(levels[horn].rms < levels[name].rms && levels[horn].peak < levels[name].peak, `${horn} against ${name}`);
     }
     assert.deepEqual(game.errors, []);
   } finally { await game.close(); }
