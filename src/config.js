@@ -140,7 +140,6 @@ export const config = {
     },
   },
 
-  // Weapons and shots. How many hits an enemy takes is in drones and police.
   // The mark on the target, see ui/hud.js. Its shapes and colors: data/aim.js.
   aim: {
     least: 44,              // pixels: it is never smaller, however far the target is
@@ -148,6 +147,7 @@ export const config = {
     police: 2.4,            // and of a police car
   },
 
+  // Weapons and shots. How many hits an enemy takes is in drones and police.
   combat: {
     // every: seconds between shots. strength: hits for a drone. police: hits for a police car.
     // gun: marks and sparks in place of paint, people hear it. blast: how far things fly away around the place that was hit, in meters.
