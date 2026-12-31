@@ -37,3 +37,12 @@ test('changing the language changes the text', () => {
   setLanguage('xx');
   assert.equal(t('play'), 'Играть');
 });
+
+// SPEC.md section 2 rule 6. The game's name is the same in all languages, and the credits are license texts.
+test('the page has no words of its own', () => {
+  const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  const words = html.slice(html.indexOf('<body'))
+    .replace(/<!--[\s\S]*?-->|<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>|<div id="credits"[\s\S]*?<\/div>|<h1>Palmera City<\/h1>/g, '')
+    .replace(/<[^>]*>/g, '\n').split('\n').map((line) => line.trim()).filter(Boolean);
+  assert.deepEqual(words, []);
+});

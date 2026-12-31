@@ -44,6 +44,8 @@ export default {
   homeInstall: 'Install the game',
   homeIcon: 'Now play from the new icon',
   homeLanguage: 'Then choose your language',
+  homeIphone: 'iPhone',
+  homeAndroid: 'Android',
   // The names of the menu entries on the phone, shown in the phone's language.
   iosPageMenu: 'Page Menu',
   iosShare: 'Share',

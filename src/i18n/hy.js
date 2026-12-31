@@ -44,6 +44,8 @@ export default {
   homeInstall: 'Տեղադրիր խաղը',
   homeIcon: 'Հիմա խաղա նոր պատկերակից',
   homeLanguage: 'Հետո ընտրիր քո լեզուն',
+  homeIphone: 'iPhone',
+  homeAndroid: 'Android',
   // The names of the menu entries on the phone. No iPhone has Armenian menus, so those are English here.
   iosPageMenu: 'Page Menu',
   iosShare: 'Share',
