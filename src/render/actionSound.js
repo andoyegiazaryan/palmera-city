@@ -40,7 +40,7 @@ export function createListener() {
     Object.assign(was, {
       fired: combat.fired, ended: combat.ended, weapon: player.weapon, punches: player.punches,
       stars: chaos.stars, held: chaos.held, escaped: chaos.escaped, hearts: fight.hearts, won: fight.won, lost: fight.lost,
-      coins: now.coins, garage: now.garage.phase, pick: now.garage.pick, bought: now.garage.bought, refused: now.garage.refused, gold: now.garage.gold, found: now.found,
+      coins: now.coins, garage: now.garage.phase, honks: now.garage.honks, pick: now.garage.pick, bought: now.garage.bought, refused: now.garage.refused, gold: now.garage.gold, found: now.found,
       hops: now.cheats.hops, grown: now.cheats.grown, shrunk: now.cheats.shrunk,
       started: now.mission.started, delivered: now.mission.delivered, late: now.mission.late, second: secondOf(now.mission),
     });
@@ -142,7 +142,8 @@ export function createListener() {
     // The garage.
     const { garage } = now;
     if (garage.phase !== was.garage && (garage.phase === 'open' || garage.phase === 'close')) add('door');
-    if (garage.phase === 'choose' && garage.pick !== was.pick && garage.pick >= 0) add('spray');
+    if (garage.honks > was.honks) add(`horn${garage.draft.horn}`);
+    else if (garage.phase === 'choose' && garage.pick !== was.pick && garage.pick >= 0) add('spray');
     if (garage.refused > was.refused || garage.gold > was.gold) add('nope');
     const paid = garage.bought > was.bought;
     if (paid) add('bought');
@@ -332,6 +333,14 @@ function createSpeaker(context, output, noise) {
     tone('sawtooth', (h.tone + i * 7) * 1.031, shake);
     return voice;
   });
+  // The plain horn: two tones together, as long as it is held.
+  const horn = loop(long);
+  {
+    const h = c.horn;
+    const soft = filter('lowpass', h.bright, 0.7, horn.amp);
+    tone('triangle', h.high, soft);
+    tone('square', h.low, gain(h.deep, soft));
+  }
   const ring = loop(long);
   const pulse = gain(0.5, ring.amp);
   const pulseDepth = gain(0.5);
@@ -352,6 +361,8 @@ function createSpeaker(context, output, noise) {
   return {
     voices, siren, hums, ring,
     play,
+    get honking() { return horn.now; },
+    horn(held, at) { level(horn, held ? c.horn.level : 0, at, held ? 0.01 : 0.03); },
     // where(x, z, range) gives { level, pan } as heard from the camera.
     loops(heard, at, where) {
       const s = c.siren;
@@ -387,7 +398,7 @@ function createSpeaker(context, output, noise) {
     // Everything is quiet at once, and nothing that was planned comes later.
     stop(at) {
       for (const v of voices) { hush(v, at); v.until = 0; }
-      for (const voice of [siren, ...hums, ring]) {
+      for (const voice of [siren, ...hums, ring, horn]) {
         voice.amp.gain.cancelScheduledValues(at);
         voice.amp.gain.setTargetAtTime(0, at, 0.01);
         voice.now = 0;

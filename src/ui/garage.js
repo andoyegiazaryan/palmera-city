@@ -45,6 +45,10 @@ export function createGarageUi(input, controls) {
   buy.addEventListener('click', () => { input.buys++; });
   leave.addEventListener('click', () => { input.leaves++; });
 
+  // The pictures of the wheels load when the garage shows his own car for the first time.
+  const pictures = [...panel.querySelectorAll('img[data-src]')];
+  let loaded = false;
+
   let ready = false;
   let away = false;
   let open = false;
@@ -105,6 +109,10 @@ export function createGarageUi(input, controls) {
     }
     if ((g.phase === 'choose') !== open) { open = !open; panel.classList.toggle('on', open); shown.part = -1; }
     if (!open) { refused = g.refused; return; }
+    if (g.mine && !loaded) {
+      loaded = true;
+      for (const img of pictures) img.src = img.dataset.src;
+    }
     if (changed(state)) draw(state);
     // Too few coins, or a level too high: the price shakes. a and b are the same move: the other name starts it again.
     if (g.refused !== refused) {

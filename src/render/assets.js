@@ -13,6 +13,8 @@ const CARS = { sports: 1, sedan: 1, limo: 1, classic: 1, hatch: 1, wagon: 1, suv
 const PEOPLE = { man: 1, boy: 1 };
 const WALKERS = { a: 1, b: 1, c: 1, d: 1, man: 1, boy: 1 };
 const MOVES = 'assets/models/moves-3.glb';
+// The wheels and wings for his own car. They load when the garage shows it, or when he owns one that is on it.
+const PARTS = 'assets/models/parts-1.glb';
 // Weapons and drones. They load while the player already drives.
 const ACTION = { 'gun-paint': 1, 'gun-zapper': 1, 'gun-thumper': 1, drone: 1 };
 const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood', 'bricks', 'pavers'];
@@ -50,6 +52,7 @@ export async function loadAssets(renderer, person, onProgress, downloads) {
   }
   // Only the first car is needed to start. The others come while the player drives.
   assets.loadCar = async (type) => (await later(`assets/models/car-${type}-${CARS[type]}.glb`)).scene;
+  assets.loadParts = async () => (await later(PARTS)).scene;
   jobs.push(start(gltf, `assets/models/car-sports-${CARS.sports}.glb`).then(({ scene }) => { assets.models.sports = scene; }));
   assets.cars = {};
   for (const kind of ['color', 'data']) {

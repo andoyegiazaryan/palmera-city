@@ -282,6 +282,48 @@ describe('the garage', () => {
     assert.deepEqual([game.state.tuning.on.stripeColor, game.state.garage.phase, game.state.coins], [1, 'choose', 0]);
   });
 
+  test('wheels, wing and horn: their prices, tried, bought, changed back for free', () => {
+    const game = at(-8.7, 60, S, 500);
+    enter(game);
+    const car = car0(game);
+    for (const [part, choice, price] of [['wheels', 3, 150], ['wing', 2, 150], ['horn', 4, 50]]) {
+      open(game, part);
+      tap(game, choice);
+      assert.deepEqual([car.tune[part], priceOf(game.state)], [choice, price], part);
+      const before = game.state.coins;
+      check(game);
+      assert.deepEqual([game.state.coins, game.state.tuning.on[part], owned(game, part)], [before - price, choice, 1 | (1 << choice)], part);
+      tap(game, 0);
+      check(game);
+      tap(game, choice);
+      assert.equal(priceOf(game.state), 0, part);
+      check(game);
+      assert.deepEqual([game.state.coins, game.state.tuning.on[part]], [before - price, choice], part);
+    }
+    // Tried and not bought: the cross gives back what was there.
+    open(game, 'wheels');
+    tap(game, 1);
+    open(game, 'wing');
+    tap(game, 1);
+    assert.deepEqual([car.tune.wheels, car.tune.wing], [3, 1]);
+    cross(game);
+    assert.deepEqual([car.tune.wheels, car.tune.wing, car.tune.horn, game.state.coins], [3, 2, 4, 150]);
+  });
+
+  test('every touch of a horn is counted, so it is heard again', () => {
+    const game = at();
+    enter(game);
+    open(game, 'horn');
+    tap(game, 2);
+    tap(game, 2);
+    tap(game, 0);
+    tap(game, 9);                                                  // no such horn
+    assert.equal(game.state.garage.honks, 3);
+    open(game, 'wheels');
+    tap(game, 2);
+    assert.equal(game.state.garage.honks, 3);
+  });
+
   test('the car shows a choice at once, and only what was bought stays on it', () => {
     const game = at(-8.7, 60, S, 100);
     enter(game);

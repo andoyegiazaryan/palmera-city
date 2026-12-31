@@ -224,7 +224,15 @@ export const config = {
   // color is free the first time. Engine and tires have one price per level. room: the bay behind the door.
   garage: {
     reach: { out: 8, along: 4 }, slow: 2, speed: 4, least: 1.6, turn: 3, inside: 4.3, open: 1.1, fov: 64,
-    prices: { color: 50, paint: 100, stripes: 75, tint: 50, engine: [200, 400, 800], tires: [150, 300, 600] },
+    prices: { color: 50, paint: 100, stripes: 75, tint: 50, wheels: 150, wing: 150, horn: 50, engine: [200, 400, 800], tires: [150, 300, 600] },
+    // While he chooses wheels or a wing the camera looks at them from near. from, to: places measured on the car
+    // (towards the camera's side of the room, up, forward). deepest: meters behind the door, not farther, so that
+    // neither the back wall nor its shelves come in front of it.
+    views: {
+      wheels: { from: [2.25, 0.95, -2.4], to: [0.9, 0.42, -1.15], fov: 52 },
+      wing: { from: [1.35, 1.9, -3.7], to: [0, 0.95, -1.5], fov: 55 },
+    },
+    deepest: 7.25,
     room: { width: 5, depth: 8, height: 2.8 },
   },
 
@@ -403,6 +411,8 @@ export const config = {
     // A song of its own: one tone that slides slowly. full: seconds at full level, then down to after over fade.
     siren: { level: 0.2, low: 520, high: 720, rate: 0.55, deep: 0.5, bright: 1500, full: 5, fade: 4, after: 0.5, near: 10, far: 130 },
     hum: { count: 2, level: 0.13, tone: 172, beat: 21, shake: 0.7, bright: 1100, near: 3, far: 45 },
+    // The plain horn while it is held: two tones, below the important sounds. least: seconds of a short touch.
+    horn: { level: 0.13, high: 494, low: 392, deep: 0.35, bright: 2200, least: 0.25 },
     catch: { level: 0.26, low: 330, high: 740, beat: [5, 11] },
     // priority: 2 is always heard, 0 gives way. gap: no second one sooner. most: at once. vary: how much the tone changes.
     // tones: [wave, start, length, from Hz, to Hz, level]. noise: [start, length, from Hz, to Hz, sharpness, level].
@@ -429,6 +439,14 @@ export const config = {
       win: { priority: 2, level: 1.1, hold: 0.55, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.11, 659, 659, 0.7], ['triangle', 0.1, 0.11, 784, 784, 0.7], ['triangle', 0.2, 0.26, 1047, 1047, 0.7], ['square', 0.5, 0.08, 1319, 1319, 0.14], ['square', 0.58, 0.3, 1760, 1760, 0.14]] },
       loss: { priority: 2, level: 1, hold: 0.45, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0.12, 0.26, 330, 247, 0.7], ['triangle', 0.42, 0.55, 277, 147, 0.7], ['sine', 0.42, 0.55, 139, 74, 0.5]] },
       yay: { priority: 0, level: 0.45, gap: 2, most: 1, vary: 0.15, tones: [['triangle', 0, 0.13, 620, 830, 0.7], ['triangle', 0.15, 0.16, 830, 1100, 0.6]] },
+      // The horns. 0: the plain one as it is heard in the garage, on the road it is config.sfx.horn. The others
+      // are of our own: a goose, a slide whistle, a ship, a robot, bubbles.
+      horn0: { priority: 1, level: 0.5, hold: 0.8, gap: 0.3, most: 1, vary: 0, tones: [['triangle', 0, 0.45, 494, 494, 0.7], ['square', 0, 0.45, 392, 392, 0.22]] },
+      horn1: { priority: 1, level: 0.55, hold: 0.55, gap: 0.6, most: 1, vary: 0.04, tones: [['triangle', 0, 0.17, 660, 560, 0.6], ['square', 0, 0.17, 332, 282, 0.25], ['triangle', 0.22, 0.32, 600, 430, 0.6], ['square', 0.22, 0.32, 302, 216, 0.25]], noise: [[0, 0.12, 1300, 900, 3, 0.25], [0.22, 0.2, 1200, 700, 3, 0.25]] },
+      horn2: { priority: 1, level: 0.5, hold: 0.7, gap: 0.6, most: 1, vary: 0.03, tones: [['sine', 0, 0.42, 520, 1500, 0.8], ['sine', 0.44, 0.46, 1500, 470, 0.8]], noise: [[0, 0.9, 2600, 2400, 1.2, 0.07]] },
+      horn3: { priority: 1, level: 0.6, hold: 0.7, gap: 0.8, most: 1, vary: 0, tones: [['triangle', 0, 0.4, 175, 175, 0.8], ['square', 0, 0.4, 116, 116, 0.2], ['triangle', 0.48, 0.8, 139, 134, 0.85], ['square', 0.48, 0.8, 92, 89, 0.2]] },
+      horn4: { priority: 1, level: 0.4, hold: 0.6, gap: 0.5, most: 1, vary: 0, tones: [['square', 0, 0.07, 920, 920, 0.3], ['square', 0.09, 0.07, 410, 410, 0.3], ['square', 0.18, 0.07, 1270, 1270, 0.3], ['square', 0.27, 0.07, 610, 610, 0.3], ['square', 0.36, 0.2, 760, 1620, 0.3], ['triangle', 0, 0.07, 460, 460, 0.6], ['triangle', 0.18, 0.07, 635, 635, 0.6], ['triangle', 0.36, 0.2, 380, 810, 0.6]] },
+      horn5: { priority: 1, level: 0.6, gap: 0.5, most: 1, vary: 0.05, tones: [['sine', 0, 0.08, 300, 720, 0.8], ['sine', 0.11, 0.08, 430, 1010, 0.8], ['sine', 0.22, 0.08, 350, 830, 0.8], ['sine', 0.33, 0.08, 520, 1230, 0.8], ['sine', 0.44, 0.16, 610, 1560, 0.8]] },
       // A small soft bell, a moment after the crash. gap: smashing many things rings at most five times a second.
       coin: { priority: 0, level: 0.5, gap: 0.2, most: 2, vary: 0.02, tones: [['sine', 0.04, 0.09, 1175, 1175, 0.55], ['triangle', 0.1, 0.2, 1568, 1568, 0.3]] },
       // The garage. The roller door rattles up or down, the spray hisses, two bright notes when a color is bought,

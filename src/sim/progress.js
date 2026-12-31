@@ -4,7 +4,8 @@ import { config } from '../config.js';
 import { CHOICES, LEVELS, OWN_TYPES, PARTS, STRIPE_COLORS } from '../data/tuning.js';
 import { allOf, createTuning, owns } from './tuning.js';
 
-export const VERSION = 2;
+// 3: wheels, wing and horn. A game of an earlier version must not write over them.
+export const VERSION = 3;
 
 const isCoins = (v) => Number.isInteger(v) && v >= 0 && v <= config.coins.most;
 const isChoice = (v, count) => Number.isInteger(v) && v >= 0 && v < count;

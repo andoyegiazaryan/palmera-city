@@ -121,6 +121,14 @@ describe('which event starts which sound', () => {
     assert.deepEqual(names(heard(onFoot(), (s) => { s.players[0].weapon = 'zapper'; })), ['swap']);
   });
 
+  test('in the garage a touched horn is heard each time, in place of the spray', () => {
+    const state = onFoot();
+    Object.assign(state.garage, { phase: 'choose', pick: -1 });
+    state.garage.draft.horn = 3;
+    assert.deepEqual(names(heard(state, (s) => { s.garage.honks++; s.garage.pick = 3; })), ['horn3']);
+    assert.deepEqual(names(heard(state, (s) => { s.garage.honks++; })), ['horn3']);
+  });
+
   test('drones hum, the two nearest, and each says when it is shut down', () => {
     const state = onFoot();
     const drone = (x) => ({ ...createWalker(x, 4, 0, 0), on: true, down: 0 });

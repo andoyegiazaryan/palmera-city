@@ -1,6 +1,7 @@
 // What moves at the garage: the roller door, and the camera that watches the car there.
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { PARTS } from '../data/tuning.js';
 import { inGarage } from '../sim/garage.js';
 import { MeshBuilder } from './mesh.js';
 
@@ -44,6 +45,33 @@ export function createGarageView(city, material) {
   const to = new THREE.Vector3();
   const own = new THREE.Vector3();
   let mix = 0;                           // how much of the picture is ours, not the camera behind the car
+  let fov = config.garage.fov;
+  const near = { from: new THREE.Vector3(), to: new THREE.Vector3(), fov: 0 };
+
+  // A place measured on the car, towards the camera's side of the room (side: 1 or -1 along the car's x), and not
+  // behind the back wall or out of the door.
+  function beside(out, [x, y, z], car, side) {
+    const [sin, cos] = [Math.sin(car.heading), Math.cos(car.heading)];
+    out.set(car.x + side * x * cos + z * sin, config.world.curb + y, car.z - side * x * sin + z * cos);
+    const depth = -((out.x - door.x) * nx + (out.z - door.z) * nz);
+    const past = depth - Math.min(config.garage.deepest, Math.max(0.4, depth));
+    out.x += nx * past;
+    out.z += nz * past;
+    return out;
+  }
+
+  // The camera for wheels or for a wing, or null for the usual one.
+  function close(state) {
+    const g = state.garage;
+    const view = g.phase === 'choose' && g.mine ? config.garage.views[PARTS[g.part]] : undefined;
+    if (!view) return null;
+    const car = state.cars[g.car];
+    const side = Math.cos(car.heading) * nz + Math.sin(car.heading) * nx >= 0 ? 1 : -1;
+    beside(near.from, view.from, car, side);
+    beside(near.to, view.to, car, side);
+    near.fov = view.fov;
+    return near;
+  }
 
   return {
     mesh,
@@ -60,19 +88,20 @@ export function createGarageView(city, material) {
       if (!show && mix === 0) return;
       camera.getWorldDirection(own).multiplyScalar(6).add(camera.position);
       if (show) {
-        const want = phase === 'choose' ? inside : outside;
-        if (mix === 0) { from.copy(camera.position); to.copy(own); }
+        const want = close(state) ?? (phase === 'choose' ? inside : outside);
+        if (mix === 0) { from.copy(camera.position); to.copy(own); fov = config.garage.fov; }
         mix = 1;
         const ease = 1 - Math.exp(-5 * dt);
         from.lerp(want.from, ease);
         to.lerp(want.to, ease);
+        fov += ((want.fov ?? config.garage.fov) - fov) * ease;
       } else mix = Math.max(0, mix - dt * 2);
       const part = mix * mix * (3 - 2 * mix);
       camera.position.lerp(from, part);
       camera.lookAt(own.lerp(to, part));
-      const fov = camera.fov + (config.garage.fov - camera.fov) * part;
-      if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== 0.2) {
-        camera.fov = fov;
+      const wide = camera.fov + (fov - camera.fov) * part;
+      if (Math.abs(camera.fov - wide) > 0.01 || camera.near !== 0.2) {
+        camera.fov = wide;
         camera.near = 0.2;
         camera.updateProjectionMatrix();
       }

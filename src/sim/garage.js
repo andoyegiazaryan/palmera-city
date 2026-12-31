@@ -13,12 +13,12 @@ import { typeOf } from './types.js';
 // phase: off, open, in, choose, out, close. door: 0 closed, 1 open. from: where the car stood. way: 1 nose first,
 // -1 backwards. old: the paint of another car before. mine: it is his own car. part: which icon is open, as a
 // place in PARTS. pick: the choice he touched there, or -1. draft: what his own car shows while he tries. bought,
-// refused: counted, for the sounds and the shaking coin. picks, tones, parts, buys, leaves: how much of the counted
+// refused, honks (a horn that he touched): counted, for the sounds and the shaking coin. picks, tones, parts, buys, leaves: how much of the counted
 // input was used. since: bought as it was when he drove in. homes: how often the police had brought him home then.
 export const createGarage = () => ({
   phase: 'off', t: 0, door: 0, ready: false, car: 0, from: null, way: 1, seconds: 0, old: 0, mine: false, part: 0, pick: -1,
   draft: createTuning().on,
-  since: 0, bought: 0, refused: 0, picks: 0, tones: 0, parts: 0, buys: 0, leaves: 0, homes: 0,
+  since: 0, bought: 0, refused: 0, honks: 0, picks: 0, tones: 0, parts: 0, buys: 0, leaves: 0, homes: 0,
   // there: the golden car stands at the door. gold: how often it did, for the sign that it cannot be painted.
   there: false, gold: 0,
 });
@@ -157,6 +157,7 @@ function tried(state, input, car) {
       g.pick = input.pick;
       if (g.mine) g.draft[part] = g.pick;
       if (part === 'color') car.paint = GARAGE[g.pick];
+      if (part === 'horn') g.honks++;                 // every touch is heard
     }
   }
   if (g.mine && part === 'stripes' && input.tones > g.tones && STRIPE_COLORS[input.tone]) {

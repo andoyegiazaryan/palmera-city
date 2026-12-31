@@ -124,6 +124,7 @@ export function addCarLook(shader) {
     .replace('#include <common>', `#include <common>\n${HEAD}`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAGMENT}`)
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 1.0 - 0.7 * carMatte;\nreflectedLight.directSpecular *= 1.0 - 0.7 * carMatte;')
-    // Like the gold car: paint that mirrors the sun must not glow like a lamp on High.
-    .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, min( outgoingLight, vec3( 1.15 ) ), carBright );\n#include <opaque_fragment>');
+    // Like the gold car: paint that mirrors the sun must not glow like a lamp on High. So the chrome of the wheels
+    // and the wings, which have CAR_PARTS.
+    .replace('#include <opaque_fragment>', '#ifdef CAR_PARTS\ncarBright = 1.0;\n#endif\noutgoingLight = mix( outgoingLight, min( outgoingLight, vec3( 1.15 ) ), carBright );\n#include <opaque_fragment>');
 }

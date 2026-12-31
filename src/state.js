@@ -124,4 +124,4 @@ export function createState(city) {
 // jumps, actions, turned, fires and swaps only ever grow. So a very short tap is never lost, and nothing gets stuck.
 // cars, types and people: how many the quality level allows. models, looks and weapons: what is loaded, or null for all.
 // police: how many police cars may drive, 0 until their model is loaded.
-export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0, policeDrones: 0, thieves: 0, most: 99, pick: -1, picks: 0, part: 0, parts: 0, tone: 0, tones: 0, buys: 0, leaves: 0 });
+export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, horn: false, honks: 0, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0, policeDrones: 0, thieves: 0, most: 99, pick: -1, picks: 0, part: 0, parts: 0, tone: 0, tones: 0, buys: 0, leaves: 0 });

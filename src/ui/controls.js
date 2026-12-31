@@ -2,7 +2,8 @@ import { config } from '../config.js';
 import { gamePoint } from './turn.js';
 
 const PEDALS = ['gas', 'brake', 'fire'];     // held down
-const TAPS = { exit: 'actions', action: 'actions', jump: 'jumps', swap: 'swaps' };      // counted, so a short tap is never lost
+// Counted, so a short tap is never lost. The horn is also held down.
+const TAPS = { exit: 'actions', action: 'actions', jump: 'jumps', swap: 'swaps', horn: 'honks' };
 
 // Writes to the input object. Every finger is followed by its pointerId, so no button gets stuck.
 export function createControls(input) {
@@ -52,6 +53,7 @@ export function createControls(input) {
     input.gas = mode === 'drive' && (held.gas.size > 0 || up > 0);
     input.brake = mode === 'drive' && (held.brake.size > 0 || up < 0 || key('Space'));
     input.fire = mode === 'walk' && (held.fire.size > 0 || key('KeyF'));
+    input.horn = mode === 'drive' && (held.horn.size > 0 || key('KeyH'));
     for (const [name, button] of Object.entries(buttons)) button.classList.toggle('held', held[name].size > 0 || (PEDALS.includes(name) && input[name]));
   };
 
@@ -122,6 +124,7 @@ export function createControls(input) {
     if (!e.repeat && e.code === 'KeyE') input.actions++;
     if (!e.repeat && e.code === 'KeyQ') input.swaps++;
     if (!e.repeat && e.code === 'KeyF') input.fires++;
+    if (!e.repeat && e.code === 'KeyH') input.honks++;
     if (!e.repeat && e.code === 'Space' && mode === 'walk') input.jumps++;
     keys.add(e.code);
     update();

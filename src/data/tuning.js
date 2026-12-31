@@ -1,13 +1,18 @@
 // What he can choose for his own car in the garage, see sim/tuning.js. The order of the parts is the order of the
 // icons there. The first choice of every part is the car as it comes, and it is free. Prices are in config.js.
-export const PARTS = ['color', 'paint', 'stripes', 'tint', 'engine', 'tires'];
+export const PARTS = ['color', 'paint', 'stripes', 'tint', 'wheels', 'wing', 'horn', 'engine', 'tires'];
 
 export const PAINT_KINDS = ['shiny', 'metallic', 'matte', 'pearl'];
 export const STRIPES = ['none', 'one', 'two', 'side'];
 export const TINTS = ['clear', 'mirror', 'black'];
+// Wheels 0 are those of the car as it comes, 1 to 4 and the wings are in assets/models/parts-1.glb.
+export const WHEELS = 5;
+export const WINGS = ['none', 'small', 'big'];
+// Horn 0 is the plain one that every car has. The sounds are horn0 to horn5 in config.sfx.
+export const HORNS = 6;
 
 // How many choices every part has. The colors are GARAGE in data/cars.js.
-export const CHOICES = { color: 16, paint: PAINT_KINDS.length, stripes: STRIPES.length, tint: TINTS.length, engine: 4, tires: 4 };
+export const CHOICES = { color: 16, paint: PAINT_KINDS.length, stripes: STRIPES.length, tint: TINTS.length, wheels: WHEELS, wing: WINGS.length, horn: HORNS, engine: 4, tires: 4 };
 // These are bought one level after the other.
 export const LEVELS = ['engine', 'tires'];
 

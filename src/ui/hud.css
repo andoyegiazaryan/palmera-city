@@ -114,6 +114,9 @@
 .pips i { width: 8px; height: 8px; border-radius: 50%; background: #ffffff40; }
 .pips i.on { background: var(--yellow); }
 #choices [data-part="engine"] svg, #choices [data-part="tires"] svg { width: 52%; margin-bottom: 10px; }
+#choices .wing { fill: var(--yellow); }
+/* Pictures of the real wheels fill their circles. */
+#choices button img { display: block; width: 100%; height: 100%; border-radius: 50%; pointer-events: none; }
 #leave, #buy { position: fixed; bottom: calc(var(--bottom) + 134px); display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px #0009; }
 #leave { left: var(--left); background: #d3332c; }
 /* Once he has bought something, the cross would look as if it took that away: a car that drives out instead. */
@@ -135,6 +138,14 @@
 #price b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
 #price.a { animation: shake-a .5s; }
 #price.b { animation: shake-b .5s; }
+/* A small phone held upright: nine icons reach the sides, so they are a little smaller and the buttons under them
+   stand a little lower. */
+@media (orientation: portrait) and (max-width: 380px) {
+  #parts { top: calc(var(--top) + 56px); }
+  #parts button { width: 52px; height: 52px; }
+  #leave, #buy { width: 68px; height: 68px; bottom: calc(var(--bottom) + 126px); }
+  #price { right: calc(var(--right) + 80px); bottom: calc(var(--bottom) + 138px); }
+}
 @keyframes shake-a { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
 @keyframes shake-b { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
 

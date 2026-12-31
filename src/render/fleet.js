@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { PAINTS } from '../data/cars.js';
 import { GOLDEN } from '../data/secrets.js';
-import { OWN_TYPES } from '../data/tuning.js';
+import { OWN_TYPES, WHEELS, WINGS } from '../data/tuning.js';
 import { carType, scaleOf, typeOf } from '../sim/types.js';
 import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
@@ -119,6 +119,36 @@ export function createFleet(assets, state, height) {
   }
   build('sports', assets.models.sports);
 
+  // The wheels and wings that he chose for his own car, from their own file. Until it has come, the car has the
+  // wheels that it came with and no wing.
+  const chrome = carMaterial(assets.cars, { name: 'carParts', envMapIntensity: 1.25 });
+  chrome.defines.CAR_PARTS = '';
+  let parts = null;                          // null until asked for
+  function loadParts() {
+    parts = { wheels: [], wings: [], ready: false };
+    assets.loadParts().then((scene) => {
+      scene.updateMatrixWorld(true);
+      const piece = (name, room) => {
+        let found = null;
+        scene.getObjectByName(name).traverse((o) => { if (o.isMesh) found = o; });
+        const pool = createPool({ geometry: found.geometry, material: chrome }, (m) => {
+          m.castShadow = m.receiveShadow = true;
+          m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
+        });
+        pool.reserve(room);
+        group.add(pool.group);
+        return { pool, own: found.matrixWorld.clone(), geometry: found.geometry, count: 0 };
+      };
+      for (let i = 1; i < WHEELS; i++) parts.wheels.push(piece(`wheel-${i}`, 4));
+      for (let i = 1; i < WINGS.length; i++) {
+        const wing = piece(`wing-${i}`, 1);
+        addCarSpace(wing.geometry, wing.own);                  // stripes run on over the wing
+        parts.wings.push(wing);
+      }
+      parts.ready = true;
+    }).catch(() => { setTimeout(() => { parts = null; }, RETRY); });
+  }
+
   const own = new THREE.Matrix4();
   const body = new THREE.Matrix4();
   const m = new THREE.Matrix4();
@@ -174,6 +204,14 @@ export function createFleet(assets, state, height) {
       const closest = nearestPolice(eye);
       let dark = 0;
       for (const model of models.values()) if (model) model.near = model.far = model.wheels = 0;
+      // The garage needs the parts for his own car; on the road only when one of them is on it.
+      const trying = state.garage.phase !== 'off' && state.garage.mine;
+      const worn = state.tuning.on.wheels || state.tuning.on.wing;
+      if (!parts && (trying || worn)) loadParts();
+      if (parts?.ready) {
+        for (const piece of parts.wheels) piece.count = 0;
+        for (const piece of parts.wings) piece.count = 0;
+      }
       for (let i = 0; i < state.cars.length; i++) {
         const car = state.cars[i];
         const model = models.get(car.type);
@@ -211,8 +249,11 @@ export function createFleet(assets, state, height) {
         if (scale !== 1) own.scale(size.setScalar(scale));
         const chosen = lookOf(car.tune);
         const paint = chosen ? dyed(tinted, paints[car.paint], chosen) : paints[car.paint];
-        // Of the police cars only the nearest one is drawn in detail: the others are simple, also up close.
-        if (car !== mine && (d > level.carDetail || (car.type === 'police' && i !== closest))) {
+        const wheels = parts?.ready ? parts.wheels[(car.tune?.wheels ?? 0) - 1] : undefined;
+        const wing = parts?.ready ? parts.wings[(car.tune?.wing ?? 0) - 1] : undefined;
+        // Of the police cars only the nearest one is drawn in detail: the others are simple, also up close. A car
+        // with his own wheels or wing keeps them when he walks away from it: the simple model has neither.
+        if (car !== mine && !wheels && !wing && (d > level.carDetail || (car.type === 'police' && i !== closest))) {
           set(model.simple, model.far++, own, paint);
           if (car.type !== 'police' && d < level.shadowRange + 12) model.shadow = true;
           continue;
@@ -221,15 +262,22 @@ export function createFleet(assets, state, height) {
         set(model.body, model.near, body, paint);
         if (model.glass) set(model.glass, model.near, body, chosen ? dyed(tintedGlass, white, chosen) : white);
         model.near++;
+        if (wing) set(wing, wing.count++, body, paint);
         const turn = lerp(p.wheelSpin, car.wheelSpin, alpha);
         for (let k = 0; k < 4; k++) {
           const s = k % 2 ? -1 : 1;
           w.makeRotationY(k < 2 ? -steer : 0).setPosition(s * type.track, type.wheel, type.axles[k < 2 ? 0 : 1]).multiply(spin.makeRotationX(turn));
           if (s < 0) w.multiply(half);       // the outside of the wheel looks outwards
-          set(model.wheel, model.wheels++, w.premultiply(own), null);
+          w.premultiply(own);
+          if (wheels) set(wheels, wheels.count++, w, null);
+          else set(model.wheel, model.wheels++, w, null);
         }
       }
       show(spots, dark);
+      if (parts?.ready) {
+        for (const piece of parts.wheels) show(piece.pool, piece.count);
+        for (const piece of parts.wings) show(piece.pool, piece.count);
+      }
       for (const model of models.values()) {
         if (!model) continue;
         // With the first crime the police cars are drawn once, too small to see, so that the picture does not

@@ -19,6 +19,8 @@ export function createSound(make = null) {
   let steps = 0;
   let touched = 0;
   let inside = true;
+  let honked = 0;
+  let hornUntil = 0;
 
   function build() {
     ctx = make ? make() : new Context();
@@ -103,6 +105,7 @@ export function createSound(make = null) {
       nodes.master.gain.setTargetAtTime(on ? config.sound.volume : 0, ctx.currentTime, 0.08);
     },
     pause() {
+      hornUntil = 0;
       if (!nodes) return;
       nodes.master.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       action.stop(ctx.currentTime);
@@ -110,6 +113,7 @@ export function createSound(make = null) {
     setOn(value) { on = value; },
     // The phone: all that goes on stops, and single sounds can still be played.
     hush() {
+      hornUntil = 0;
       if (!nodes) return;
       for (const gain of [nodes.engine.gain, nodes.road.gain.gain, nodes.skid.gain.gain]) gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       action.stop(ctx.currentTime);
@@ -137,6 +141,15 @@ export function createSound(make = null) {
       nodes.filter.frequency.setTargetAtTime(260 + rev * 900 + gas * 700, t, 0.08);
       // The engine makes room for a siren and for important sounds.
       const under = action.engine(t);
+      // The horn of his own car is the one he chose, and it plays once. The plain one sounds as long as he
+      // holds the button, and a short touch is heard too.
+      const horn = car.own ? state.tuning.on.horn : 0;
+      if (input.honks > honked && player.driving) {
+        if (horn) action.speaker?.play(`horn${horn}`, t, 1, 0);
+        else hornUntil = t + config.sfx.horn.least;
+      }
+      honked = input.honks;
+      action.speaker?.horn(player.driving && !horn && (input.horn || t < hornUntil), t);
       nodes.engine.gain.setTargetAtTime(player.driving ? (0.16 + gas * 0.16 + share * 0.06) * under : 0, t, 0.08);
       nodes.road.gain.gain.setTargetAtTime(car.air ? 0 : share * 0.22 * under, t, 0.1);
       const skid = car.air ? 0 : Math.max(car.braking && speed > 7 ? 0.16 : 0, Math.min(0.24, Math.max(0, car.slip - 2) * 0.06));

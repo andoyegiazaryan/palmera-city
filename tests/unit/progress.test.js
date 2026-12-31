@@ -66,10 +66,10 @@ describe('reading a save', () => {
   });
 
   test('each value of his car is checked alone', () => {
-    const car = { on: { color: 9, paint: 2, stripes: 3, stripeColor: 5, tint: 1, engine: 2, tires: 3 }, own: { color: 513, paint: 5, stripes: 9, tint: 3, engine: 7, tires: 15 } };
+    const car = { on: { color: 9, paint: 2, stripes: 3, stripeColor: 5, tint: 1, wheels: 4, wing: 2, horn: 5, engine: 2, tires: 3 }, own: { color: 513, paint: 5, stripes: 9, tint: 3, wheels: 17, wing: 5, horn: 33, engine: 7, tires: 15 } };
     const read = (saved) => readProgress({ ...full, cars: { sports: saved } }).car;
     assert.deepEqual(read(car), car);
-    const counts = { color: 16, paint: 4, stripes: 4, tint: 3, engine: 4, tires: 4 };
+    const counts = { color: 16, paint: 4, stripes: 4, tint: 3, wheels: 5, wing: 3, horn: 6, engine: 4, tires: 4 };
     for (const [part, count] of Object.entries(counts)) {
       for (const bad of [-1, count, 1.5, '1', null, {}]) {
         const { on, own } = read({ ...car, on: { ...car.on, [part]: bad } });
