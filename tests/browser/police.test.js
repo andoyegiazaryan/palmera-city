@@ -278,7 +278,7 @@ describe('police', { concurrency: 2 }, () => {
   });
 
   test('the escape text fits in Russian and Armenian', async () => {
-    for (const [lang, text] of [['ru', 'Побег удался!'], ['hy', 'Փախուստը հաջողվեց']]) {
+    for (const [lang, text] of [['ru', 'Ты убежал!'], ['hy', 'Դու փախար']]) {
       const { page, errors, close } = await playing(lang);
       try {
         await page.evaluate(() => {
