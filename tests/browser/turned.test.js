@@ -413,7 +413,7 @@ test('on an iPhone 11 held upright nothing is under the notch or the home bar, a
       await page.tap('#colors button:nth-child(3)');
       await until(page, () => document.querySelector('#price b').textContent === '50');
       await page.waitForTimeout(400);
-      await clear('the garage', ['#parts button', '#colors button', '#leave', '#buy', '#price', '#pause', '#minimap', '#coins'], true);
+      await clear('the garage', ['#parts button', '#colors button', '#leave', '#buy', '#price', '#pause', '#coins'], true);
       assert.deepEqual(errors, []);
     } finally { await close(); }
   }

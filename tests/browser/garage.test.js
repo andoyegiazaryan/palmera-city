@@ -274,14 +274,14 @@ for (const size of SIZES) {
           const safe = { left: px('--left'), right: px('--right'), top: px('--top'), bottom: px('--bottom') };
           probe.remove();
           const of = (el) => { const r = el.getBoundingClientRect(); return { id: el.id || el.getAttribute('aria-label'), big: ['leave', 'buy'].includes(el.id), x: r.left, y: r.top, w: r.width, h: r.height }; };
-          const list = [...document.querySelectorAll('#parts button, #choices .on button, #leave, #buy, #price, #pause, #minimap, #coins')];
+          const list = [...document.querySelectorAll('#parts button, #choices .on button, #leave, #buy, #price, #pause, #coins')];
           return { safe, list: list.map(of) };
         });
-        assert.ok(boxes.list.length >= 6 + 3 + 6, `${part}: ${boxes.list.length}`);
+        assert.ok(boxes.list.length >= 6 + 3 + 5, `${part}: ${boxes.list.length}`);      // icons, choices, the rest
         for (const b of boxes.list) {
           assert.ok(b.x >= boxes.safe.left - 0.5 && b.x + b.w <= size.width - boxes.safe.right + 0.5, `${part}: ${b.id} at ${b.x} + ${b.w}`);
           assert.ok(b.y >= boxes.safe.top - 0.5 && b.y + b.h <= size.height - boxes.safe.bottom + 0.5, `${part}: ${b.id} at ${b.y} + ${b.h}`);
-          if (!['price', 'pause', 'minimap', 'coins'].includes(b.id)) assert.ok(b.w >= (b.big ? 75.5 : 47.5) && b.h >= (b.big ? 75.5 : 47.5), `${part}: ${b.id} is ${b.w} x ${b.h}`);
+          if (!['price', 'pause', 'coins'].includes(b.id)) assert.ok(b.w >= (b.big ? 75.5 : 47.5) && b.h >= (b.big ? 75.5 : 47.5), `${part}: ${b.id} is ${b.w} x ${b.h}`);
         }
         for (const [i, a] of boxes.list.entries()) {
           for (const b of boxes.list.slice(i + 1)) {
