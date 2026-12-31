@@ -203,6 +203,16 @@ test('wheels, rear wing and horn: they load only when needed, are bought, drawn 
     });
     await page.waitForTimeout(400);
     assert.deepEqual(await drawn(page), [0, 4, 0, 0, 0, 1]);
+    // His new parts cost two draw calls, near his car and far from it. Far away the simple model is drawn, without
+    // the wheels that it has.
+    const calls = async (wheels, wing) => {
+      await page.evaluate(([wheels, wing]) => Object.assign(window.__game.state.tuning.on, { wheels, wing }), [wheels, wing]);
+      await page.waitForTimeout(400);
+      return page.evaluate(() => window.__game.view.renderer.info.render.calls);
+    };
+    const stock = await calls(0, 0);
+    const tuned = await calls(2, 2);
+    assert.ok(tuned - stock > 0 && tuned - stock <= 2, `far: ${stock} and ${tuned}`);
     await until(page, (key) => JSON.parse(localStorage.getItem(key))?.cars?.sports.on.horn === 3, KEY);
     await page.reload();
     await play(page);

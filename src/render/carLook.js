@@ -30,20 +30,60 @@ export function addCarSpace(geometry, matrix) {
   geometry.setAttribute('at', new THREE.BufferAttribute(at, 4));
 }
 
+// For a car with other wheels that is drawn as the simple model: the color of its copy, with 2 added to the blue
+// part, which is at most 1. Then the wheels that the model has are left out.
+export function wheelless(out, color) {
+  out.copy(color);
+  out.b += 2;
+  return out;
+}
+
+// Marks the points of the four wheels in the simple model, where each wheel is a piece of its own.
+export function markWheels(geometry, matrix, { track, wheel, axles }) {
+  const { position } = geometry.attributes;
+  const index = geometry.index.array;
+  const piece = Array.from({ length: position.count }, (_, i) => i);
+  const of = (i) => { while (piece[i] !== i) i = piece[i] = piece[piece[i]]; return i; };
+  const join = (a, b) => { piece[of(a)] = of(b); };
+  for (let t = 0; t < index.length; t += 3) { join(index[t], index[t + 1]); join(index[t + 1], index[t + 2]); }
+  const v = new THREE.Vector3();
+  const at = [];
+  const same = new Map();                    // points at one place belong together
+  for (let i = 0; i < position.count; i++) {
+    at.push(v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray());
+    const key = at[i].map((c) => Math.round(c * 1000)).join();
+    if (same.has(key)) join(i, same.get(key));
+    else same.set(key, i);
+  }
+  // A piece is a wheel when all of it is at one of the four places.
+  const outside = new Set();
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = at[i];
+    const near = Math.abs(Math.abs(x) - track) < 0.2 && y < 2 * wheel + 0.03 && axles.some((axle) => Math.abs(z - axle) < wheel + 0.03);
+    if (!near) outside.add(of(i));
+  }
+  const marks = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++) marks[i] = outside.has(of(i)) ? 0 : 1;
+  geometry.setAttribute('wheelPoint', new THREE.BufferAttribute(marks, 1));
+}
+
 // A number of JavaScript as one of the shader.
 const num = (v) => v.toFixed(4);
 const vec = (color) => `vec3( ${color.map(num).join(', ')} )`;
 
 const VERTEX_HEAD = `attribute vec4 at;
+attribute float wheelPoint;
 varying vec4 vAt;
 varying float vLook;
 varying float vPaint;`;
 
 const VERTEX_COLOR = `vec3 paint = vec3( 1.0 );
 float look = 0.0;
+float bare = 0.0;
 #ifdef USE_INSTANCING_COLOR
   look = floor( instanceColor.r / 2.0 );
-  paint = vec3( instanceColor.r - 2.0 * look, instanceColor.gb );
+  bare = step( 1.5, instanceColor.b );
+  paint = vec3( instanceColor.r - 2.0 * look, instanceColor.g, instanceColor.b - 2.0 * bare );
 #endif
 vColor.rgb = mix( vec3( 1.0 ), paint, color.r );
 vLook = look;
@@ -119,7 +159,8 @@ if ( code >= 0 ) {
 export function addCarLook(shader) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
-    .replace('#include <color_vertex>', `#include <color_vertex>\n${VERTEX_COLOR}`);
+    .replace('#include <color_vertex>', `#include <color_vertex>\n${VERTEX_COLOR}`)
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed *= 1.0 - bare * wheelPoint;');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${HEAD}`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAGMENT}`)

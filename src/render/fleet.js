@@ -8,7 +8,7 @@ import { OWN_TYPES, WHEELS, WINGS } from '../data/tuning.js';
 import { carType, scaleOf, typeOf } from '../sim/types.js';
 import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
-import { addCarLook, addCarSpace, dyed, lookOf } from './carLook.js';
+import { addCarLook, addCarSpace, dyed, lookOf, markWheels, wheelless } from './carLook.js';
 import { addLamps } from './policeView.js';
 
 // Cars that can be there at the same time: the player's, those he left, the traffic with High, the police, and the
@@ -70,6 +70,7 @@ export function createFleet(assets, state, height) {
       mesh.traverse((o) => { if (o.isMesh && (o.material.name === 'glass') === (material === glass)) found = o; });
       // Stripes need to know where a point is on the car. Only a car that can be his own gets that.
       if (name !== 'wheel' && material === solid && OWN_TYPES.includes(type)) addCarSpace(found.geometry, found.matrixWorld);
+      if (name === 'far' && OWN_TYPES.includes(type)) markWheels(found.geometry, found.matrixWorld, carType(type));
       const pool = createPool({ geometry: found.geometry, material }, (m) => {
         m.castShadow = cast;
         m.receiveShadow = true;
@@ -158,6 +159,7 @@ export function createFleet(assets, state, height) {
   const tilt = new THREE.Euler();
   const white = new THREE.Color(1, 1, 1);
   const tinted = new THREE.Color();
+  const stripped = new THREE.Color();
   const tintedGlass = new THREE.Color();
   const flat = new THREE.Quaternion();
   const spot = new THREE.Vector3();
@@ -211,6 +213,7 @@ export function createFleet(assets, state, height) {
       if (parts?.ready) {
         for (const piece of parts.wheels) piece.count = 0;
         for (const piece of parts.wings) piece.count = 0;
+        parts.shadow = false;
       }
       for (let i = 0; i < state.cars.length; i++) {
         const car = state.cars[i];
@@ -251,18 +254,22 @@ export function createFleet(assets, state, height) {
         const paint = chosen ? dyed(tinted, paints[car.paint], chosen) : paints[car.paint];
         const wheels = parts?.ready ? parts.wheels[(car.tune?.wheels ?? 0) - 1] : undefined;
         const wing = parts?.ready ? parts.wings[(car.tune?.wing ?? 0) - 1] : undefined;
-        // Of the police cars only the nearest one is drawn in detail: the others are simple, also up close. A car
-        // with his own wheels or wing keeps them when he walks away from it: the simple model has neither.
-        if (car !== mine && !wheels && !wing && (d > level.carDetail || (car.type === 'police' && i !== closest))) {
-          set(model.simple, model.far++, own, paint);
+        // Of the police cars only the nearest one is drawn in detail: the others are simple, also up close. His own
+        // wheels and wing are there also on the simple model, whose own wheels are then left out of the picture. Its
+        // shadow still has them, so the parts cast none of their own there, and cost two draw calls as up close.
+        if (car !== mine && (d > level.carDetail || (car.type === 'police' && i !== closest))) {
+          set(model.simple, model.far++, own, wheels ? wheelless(stripped, paint) : paint);
           if (car.type !== 'police' && d < level.shadowRange + 12) model.shadow = true;
-          continue;
+          if (wing) set(wing, wing.count++, own, paint);
+          if (!wheels) continue;
+        } else {
+          body.makeRotationFromEuler(tilt.set(lean.pitch, 0, -lean.roll)).premultiply(own);
+          set(model.body, model.near, body, paint);
+          if (model.glass) set(model.glass, model.near, body, chosen ? dyed(tintedGlass, white, chosen) : white);
+          model.near++;
+          if (wing) set(wing, wing.count++, body, paint);
+          if (wheels || wing) parts.shadow = true;
         }
-        body.makeRotationFromEuler(tilt.set(lean.pitch, 0, -lean.roll)).premultiply(own);
-        set(model.body, model.near, body, paint);
-        if (model.glass) set(model.glass, model.near, body, chosen ? dyed(tintedGlass, white, chosen) : white);
-        model.near++;
-        if (wing) set(wing, wing.count++, body, paint);
         const turn = lerp(p.wheelSpin, car.wheelSpin, alpha);
         for (let k = 0; k < 4; k++) {
           const s = k % 2 ? -1 : 1;
@@ -275,8 +282,10 @@ export function createFleet(assets, state, height) {
       }
       show(spots, dark);
       if (parts?.ready) {
-        for (const piece of parts.wheels) show(piece.pool, piece.count);
-        for (const piece of parts.wings) show(piece.pool, piece.count);
+        for (const piece of [...parts.wheels, ...parts.wings]) {
+          show(piece.pool, piece.count);
+          piece.pool.mesh.castShadow = parts.shadow;
+        }
       }
       for (const model of models.values()) {
         if (!model) continue;
