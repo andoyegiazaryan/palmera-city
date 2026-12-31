@@ -12,6 +12,7 @@ const WHITE = [0.95, 0.94, 0.9];
 const TEAL = [0.05, 0.3, 0.34];
 const IRON = [0.07, 0.09, 0.1];
 const STONE = [0.92, 0.88, 0.8];
+const JOINT = [0.3, 0.28, 0.25];
 const INK = '#1d3f57';
 
 // The picture on the sign, 512 x 400.
@@ -87,8 +88,10 @@ export function createHomeSigns(materials) {
     entrance.rotation.y = door.angle;
 
     const paving = new MeshBuilder();
-    paving.floor(-1.15, 0, 1.15, 6.45, 0.02, 1.4, STONE);
+    paving.floor(-1.15, 0, 1.15, 6.45, 0.02, 3, STONE);
     const trim = new MeshBuilder();
+    // Large smooth slabs with a joint between them. Fine patterns would flicker from far away.
+    for (let z = 1.29; z < 6.4; z += 1.29) trim.floor(-1.15, z - 0.025, 1.15, z + 0.025, 0.023, 1, JOINT);
     for (const x of [-1.25, 1.15]) trim.floor(x, 0, x + 0.1, 6.45, 0.024, 1, IRON);
     const solid = (b, x0, y0, z0, x1, y1, z1, tint) => b.box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, 2, tint);
     // The frame of the door, the front edge of the roof over it, and what holds the lamps and the signs.
@@ -100,7 +103,7 @@ export function createHomeSigns(materials) {
     for (const x of [-1.02, 0.98]) solid(trim, x, 1.96, 0, x + 0.04, 2.0, 0.16, IRON);
     const roof = new MeshBuilder();
     solid(roof, -1.45, 2.46, 0, 1.45, 2.6, 1.14, WHITE);
-    for (const [builder, material, cast] of [[paving, materials.pavers, false], [trim, materials.frame, true], [roof, materials.concrete, true]]) {
+    for (const [builder, material, cast] of [[paving, materials.concrete, false], [trim, materials.frame, true], [roof, materials.concrete, true]]) {
       const mesh = new THREE.Mesh(builder.build(), material);
       mesh.castShadow = cast;
       mesh.receiveShadow = true;

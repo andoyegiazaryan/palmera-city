@@ -28,23 +28,23 @@ export const FLAT = {
   // What stands in the rooms, each as a box [x0, z0, x1, z1] on the floor. tall: the camera does not look through it.
   furniture: [
     { name: 'plant', box: [0.1, 0.1, 0.75, 0.75] },
-    { name: 'sofa', box: [0.1, 1.3, 1.0, 3.1] },
+    { name: 'sofa', box: [0.08, 1.24, 1.16, 3.14] },
     { name: 'coffeeTable', box: [1.55, 1.6, 2.15, 2.8] },
     { name: 'table', box: [5.35, 0.45, 6.15, 1.65] },
     { name: 'chair', box: [4.58, 0.58, 5.02, 1.02] },
     { name: 'chair', box: [5.92, 0.58, 6.36, 1.02] },
-    { name: 'kitchen', box: [0.2, 4.95, 3.2, 5.54] },
-    { name: 'fridge', box: [3.25, 4.9, 3.95, 5.54], tall: true },
-    { name: 'bed', box: [8.55, 1.55, 10.7, 3.25] },
+    { name: 'kitchen', box: [0.2, 4.97, 3.2, 5.54], tall: true },
+    { name: 'fridge', box: [3.26, 4.76, 3.94, 5.54], tall: true },
+    { name: 'bed', box: [8.67, 1.55, 10.74, 3.25] },
     { name: 'bedside', box: [10.25, 0.9, 10.74, 1.45] },
-    { name: 'wardrobe', box: [8.7, 4.95, 10.1, 5.54], tall: true },
+    { name: 'wardrobe', box: [9.83, 4.6, 10.74, 5.54], tall: true },   // in the corner, its front across it
     { name: 'balconySet', box: [0.25, -1.3, 2.25, -0.4] },
     { name: 'flowers', box: [5.5, -1.5, 6.45, -1.1] },
   ],
   // Where the button does something.
-  spots: { exit: [5.1, 5.15], bed: [8.1, 2.4], wardrobe: [9.4, 4.5] },
+  spots: { exit: [5.1, 5.15], bed: [8.1, 2.4], wardrobe: [9.45, 4.3] },
   // At the wardrobe he turns his back to it, so that the camera can see what he has on.
-  wardrobeFace: Math.PI,
+  wardrobeFace: (-3 * Math.PI) / 4,
   // Where he stands when he comes in, and where he looks.
   entry: { x: 5.1, z: 4.2, heading: Math.PI },
 };

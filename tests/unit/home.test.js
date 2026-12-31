@@ -271,9 +271,9 @@ describe('the camera in the rooms', () => {
 
   test('with room it is farther behind him than in a corner, where it goes up', () => {
     const open = placeRoomCamera(3, 0, 1, Math.PI, freeBehind(room, 3, 1, Math.PI), {});
-    const corner = placeRoomCamera(10.4, 0, 5.2, Math.PI, freeBehind(room, 10.4, 5.2, Math.PI), {});
+    const corner = placeRoomCamera(10.4, 0, 0.35, 0, freeBehind(room, 10.4, 0.35, 0), {});
     assert.ok(Math.hypot(open.x - 3, open.z - 1) > 2);
-    assert.ok(Math.hypot(corner.x - 10.4, corner.z - 5.2) < 0.5);
+    assert.ok(Math.hypot(corner.x - 10.4, corner.z - 0.35) < 0.5);
     assert.ok(corner.y > open.y);
   });
 });

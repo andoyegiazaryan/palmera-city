@@ -14,6 +14,7 @@ const BLUE = [0.5, 0.64, 0.74];
 const CEILING = [0.88, 0.86, 0.82];
 const DOOR = [0.82, 0.8, 0.75];
 const PANEL = [0.7, 0.68, 0.63];
+const DECK = [1.5, 1.2, 0.9];             // the warm boards of the balcony
 const FRAME = [0.93, 0.92, 0.89];
 const DARK = [0.16, 0.13, 0.11];
 const METAL = [0.35, 0.36, 0.38];
@@ -40,12 +41,12 @@ const PLACES = {
     ['lamp', 8.9, 3.04, 2.4, 0, 0.7],
     ['bedside', 10.48, 0, 1.17, 0],
     ['frame', 10.5, 0.45, 1.17, Math.PI],
-    ['bed', 9.62, 0, 2.4, 0],
-    ['sofa', 0.55, 0, 2.2, 0],
-    ['pillows', 0.55, 0.45, 2.2, Math.PI / 2],
-    ['kitchen', 1.7, 0, 5.25, Math.PI],
-    ['fridge', 3.6, 0, 5.22, Math.PI],
-    ['wardrobe', 9.4, 0, 5.25, Math.PI],
+    ['bed', 9.7, 0, 2.4, -Math.PI / 2],
+    ['sofa', 0.62, 0, 2.19, Math.PI / 2],
+    ['pillows', 0.66, 0.42, 1.74, Math.PI / 2, 0.75],
+    ['kitchen', 1.7, 0, 5.26, Math.PI],
+    ['fridge', 3.6, 0, 5.15, Math.PI / 2],
+    ['wardrobe', 10.29, 0, 5.07, Math.PI],
   ],
 };
 // Things that lie on another one: left out without it.
@@ -64,7 +65,8 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
 
   function build(room, files) {
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0.2, 0.3, 0.5);
+    // Below the picture of the view, seen from the edge of the balcony, goes on the grey of its road.
+    scene.background = new THREE.Color(0x67676b);
     scene.environment = sky.environment;
     scene.environmentIntensity = 0.5;
     const own = [];                      // geometries, materials and textures that go when the rooms go
@@ -89,7 +91,7 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
 
     // The floors and the ceiling. The box has no bottom, so the ceiling is one face that looks down.
     floor.floor(0, 0, width, depth, 0, 2, [1, 1, 1]);
-    balcony.floor(0, -room.balcony, room.balconyWidth, 0, -0.01, 1.6, [0.9, 0.88, 0.84]);
+    balcony.floor(0, -room.balcony, room.balconyWidth, 0, -0.01, 1.6, DECK);
     // It and the walls reach a little past each other, so that no sun comes through the corners.
     const over = 0.3;
     plaster.quad([-over, height, -over], [width + over, height, -over], [width + over, height, depth + over], [-over, height, depth + over], [0, -1, 0], [0, 0, width / 2, 0, width / 2, depth / 2, 0, depth / 2], CEILING);
@@ -120,6 +122,8 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     // The sliding door's two holes in the wall end at the walls beside them: close above it.
     const { slide, window: pane, door, bath } = room.openings;
     box(plaster, slide.from, slide.top, -half, slide.to, top, half, WARM);
+    // The house goes on above: seen from the balcony.
+    box(plaster, -half, top, -half, width + half, 5, half, WARM);
 
     // Frames around the holes, leaves in the doors.
     const around = (from, to, bottom, top, z, out) => {
@@ -191,18 +195,25 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     add(plaster, paint);
     add(frame, materials.frame);
     add(floor, floorMaterial, false);
-    add(balcony, materials.pavers, false);
+    add(balcony, materials.wood, false);
     add(cloth, clothMaterial);
     add(glass, glassMaterial, false);
 
-    // The sea, as the game saw it from this balcony.
+    // The sea, as the game saw it from this balcony. To both sides it goes on, mirrored so that the edges fit: three
+    // of these pictures close the circle, whichever way he looks along the balcony.
     const wide = 2 * VIEW.far * Math.tan((VIEW.wide * Math.PI) / 360);
-    const view = new THREE.Mesh(
-      keep(new THREE.PlaneGeometry(wide, wide / 2)),
-      keep(new THREE.MeshBasicMaterial({ map: files.view, toneMapped: false, fog: false })),
-    );
-    view.position.set(VIEW.eye[0], VIEW.eye[1], VIEW.eye[2] - VIEW.far);
-    scene.add(view);
+    const front = keep(new THREE.PlaneGeometry(wide, wide / 2));
+    const mirrored = keep(front.clone());
+    const uv = mirrored.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+    const picture = keep(new THREE.MeshBasicMaterial({ map: files.view, toneMapped: false, fog: false }));
+    for (const side of [0, 1, -1]) {
+      const turn = (side * VIEW.wide * Math.PI) / 180;
+      const view = new THREE.Mesh(side ? mirrored : front, picture);
+      view.position.set(VIEW.eye[0] - Math.sin(turn) * VIEW.far, VIEW.eye[1], VIEW.eye[2] - Math.cos(turn) * VIEW.far);
+      view.rotation.y = turn;
+      scene.add(view);
+    }
 
     const lamps = furnish(scene, room, files, keep);
 

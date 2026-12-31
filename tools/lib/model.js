@@ -83,7 +83,7 @@ export function mergePrimitives(doc) {
     const groups = Map.groupBy(mesh.listPrimitives(), (p) => p.getMaterial());
     for (const [material, prims] of groups) {
       if (prims.length < 2) continue;
-      const names = ['POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1'].filter((n) => prims.some((p) => p.getAttribute(n)));
+      const names = ['POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1', 'COLOR_0'].filter((n) => prims.some((p) => p.getAttribute(n)));
       const total = prims.reduce((n, p) => n + p.getAttribute('POSITION').getCount(), 0);
       const merged = doc.createPrimitive().setMaterial(material);
       for (const name of names) {
