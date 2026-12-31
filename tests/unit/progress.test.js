@@ -337,6 +337,22 @@ describe('his car', () => {
     assert.deepEqual(a.state.tuning.on, b.state.tuning.on);
   });
 
+  test('two windows: wheels, wing and horn are added up like the rest', () => {
+    const s = shelf({ ...full, coins: 500 });
+    const a = open(s);
+    const b = open(s);
+    bought(a.state, 'wheels', 2, 150);
+    bought(a.state, 'horn', 4, 50);
+    a.store.changed();
+    bought(b.state, 'wing', 2, 150);
+    b.store.changed();
+    a.store.write();
+    for (const window of [a, b]) {
+      const { on, own } = window.state.tuning;
+      assert.deepEqual([window.state.coins, on.wheels, on.wing, on.horn, own.wheels, own.wing, own.horn], [150, 2, 2, 4, 5, 5, 17]);
+    }
+  });
+
   test('two windows: the same thing bought twice is paid once', () => {
     const s = shelf({ ...full, coins: 500 });
     const a = open(s);

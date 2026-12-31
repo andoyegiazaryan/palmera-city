@@ -185,14 +185,14 @@ test('a broken save: the game starts with no coins and writes a good one', async
       await smash(page);
       await page.tap('#pause');
       const now = await saved(page);
-      assert.ok(now.v === 2 && now.coins > 0 && now.firstFight === fought, JSON.stringify(now));
+      assert.ok(now.v === 3 && now.coins > 0 && now.firstFight === fought, JSON.stringify(now));
       assert.deepEqual(errors, []);
     } finally { await close(); }
   }
 });
 
 test('a save of a later version is shown and left as it is', async () => {
-  const text = '{"v":3,"coins":7,"pets":["cat"]}';
+  const text = '{"v":4,"coins":7,"pets":["cat"]}';
   const { page, errors, close } = await open({ query: QUIET, init: withSave(text) });
   try {
     await play(page);

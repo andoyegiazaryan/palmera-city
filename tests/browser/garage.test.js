@@ -99,7 +99,7 @@ test('he drives to the door, gets a color for nothing, and has it at the next st
     assert.ok(inside.x < -17 && Math.abs(inside.z - 61) < 0.2, `inside: ${inside.x} ${inside.z}`);
     assert.equal(await page.locator('.pedal:visible').count(), 0);
     assert.equal(await page.locator('#colors button:visible').count(), 16);
-    assert.equal(await page.locator('#parts button:visible').count(), 6);
+    assert.equal(await page.locator('#parts button:visible').count(), PARTS.length);
     assert.equal(await shown(page, '#price .tick'), true);                    // what he has is his
     await pick(page, BLUE);
     await until(page, () => document.querySelector('#price b').textContent === '0');
@@ -277,7 +277,7 @@ for (const size of SIZES) {
           const list = [...document.querySelectorAll('#parts button, #choices .on button, #leave, #buy, #price, #pause, #coins')];
           return { safe, list: list.map(of) };
         });
-        assert.ok(boxes.list.length >= 6 + 3 + 5, `${part}: ${boxes.list.length}`);      // icons, choices, the rest
+        assert.ok(boxes.list.length >= PARTS.length + 3 + 5, `${part}: ${boxes.list.length}`);      // icons, choices, the rest
         for (const b of boxes.list) {
           assert.ok(b.x >= boxes.safe.left - 0.5 && b.x + b.w <= size.width - boxes.safe.right + 0.5, `${part}: ${b.id} at ${b.x} + ${b.w}`);
           assert.ok(b.y >= boxes.safe.top - 0.5 && b.y + b.h <= size.height - boxes.safe.bottom + 0.5, `${part}: ${b.id} at ${b.y} + ${b.h}`);

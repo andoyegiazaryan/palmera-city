@@ -2,11 +2,11 @@
 // comes back. Nothing here depends on how fast the computer is: the tests wait for the thing itself.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { PARTS } from '../../src/data/tuning.js';
 import { finger, open, SHOTS } from './helpers.js';
 
 const QUIET = '?test=1&lang=en&quality=standard&traffic=0&people=0&drones=0&police=0&thieves=0';
 const KEY = 'palmera-city.progress';
-const PARTS = ['color', 'paint', 'stripes', 'tint', 'engine', 'tires'];
 const LIMIT = { timeout: 240000 };
 
 const until = (page, check, arg = null) => page.waitForFunction(check, arg, { timeout: 45000 });
@@ -82,7 +82,7 @@ test('he buys one of each kind, and after a new load his car has all of it and h
     await until(page, () => ['a', 'b'].includes(document.getElementById('price').className.split(' ').pop()));
     await leave(page);
     const after = await car(page);
-    const want = { color: 12, paint: 3, stripes: 2, stripeColor: 3, tint: 2, engine: 1, tires: 1 };
+    const want = { color: 12, paint: 3, stripes: 2, stripeColor: 3, tint: 2, wheels: 0, wing: 0, horn: 0, engine: 1, tires: 1 };
     assert.deepEqual(after.on, want);
     assert.equal(after.coins, 2000 - 100 - 50 - 200 - 150 - 75);       // the first color was free
     assert.equal(after.tuned, true);
@@ -125,7 +125,7 @@ test('a saved game from before the tuning loads with all it had, and stays as it
     await choice(page, 'tint', 1);
     await buy(page);
     await leave(page);
-    await until(page, (key) => JSON.parse(localStorage.getItem(key))?.v === 2, KEY);
+    await until(page, (key) => JSON.parse(localStorage.getItem(key))?.v === 3, KEY);
     const now = await saved(page);
     assert.deepEqual([now.coins, now.color, now.freeColorUsed, now.secrets, now.firstFight, now.cars.sports.on.tint], [250, 4, true, [true, false, false], true, 1]);
     await page.reload();
@@ -158,6 +158,199 @@ test('his car that he left far away stands beside the garage again, and the traf
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOTS}own-car-home.png` });
     assert.equal(await page.evaluate(() => window.__game.state.cars[0].on), true);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+
+// How many copies of each wheel design and wing are drawn, and how many of the wheels that the car came with.
+const drawn = (page) => page.evaluate(() => {
+  const meshes = [];
+  window.__game.view.scene.traverse((o) => { if (o.isInstancedMesh && o.material.name === 'carParts') meshes.push(o); });
+  return meshes.map((mesh) => (mesh.visible ? mesh.count : 0));
+});
+const partsAsked = (page) => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('parts-') || e.name.includes('/wheel-')).length);
+
+test('wheels, rear wing and horn: they load only when needed, are bought, drawn and there after a new load', LIMIT, async () => {
+  const { page, errors, close } = await open({ query: QUIET });
+  try {
+    await play(page, 1000);
+    await page.waitForLoadState('networkidle');
+    assert.equal(await partsAsked(page), 0);
+    await enterGarage(page);
+    await until(page, () => window.__game.view.scene.getObjectByProperty('isInstancedMesh', true) !== undefined);
+    await until(page, () => [...document.querySelectorAll('#choices img')].every((img) => img.complete && img.naturalWidth === 128));
+    for (const [part, i] of [['wheels', 2], ['wing', 2], ['horn', 3]]) {
+      await openPart(page, part);
+      await choice(page, part, i);
+      await buy(page);
+    }
+    assert.deepEqual((await car(page)).coins, 1000 - 150 - 150 - 50);
+    // Wheels 2 on four places, the big wing once.
+    await until(page, () => { let found = false; window.__game.view.scene.traverse((o) => { found ||= o.material?.name === 'carParts'; }); return found; });
+    await page.waitForTimeout(300);
+    assert.deepEqual(await drawn(page), [0, 4, 0, 0, 0, 1]);
+    await leave(page);
+    assert.deepEqual(await drawn(page), [0, 4, 0, 0, 0, 1]);
+    await page.screenshot({ path: `${SHOTS}tuned-wheels-wing.png` });
+    // He walks far away: his car keeps them.
+    await page.evaluate(() => {
+      const { state } = window.__game;
+      const own = state.cars[0];
+      const player = state.players[0];
+      Object.assign(player, { driving: false, x: own.x + 60, z: own.z, y: 0.15, view: -Math.PI / 2, heading: -Math.PI / 2 });
+      Object.assign(player.prev, { x: player.x, z: player.z, y: 0.15, view: player.view, heading: player.heading });
+    });
+    await page.waitForTimeout(400);
+    assert.deepEqual(await drawn(page), [0, 4, 0, 0, 0, 1]);
+    await until(page, (key) => JSON.parse(localStorage.getItem(key))?.cars?.sports.on.horn === 3, KEY);
+    await page.reload();
+    await play(page);
+    await until(page, () => performance.getEntriesByType('resource').some((e) => e.name.includes('parts-')));
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await drawn(page), [0, 4, 0, 0, 0, 1]);
+    assert.deepEqual([(await car(page)).on.wheels, (await car(page)).on.wing, (await car(page)).on.horn], [2, 2, 3]);
+    assert.deepEqual(errors, []);
+  } finally { await close(); }
+});
+
+// Where a point of his car is seen in the garage, and whether a button lies over it.
+const seen = (page, [x, y, z], viewport) => page.evaluate(([x, y, z, viewport]) => {
+  const { state, view, city } = window.__game;
+  const own = state.cars[0];
+  const camera = view.camera;
+  const side = (camera.position.x - own.x) * Math.cos(own.heading) - (camera.position.z - own.z) * Math.sin(own.heading) >= 0 ? 1 : -1;
+  const at = camera.position.clone().set(
+    own.x + side * x * Math.cos(own.heading) + z * Math.sin(own.heading), 0.15 + y,
+    own.z - side * x * Math.sin(own.heading) + z * Math.cos(own.heading)).project(camera);
+  const [wide, high] = [Math.max(viewport.width, viewport.height), Math.min(viewport.width, viewport.height)];
+  let px = (at.x + 1) / 2 * wide;
+  let py = (1 - at.y) / 2 * high;
+  if (viewport.height > viewport.width) [px, py] = [viewport.width - py, px];
+  const on = document.elementFromPoint(px, py);
+  return { on: on?.id || on?.tagName, inside: Math.abs(at.x) < 1 && Math.abs(at.y) < 1, z: camera.position.z, x: camera.position.x };
+}, [x, y, z, viewport]);
+
+test('the camera goes near the wheel and behind the wing, stays in the garage, and no button covers them', LIMIT, async () => {
+  for (const viewport of [{ width: 640, height: 360 }, { width: 360, height: 640 }]) {
+    for (const backwards of [false, true]) {
+      const { page, errors, close } = await open({ query: QUIET, viewport });
+      try {
+        await play(page, 1000);
+        // The giant car of the code is its usual size in the garage.
+        await page.evaluate(() => { window.__game.state.cheats.giant = true; });
+        await enterGarage(page);
+        if (backwards) await page.evaluate(() => {
+          const own = window.__game.state.cars[0];
+          own.heading += Math.PI;
+          own.prev.heading = own.heading;
+        });
+        for (const [part, point] of [['wheels', [0.99, 0.385, -1.315]], ['wing', [0, 1.0, -1.7]]]) {
+          await openPart(page, part);
+          await page.waitForTimeout(2500);
+          const at = await seen(page, point, viewport);
+          assert.deepEqual([at.inside, at.on], [true, 'view'], `${part} ${viewport.width} ${backwards}: ${JSON.stringify(at)}`);
+          // The room: 5 m wide around the middle of the door, 8 m deep behind it (west of x -15).
+          assert.ok(at.x > -23 && at.x < -15 && Math.abs(at.z - 61) < 2.3, `camera at ${at.x} ${at.z}`);
+          await page.screenshot({ path: `${SHOTS}garage-${part}-${viewport.width}${backwards ? '-back' : ''}.png` });
+        }
+        assert.deepEqual(errors, []);
+      } finally { await close(); }
+    }
+  }
+});
+
+const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const shown = (page, selectors) => page.evaluate((selectors) => selectors.map((s) => {
+  const el = document.querySelector(s);
+  const r = el.getBoundingClientRect();
+  return { id: s, visible: r.width > 0 && getComputedStyle(el).visibility !== 'hidden', left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+}), selectors);
+
+test('the horn button is there while he drives, free of the others, on small phones and turned', LIMIT, async () => {
+  for (const viewport of [{ width: 896, height: 414 }, { width: 667, height: 375 }, { width: 640, height: 360 }, { width: 360, height: 640 }]) {
+    const { page, errors, close } = await open({ query: QUIET, viewport });
+    try {
+      await play(page);
+      await until(page, () => document.getElementById('horn').getBoundingClientRect().width > 0);
+      const [horn, ...others] = await shown(page, ['#horn', '#gas', '#brake', '#exit', '#pause', '#minimap', '#coins', '#phone']);
+      assert.ok(horn.width >= 48 && horn.height >= 48, `${horn.width} x ${horn.height}`);
+      assert.ok(horn.left >= 24 && horn.top >= 24 && horn.right <= viewport.width - 24 && horn.bottom <= viewport.height - 24, JSON.stringify(horn));
+      for (const other of others) if (other.visible) assert.ok(!overlap(horn, other), `the horn lies on ${other.id} at ${viewport.width}`);
+      // On foot it is gone.
+      await page.evaluate(finger, ['pointerdown', 2, '#exit']);
+      await page.evaluate(finger, ['pointerup', 2, '#exit']);
+      await until(page, () => !window.__game.state.players[0].driving);
+      await until(page, () => document.getElementById('horn').getBoundingClientRect().width === 0);
+      assert.deepEqual(errors, []);
+    } finally { await close(); }
+  }
+});
+
+const honking = (page) => page.evaluate(() => [window.__game.input.horn, window.__game.sound.action.speaker.honking > 0]);
+// Which tunes were played since the last look.
+const tunes = (page) => page.evaluate(() => window.tunes.splice(0));
+const listen = (page) => page.evaluate(() => {
+  const speaker = window.__game.sound.action.speaker;
+  const play = speaker.play.bind(speaker);
+  window.tunes = [];
+  speaker.play = (name, ...rest) => { if (name.startsWith('horn')) window.tunes.push(name); return play(name, ...rest); };
+});
+
+test('the plain horn sounds as long as it is held, and no pause, phone, app switch or turn leaves it stuck', LIMIT, async () => {
+  const { page, errors, close } = await open({ query: QUIET });
+  try {
+    await play(page);
+    await until(page, () => window.__game.sound.action.speaker !== undefined);
+    await listen(page);
+    const hold = async () => {
+      await page.evaluate(finger, ['pointerdown', 3, '#horn']);
+      await until(page, () => window.__game.sound.action.speaker.honking > 0);
+    };
+    const quiet = () => until(page, () => !window.__game.input.horn && window.__game.sound.action.speaker.honking === 0);
+    // With the gas held by the same thumb's neighbour: both work.
+    await page.evaluate(finger, ['pointerdown', 1, '#gas']);
+    await hold();
+    await page.waitForTimeout(800);
+    assert.deepEqual(await honking(page), [true, true]);
+    assert.equal(await page.evaluate(() => window.__game.input.gas), true);
+    await page.evaluate(finger, ['pointerup', 3, '#horn']);
+    await quiet();
+    await page.evaluate(finger, ['pointerup', 1, '#gas']);
+    for (const [away, back] of [
+      [() => page.tap('#pause'), () => page.tap('text=Continue')],
+      [() => page.tap('#phone'), () => page.tap('#hang-up')],
+      [() => page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }),
+        async () => { await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); }); await page.tap('text=Continue'); }],
+      [() => page.setViewportSize({ width: 390, height: 844 }), () => page.setViewportSize({ width: 844, height: 390 })],
+    ]) {
+      await hold();
+      await away();
+      await page.waitForTimeout(400);
+      await quiet();
+      await back();
+      await until(page, () => document.body.dataset.screen === 'playing');
+      await page.waitForTimeout(300);
+      await quiet();
+    }
+    assert.deepEqual(await tunes(page), []);                      // the plain one is no tune
+    // A tune of his own car plays once for each touch, and not the plain horn with it.
+    await page.evaluate(() => { window.__game.state.tuning.on.horn = 2; });
+    await page.evaluate(finger, ['pointerdown', 3, '#horn']);
+    await page.waitForTimeout(600);
+    await page.evaluate(finger, ['pointerup', 3, '#horn']);
+    assert.equal(await page.evaluate(() => window.__game.sound.action.speaker.honking), 0);
+    assert.deepEqual([...new Set(await tunes(page))], ['horn2']);
+    // Another car has the plain one.
+    await page.evaluate(() => {
+      const { state } = window.__game;
+      state.players[0].car = state.cars.findIndex((c) => !c.own && c.on !== false);
+    });
+    await hold();
+    await page.evaluate(finger, ['pointerup', 3, '#horn']);
+    await quiet();
+    assert.deepEqual(await tunes(page), []);
+    assert.equal(await page.evaluate(() => window.__game.state.chaos.points), 0);
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
