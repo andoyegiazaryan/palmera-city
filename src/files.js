@@ -2,7 +2,7 @@
 // the view is imported, so that a download that stops is noticed (download.js). A test checks that none is missing.
 export const SOURCES = [                     // next to this file
   'data/sky.js',
-  ...['assets', 'blocks', 'buildings', 'camera', 'crowd', 'crowdView', 'distant', 'droneView', 'effects', 'fleet', 'garageHouse', 'garageView', 'ground', 'gunView',
+  ...['assets', 'blocks', 'buildings', 'camera', 'carLook', 'crowd', 'crowdView', 'distant', 'droneView', 'effects', 'fleet', 'garageHouse', 'garageView', 'ground', 'gunView',
     'index', 'landmarks', 'materials', 'mesh', 'mover', 'personView', 'pizzaSign', 'policeView', 'props', 'ring', 'shadow', 'shots',
     'sides', 'smashView', 'special', 'surroundings', 'thiefView', 'wave'].map((name) => `render/${name}.js`),
 ];

@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { PAINTS } from '../data/cars.js';
 import { GOLDEN } from '../data/secrets.js';
+import { OWN_TYPES } from '../data/tuning.js';
 import { carType, scaleOf, typeOf } from '../sim/types.js';
 import { contactShadow } from './shadow.js';
 import { createPool } from './crowd.js';
+import { addCarLook, addCarSpace, dyed, lookOf } from './carLook.js';
 import { addLamps } from './policeView.js';
 
 // Cars that can be there at the same time: the player's, those he left, the traffic with High, the police, and the
@@ -27,7 +29,6 @@ function carMaterial(textures, options) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 color;\nvarying float vSky;\nvarying float vGold;')
       .replace('#include <color_vertex>', `#include <color_vertex>
-        vColor.rgb = mix( vec3( 1.0 ), vColor.rgb, color.r );
         vSky = color.g;
         vGold = 0.0;
         #ifdef USE_INSTANCING_COLOR
@@ -40,6 +41,7 @@ function carMaterial(textures, options) {
       // Polished metal throws the sun back so hard that it glows like a lamp on High: the gold stays gold.
       .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, min( outgoingLight, vec3( 1.7, 1.2, 0.5 ) ), vGold );\n#include <opaque_fragment>')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vSky;\nreflectedLight.indirectSpecular *= vSky;');
+    addCarLook(shader);              // last but one: it takes the color of the copy apart
     addLamps(shader);
   };
   material.customProgramCacheKey = () => 'car';
@@ -51,6 +53,7 @@ export function createFleet(assets, state, height) {
   const group = new THREE.Group();
   const solid = carMaterial(assets.cars, { name: 'car', envMapIntensity: 1.25 });
   const glass = carMaterial(assets.cars, { name: 'carGlass', envMapIntensity: 1.6, transparent: true, opacity: 0.78 });
+  glass.defines.CAR_GLASS = '';
   const models = new Map();                  // type: its meshes, or null while it loads
   const ready = {};                          // types that can be drawn, read by the simulation
   const leans = [];                          // how much each car leans at the moment
@@ -65,6 +68,8 @@ export function createFleet(assets, state, height) {
       const mesh = scene.getObjectByName(name);
       let found = null;
       mesh.traverse((o) => { if (o.isMesh && (o.material.name === 'glass') === (material === glass)) found = o; });
+      // Stripes need to know where a point is on the car. Only a car that can be his own gets that.
+      if (name !== 'wheel' && material === solid && OWN_TYPES.includes(type)) addCarSpace(found.geometry, found.matrixWorld);
       const pool = createPool({ geometry: found.geometry, material }, (m) => {
         m.castShadow = cast;
         m.receiveShadow = true;
@@ -121,6 +126,9 @@ export function createFleet(assets, state, height) {
   const spin = new THREE.Matrix4();
   const half = new THREE.Matrix4().makeRotationY(Math.PI);
   const tilt = new THREE.Euler();
+  const white = new THREE.Color(1, 1, 1);
+  const tinted = new THREE.Color();
+  const tintedGlass = new THREE.Color();
   const flat = new THREE.Quaternion();
   const spot = new THREE.Vector3();
   const size = new THREE.Vector3();
@@ -201,15 +209,17 @@ export function createFleet(assets, state, height) {
         spot.set(0, 0.055, type.middle * scale).applyMatrix4(own);
         spots.mesh.setMatrixAt(dark++, m.compose(spot, flat, size.set(type.half * 3.2 * scale, 1, type.length * 1.29 * scale)));
         if (scale !== 1) own.scale(size.setScalar(scale));
+        const chosen = lookOf(car.tune);
+        const paint = chosen ? dyed(tinted, paints[car.paint], chosen) : paints[car.paint];
         // Of the police cars only the nearest one is drawn in detail: the others are simple, also up close.
         if (car !== mine && (d > level.carDetail || (car.type === 'police' && i !== closest))) {
-          set(model.simple, model.far++, own, paints[car.paint]);
+          set(model.simple, model.far++, own, paint);
           if (car.type !== 'police' && d < level.shadowRange + 12) model.shadow = true;
           continue;
         }
         body.makeRotationFromEuler(tilt.set(lean.pitch, 0, -lean.roll)).premultiply(own);
-        set(model.body, model.near, body, paints[car.paint]);
-        if (model.glass) set(model.glass, model.near, body, null);
+        set(model.body, model.near, body, paint);
+        if (model.glass) set(model.glass, model.near, body, chosen ? dyed(tintedGlass, white, chosen) : white);
         model.near++;
         const turn = lerp(p.wheelSpin, car.wheelSpin, alpha);
         for (let k = 0; k < 4; k++) {
