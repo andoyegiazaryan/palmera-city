@@ -2,6 +2,8 @@
 // node tools/measure.js        all places
 // node tools/measure.js 0 2    first of two halves, to run both at the same time
 // tuned, at the end: his own car with a look, other wheels, the big wing, the best engine and the best tires
+// The last lines: inside the homes, where the city is not drawn. Their files load only near a home, so they are not
+// part of the download for driving.
 import { serve } from './serve.js';
 import { launch } from './browser.js';
 
@@ -11,13 +13,16 @@ const { server, url } = await serve();
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 let bytes = 0;
+let homeBytes = 0;
 // Each file once: the game fetches its modules ahead, and a phone keeps them. blob: addresses are local copies of
 // files that are counted already.
 const counted = new Set();
 page.on('response', (r) => {
   if (!r.url().startsWith('http') || counted.has(r.url())) return;
   counted.add(r.url());
-  bytes += Number(r.headers()['content-length'] ?? 0);
+  const size = Number(r.headers()['content-length'] ?? 0);
+  if (/assets\/(models\/home-|textures\/(home-|floor-|cloth-))/.test(r.url())) homeBytes += size;
+  else bytes += size;
 });
 await page.goto(`${url}?test=1&quality=standard&traffic=0&people=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
@@ -96,12 +101,46 @@ const result = await page.evaluate(async ([part, parts, tuned]) => {
       }
     }
   });
-  return { ...worst, textureMB: Math.round(memory / 1e6), modelMB: Math.round(view.blocks.megabytes()) };
+  // Every home: standing all over its rooms and balcony, looking all around.
+  const inside = { calls: 0, triangles: 0 };
+  const player = state.players[0];
+  const rooms = new Set();
+  for (const id of ['beach']) {
+    state.home.owned = [id];
+    Object.assign(state.home, { phase: 'off', at: id });
+    const door = { x: -450, y: 0.15, z: -14.6, driving: false };
+    Object.assign(player, door);
+    Object.assign(player.prev, door);
+    while (!view.homes.ready.includes('flat')) { view.draw(state, 1, 0.1); await new Promise((done) => { setTimeout(done, 30); }); }
+    state.home.walker = { ...structuredClone(player), y: 0 };
+    state.home.phase = 'inside';
+    const w = state.home.walker;
+    for (const [x, z] of [[5.1, 4.2], [3, 3], [1.5, 1.5], [3.3, -0.8], [1, -1], [6.6, 3], [8.5, 2.5], [9.4, 4.3], [1, 4.5]]) {
+      for (let a = 0; a < 16; a++) {
+        Object.assign(w, { x, z, view: (a * Math.PI) / 8, heading: (a * Math.PI) / 8 });
+        Object.assign(w.prev, { x, y: 0, z, view: w.view, heading: w.view });
+        view.draw(state, 1, 10);
+        const stats = view.stats();
+        inside.calls = Math.max(inside.calls, stats.drawCalls);
+        inside.triangles = Math.max(inside.triangles, stats.triangles);
+      }
+    }
+    view.homes.sceneOf('flat').traverse((o) => {
+      for (const m of [o.material].flat().filter(Boolean)) for (const t of Object.values(m)) if (t?.isTexture && !seen.has(t.source.uuid)) rooms.add(t);
+    });
+  }
+  let roomMemory = 1024 * 1024 * 4;                    // the picture of the shadows in the rooms
+  for (const t of rooms) if (t.image?.width) roomMemory += t.image.width * t.image.height * (t.isCompressedTexture ? 1 : 4) * 1.333;
+  inside.textureMB = Math.round(roomMemory / 1e6);
+  return { ...worst, inside, textureMB: Math.round(memory / 1e6), modelMB: Math.round(view.blocks.megabytes()) };
 }, [part, parts, tuned]);
 console.log(`draw calls        ${result.calls} (limit 200) at ${result.at}`);
 console.log(`visible triangles ${result.visible} (limit 500000), at ${result.spot}; with the shadow pass ${result.withShadows}`);
 console.log(`texture memory    ${result.textureMB} MB (limit 200)`);
 console.log(`model memory      ${result.modelMB} MB at the last place`);
 console.log(`download          ${(bytes / 1e6).toFixed(1)} MB (limit 25)`);
+console.log(`inside            draw calls ${result.inside.calls} (limit 60), triangles ${result.inside.triangles} (limit 100000)`);
+console.log(`                  textures ${result.inside.textureMB} MB more, ${result.textureMB + result.inside.textureMB} MB with the city (limit 200)`);
+console.log(`                  rooms download ${(homeBytes / 1e6).toFixed(1)} MB, only near a home`);
 await browser.close();
 server.close();

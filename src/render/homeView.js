@@ -336,6 +336,8 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
 
   return {
     ready, camera, look,
+    // For tools/measure.js.
+    sceneOf: (id) => rooms[id]?.scene,
     leave: () => move(null),
     // Draws the rooms he is in. False when he is in the city.
     draw(renderer, current, alpha, dt) {
