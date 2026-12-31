@@ -3,7 +3,7 @@
 // node tools/measure-action.js        about a minute
 // node tools/measure-action.js calm   the same places and cars without the chase, to see what it adds
 // node tools/measure-action.js high   with the High level, also with calm
-// node tools/measure-action.js tuned  his own car with a look, the best engine and the best tires
+// node tools/measure-action.js tuned  his own car with a look, wheels, wing, the best engine and the best tires
 import { serve } from './serve.js';
 import { launch } from './browser.js';
 
@@ -26,10 +26,13 @@ const result = await page.evaluate(async ([calm, tuned]) => {
   const others = ['limo', 'pickup', 'van', 'limo', 'pickup', 'van'].slice(0, chase.traffic).map((type, i) => copy({ type, paint: i + 1, role: 'parked' }));
   const police = calm ? [] : [0, 1, 2, 3].map((i) => copy({ type: 'police', paint: i === 3 ? 3 : 4, role: i === 3 ? 'wreck' : 'police', broken: i === 3 ? 'gun' : null }));
   state.cars.push(...others, ...police);
-  if (tuned) Object.assign(state.tuning.on, { paint: 1, stripes: 2, tint: 2, engine: 3, tires: 3 });
+  if (tuned) Object.assign(state.tuning.on, { paint: 1, stripes: 2, tint: 2, wheels: 1, wing: 2, engine: 3, tires: 3 });
   const wait = () => new Promise((done) => { setTimeout(done, 30); });
   view.draw(state, 1, 10);
   while (Object.keys(view.fleet.ready).length < 5 || !view.drones.ready || Object.keys(view.gun.weapons).length < 3) { await wait(); view.draw(state, 1, 10); }
+  // His wheels and wing load when they are first on a car: wait for them.
+  const worn = () => { let found = 0; view.scene.traverse((o) => { if (o.material?.name === 'carParts' && o.visible) found++; }); return found; };
+  while (tuned && worn() < 2) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
   const looks = ['a', 'b', 'c', 'd', 'man', 'boy', 'a', 'b', 'c', 'd'].slice(0, chase.people);
   while (Object.keys(view.crowd.ready).length < new Set(looks).size) await wait();
   state.people = looks.map((look) => ({ ...structuredClone(state.players[0]), on: true, look, driving: false, y: 0.14 }));

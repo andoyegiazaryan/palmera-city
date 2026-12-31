@@ -1,7 +1,7 @@
 // Draw calls, triangles, texture memory and download size, compared with the iPhone 11 limits.
 // node tools/measure.js        all places
 // node tools/measure.js 0 2    first of two halves, to run both at the same time
-// tuned, at the end: his own car with a look, the best engine and the best tires
+// tuned, at the end: his own car with a look, other wheels, the big wing, the best engine and the best tires
 import { serve } from './serve.js';
 import { launch } from './browser.js';
 
@@ -27,9 +27,12 @@ const result = await page.evaluate(async ([part, parts, tuned]) => {
   // Five other cars of the four largest types stand in view, near and far.
   const others = ['limo', 'pickup', 'van', 'limo', 'pickup'].map((type, i) => Object.assign(structuredClone(c), { type, paint: i + 1, role: 'parked', own: false, tune: null }));
   state.cars.push(...others);
-  if (tuned) Object.assign(state.tuning.on, { paint: 1, stripes: 2, tint: 2, engine: 3, tires: 3 });
+  if (tuned) Object.assign(state.tuning.on, { paint: 1, stripes: 2, tint: 2, wheels: 1, wing: 2, engine: 3, tires: 3 });
   view.draw(state, 1, 10);
   while (Object.keys(view.fleet.ready).length < 4) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
+  // His wheels and wing load when they are first on a car: wait for them.
+  const worn = () => { let found = 0; view.scene.traverse((o) => { if (o.material?.name === 'carParts' && o.visible) found++; }); return found; };
+  while (tuned && worn() < 2) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
   // Six people, three of them close.
   while (Object.keys(view.crowd.ready).length < 6) { await new Promise((done) => { setTimeout(done, 30); }); }
   state.people = ['a', 'b', 'c', 'd', 'man', 'boy'].map((look) => ({ ...structuredClone(state.players[0]), on: true, look, driving: false, y: 0.14 }));
