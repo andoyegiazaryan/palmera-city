@@ -20,7 +20,7 @@ export const FLAT = {
   rails: [[0, -1.6, 6.6, -1.6], [0, -1.6, 0, 0], [6.6, -1.6, 6.6, 0]],
   // In the walls above: from, to, and for doors the top; for the window the bottom too.
   openings: {
-    slide: { wall: 'sea', from: 1.7, to: 4.9, top: 2.3 },
+    slide: { wall: 'sea', from: 1.7, to: 4.9, top: 2.42 },
     window: { wall: 'sea', from: 7.7, to: 9.9, bottom: 0.95, top: 2.15 },
     door: { wall: 'back', from: 4.6, to: 5.6, top: 2.15 },
     bath: { wall: 'back', from: 7, to: 7.9, top: 2.15 },

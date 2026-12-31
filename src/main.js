@@ -231,6 +231,7 @@ function useLevel() {
   input.weapons = view.gun.weapons;
   input.drones = view.drones.ready ? drones : 0;
   input.thieves = view.thief.ready ? thieves ?? level.thieves : 0;
+  input.rooms = view.homes.ready;
 }
 
 // Also from the phone: nothing keeps him on it.

@@ -55,6 +55,10 @@
 | `textures/pavers-*` | [Square Concrete Pavers](https://polyhaven.com/a/square_concrete_pavers) | Poly Haven | CC0 |
 | `textures/grass-*` | [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Poly Haven | CC0 |
 | `textures/wood-*` | [Wood Planks Grey](https://polyhaven.com/a/wood_planks_grey) | Poly Haven | CC0 |
+| `models/home-1.glb` | [Side Table 01](https://polyhaven.com/a/side_table_01), [Modern Coffee Table 01](https://polyhaven.com/a/modern_coffee_table_01), [Painted Wooden Chair 01](https://polyhaven.com/a/painted_wooden_chair_01), [Modern Ceiling Lamp 01](https://polyhaven.com/a/modern_ceiling_lamp_01), [Standing Picture Frame 02](https://polyhaven.com/a/standing_picture_frame_02) (with a picture of the game's own sea in place of its photo), [Throw Pillows 01](https://polyhaven.com/a/throw_pillows_01), [Ceramic Vase 01](https://polyhaven.com/a/ceramic_vase_01) (sticker painted over), [Lambis Shell](https://polyhaven.com/a/lambis_shell), [Pachira Aquatica 01](https://polyhaven.com/a/pachira_aquatica_01), [Wicker Basket 01](https://polyhaven.com/a/wicker_basket_01), [Apple 01](https://polyhaven.com/a/food_apple_01), simplified and combined | Poly Haven | CC0 |
+| `textures/floor-*` | [Wood Floor 051](https://ambientcg.com/view?id=WoodFloor051) | ambientCG | CC0 |
+| `textures/cloth-*` | [Fabric Pattern 05](https://polyhaven.com/a/fabric_pattern_05), without its colors | Poly Haven | CC0 |
+| `textures/home-view-1.ktx2` | A picture drawn by the game (`tools/make-home-view.js`): the city, the sea and the sky of Poly Haven, palms of Nobiax (Yughues) | this game, Poly Haven, Nobiax | CC0 |
 | `sky/*` | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Poly Haven | CC0 |
 
 Changes to the nine cars by Daniel Zhabotinsky: badges removed, license plates replaced with blank ones, writing on the tires

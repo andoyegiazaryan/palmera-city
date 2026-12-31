@@ -11,6 +11,8 @@ import { createEffects } from './effects.js';
 import { createFleet } from './fleet.js';
 import { createGarageView } from './garageView.js';
 import { createGunView } from './gunView.js';
+import { createHomeSigns } from './homeSign.js';
+import { createHomeView } from './homeView.js';
 import { createPersonView } from './personView.js';
 import { createPizzaSign } from './pizzaSign.js';
 import { flashLamps } from './policeView.js';
@@ -60,6 +62,9 @@ export async function createView({ canvas, city, world, state, quality, person: 
   scene.add(pizzaSign.mesh);
   // Now, not when he first comes near: then the drive does not stop for it.
   if (assets.pizzaSign) renderer.initTexture(assets.pizzaSign);
+  const homeSigns = createHomeSigns(materials);
+  scene.add(homeSigns.group);
+  const homes = createHomeView({ renderer, state, assets, materials, person, sky: scene });
   const seen = new THREE.Vector3();
   let wantedPerson = personName;
   // Where the player is, and where he goes. Blocks load around this place.
@@ -83,6 +88,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   let homes = 0;
   let driving = true;
   let all = true;
+  let indoors = false;
   const lastEye = new THREE.Vector3();
   camera.getWorldDirection(look);
 
@@ -122,12 +128,17 @@ export async function createView({ canvas, city, world, state, quality, person: 
   applyQuality();
 
   return {
-    renderer, scene, camera, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief, garage,
+    renderer, scene, camera, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief, garage, homes,
     draw(current, alpha, dt) {
       const player = current.players[0];
       const vehicle = current.cars[player.car];
       const body = bodyOf(current, player);
       const { prev } = player;
+      homes.look(body.x, body.z);
+      // In the rooms of a home the city is not drawn.
+      if (!free.on && homes.draw(renderer, current, alpha, dt)) { indoors = true; return; }
+      homes.leave();
+      if (indoors) { indoors = false; follow.jump(); all = true; }
       flashLamps(current);
       fleet.update(alpha, dt, camera.position, look, level);
       crowd.update(alpha, dt, camera.position, look, level);
@@ -145,6 +156,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
       shots.update(current, alpha, dt, level.dust);
       garage.update(current, dt, camera);
       pizzaSign.update(camera);
+      homeSigns.update(current, camera);
       if (free.on) {
         camera.position.copy(free.position);
         camera.lookAt(free.target);

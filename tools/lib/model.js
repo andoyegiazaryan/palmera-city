@@ -76,4 +76,58 @@ export async function finish(doc, file) {
   console.log(`${file} ${(size / 1024).toFixed(0)} KB\n${lines.join('\n')}`);
 }
 
+// Merges the primitives of each mesh that share a material.
+export function mergePrimitives(doc) {
+  const buffer = doc.getRoot().listBuffers()[0];
+  for (const mesh of doc.getRoot().listMeshes()) {
+    const groups = Map.groupBy(mesh.listPrimitives(), (p) => p.getMaterial());
+    for (const [material, prims] of groups) {
+      if (prims.length < 2) continue;
+      const names = ['POSITION', 'NORMAL', 'TEXCOORD_0', 'TEXCOORD_1'].filter((n) => prims.some((p) => p.getAttribute(n)));
+      const total = prims.reduce((n, p) => n + p.getAttribute('POSITION').getCount(), 0);
+      const merged = doc.createPrimitive().setMaterial(material);
+      for (const name of names) {
+        const size = name.startsWith('TEX') ? 2 : 3;
+        const array = new Float32Array(total * size);
+        let at = 0;
+        for (const p of prims) {
+          const from = p.getAttribute(name);
+          if (from) array.set(from.getArray(), at * size);
+          at += p.getAttribute('POSITION').getCount();
+        }
+        merged.setAttribute(name, doc.createAccessor().setType(size === 2 ? 'VEC2' : 'VEC3').setArray(array).setBuffer(buffer));
+      }
+      const indices = [];
+      let offset = 0;
+      for (const p of prims) {
+        for (const i of p.getIndices().getArray()) indices.push(i + offset);
+        offset += p.getAttribute('POSITION').getCount();
+      }
+      merged.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(indices)).setBuffer(buffer));
+      prims.forEach((p) => mesh.removePrimitive(p));
+      mesh.addPrimitive(merged);
+    }
+  }
+}
+
+// Copies the materials of a Poly Haven model with smaller textures.
+export async function phMaterials(doc, src, dir, size, prefix = '') {
+  const cache = new Map();
+  const load = async (texture, kind) => {
+    if (!texture) return null;
+    if (!cache.has(texture)) cache.set(texture, await setTexture(doc, prefix + cache.size, sharp(texture.getImage()).resize(size, size, { fit: 'fill' }), kind));
+    return cache.get(texture);
+  };
+  const map = new Map();
+  for (const m of src.getRoot().listMaterials()) {
+    const arm = await load(m.getMetallicRoughnessTexture(), 'data');
+    map.set(m, doc.createMaterial(m.getName()).setBaseColorFactor(m.getBaseColorFactor()).setAlphaMode(m.getAlphaMode())
+      .setAlphaCutoff(m.getAlphaCutoff()).setDoubleSided(m.getDoubleSided()).setMetallicFactor(m.getMetallicFactor()).setRoughnessFactor(m.getRoughnessFactor())
+      .setBaseColorTexture(await load(m.getBaseColorTexture(), 'color'))
+      .setNormalTexture(await load(m.getNormalTexture(), 'normal'))
+      .setMetallicRoughnessTexture(arm).setOcclusionTexture(m.getOcclusionTexture() ? arm : null));
+  }
+  return map;
+}
+
 export { getBounds, sharp, weldPrimitive };

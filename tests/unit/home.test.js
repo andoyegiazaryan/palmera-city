@@ -8,6 +8,7 @@ import { HOMES } from '../../src/data/homes.js';
 import { DELIVERIES } from '../../src/data/missions.js';
 import { ROOMS } from '../../src/data/rooms.js';
 import { createProgressStore } from '../../src/progressStore.js';
+import { freeBehind, HEAD, placeRoomCamera } from '../../src/render/roomCamera.js';
 import { addChaos, stepChaos } from '../../src/sim/chaos.js';
 import { dial } from '../../src/sim/cheats.js';
 import { atHome, roomWorld } from '../../src/sim/home.js';
@@ -69,6 +70,25 @@ function walkTo(g, ...places) {
 }
 const toBed = (g) => walkTo(g, [5.1, 3.1], [6.6, 3.1], room.spots.bed);
 const toDoor = (g) => walkTo(g, room.spots.exit);
+
+// Where he can get to from the hall, in steps of 10 cm.
+function reachable() {
+  const rooms = roomWorld(room);
+  const seen = new Set();
+  const key = (i, j) => `${i} ${j}`;
+  const queue = [[Math.round(room.entry.x * 10), Math.round(room.entry.z * 10)]];
+  seen.add(key(...queue[0]));
+  while (queue.length) {
+    const [i, j] = queue.pop();
+    assert.ok(i > 0 && i < room.width * 10 && j > -room.balcony * 10 && j < room.depth * 10, `out of the rooms at ${i / 10} ${j / 10}`);
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      if (seen.has(key(a, b)) || rooms.pushWalker(a / 10, b / 10, config.walker.radius * 0.9)) continue;
+      seen.add(key(a, b));
+      queue.push([a, b]);
+    }
+  }
+  return seen;
+}
 
 describe('the door', () => {
   test('it is on a house front beside the street where the game starts, and the car places are free road', () => {
@@ -177,25 +197,6 @@ describe('going in and out', () => {
 });
 
 describe('the rooms', () => {
-  // Where he can get to from the hall, in steps of 10 cm.
-  function reachable() {
-    const rooms = roomWorld(room);
-    const seen = new Set();
-    const key = (i, j) => `${i} ${j}`;
-    const queue = [[Math.round(room.entry.x * 10), Math.round(room.entry.z * 10)]];
-    seen.add(key(...queue[0]));
-    while (queue.length) {
-      const [i, j] = queue.pop();
-      assert.ok(i > 0 && i < room.width * 10 && j > -room.balcony * 10 && j < room.depth * 10, `out of the rooms at ${i / 10} ${j / 10}`);
-      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-        if (seen.has(key(a, b)) || rooms.pushWalker(a / 10, b / 10, config.walker.radius * 0.9)) continue;
-        seen.add(key(a, b));
-        queue.push([a, b]);
-      }
-    }
-    return seen;
-  }
-
   test('closed all around, and from the hall he gets to the door, the bed, the wardrobe and the balcony', () => {
     const seen = reachable();
     for (const [name, [x, z]] of [...Object.entries(room.spots), ['balcony', [3.4, -0.8]], ['sea end', [4, -1.2]]]) {
@@ -239,6 +240,41 @@ describe('the rooms', () => {
     run(g, 2, () => { top = Math.max(top, g.home.walker.y); });
     assert.ok(top > 0.5 && top + config.walker.height <= room.height + 1e-6, `top ${top}`);
     assert.equal(g.home.walker.y, 0);
+  });
+});
+
+describe('the camera in the rooms', () => {
+  test('wherever he stands and looks, no wall is between it and his head, and it stays in the rooms', () => {
+    const rooms = roomWorld(room);
+    const out = {};
+    let looked = 0;
+    const seen = reachable();
+    for (const place of seen) {
+      const [x, z] = place.split(' ').map((v) => v / 10);
+      if (Math.round(x * 10) % 2 || Math.round(z * 10) % 2) continue;
+      for (let k = 0; k < 16; k++) {
+        const view = (k * Math.PI) / 8;
+        const far = freeBehind(room, x, z, view);
+        assert.ok(far >= 0 && far <= config.home.camera.distance + 1e-6);
+        placeRoomCamera(x, 0, z, view, far, out);
+        assert.ok(out.y > HEAD && out.y < room.height - 0.08, `height ${out.y}`);
+        assert.ok(out.x >= 0.15 && out.x <= room.width - 0.15 && out.z >= -room.balcony - 0.01 && out.z <= room.depth - 0.15, `out at ${out.x} ${out.z}`);
+        for (let s = 1; s <= 20; s++) {
+          const [px, pz] = [x + ((out.x - x) * s) / 20, z + ((out.z - z) * s) / 20];
+          assert.equal(rooms.hidesView(px, pz, 0.05), false, `wall before ${x.toFixed(1)} ${z.toFixed(1)} looking ${k}`);
+        }
+        looked++;
+      }
+    }
+    assert.ok(looked > 5000, `${looked}`);
+  });
+
+  test('with room it is farther behind him than in a corner, where it goes up', () => {
+    const open = placeRoomCamera(3, 0, 1, Math.PI, freeBehind(room, 3, 1, Math.PI), {});
+    const corner = placeRoomCamera(10.4, 0, 5.2, Math.PI, freeBehind(room, 10.4, 5.2, Math.PI), {});
+    assert.ok(Math.hypot(open.x - 3, open.z - 1) > 2);
+    assert.ok(Math.hypot(corner.x - 10.4, corner.z - 5.2) < 0.5);
+    assert.ok(corner.y > open.y);
   });
 });
 

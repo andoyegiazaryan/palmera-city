@@ -20,15 +20,21 @@ const SETS = {
   bricks: { from: 'red_brick', size: 1024, color: (i) => i.modulate({ saturation: 0.88, brightness: 0.82 }), normalSize: 512 },
   pavers: { from: 'square_concrete_pavers', size: 1024, color: (i) => i.modulate({ saturation: 0.6, brightness: 1.15 }), normalSize: 512 },
   grass: { from: 'leafy_grass', size: 1024, color: (i) => i.modulate({ saturation: 0.9, brightness: 0.95, hue: 8 }) },
+  // The rooms of a home, see src/render/homeView.js. The floor is ambientCG's WoodFloor051.
+  floor: {
+    dir: '.cache/home/WoodFloor051', size: 1024, normalSize: 512, color: (i) => i.modulate({ brightness: 1.08 }),
+    files: { color: 'WoodFloor051_1K-JPG_Color', normal: 'WoodFloor051_1K-JPG_NormalGL', ao: 'WoodFloor051_1K-JPG_AmbientOcclusion', rough: 'WoodFloor051_1K-JPG_Roughness' },
+  },
+  cloth: { from: 'fabric_pattern_05', size: 512, only: ['normal', 'data'] },
 };
 
 const KINDS = ['color', 'normal', 'data'];
 
 async function build(name, kind) {
   const set = SETS[name];
-  const dir = `.cache/polyhaven/${set.from}`;
+  const dir = set.dir ?? `.cache/polyhaven/${set.from}`;
   const { size } = set;
-  const load = (file) => sharp(`${dir}/${file}.jpg`).resize(size, size, { fit: 'fill' });
+  const load = (file) => sharp(`${dir}/${set.files?.[file] ?? file}.jpg`).resize(size, size, { fit: 'fill' });
   let image;
   if (kind === 'color') image = set.color(load('color'));
   else if (kind === 'normal') image = load('normal').resize(set.normalSize ?? size);
@@ -54,7 +60,7 @@ if (only.length === 1 && only[0].includes(':')) {
 } else {
   // Every map is its own process. Leave some cores free for the rest of the computer.
   const names = only.length ? only : Object.keys(SETS);
-  const jobs = names.flatMap((name) => KINDS.map((kind) => `${name}:${kind}`));
+  const jobs = names.flatMap((name) => (SETS[name].only ?? KINDS).map((kind) => `${name}:${kind}`));
   const run = promisify(execFile);
   const self = fileURLToPath(import.meta.url);
   const worker = async () => {

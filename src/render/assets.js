@@ -17,6 +17,11 @@ const MOVES = 'assets/models/moves-3.glb';
 const PARTS = 'assets/models/parts-1.glb';
 // Weapons and drones. They load while the player already drives.
 const ACTION = { 'gun-paint': 1, 'gun-zapper': 1, 'gun-thumper': 1, drone: 1 };
+// The rooms of a home: furniture, floor, fabric and the view from the window. They load near its door.
+const HOME = 'assets/models/home-1.glb';
+const HOME_MAPS = [
+  'floor-color-1', 'floor-normal-1', 'floor-data-1', 'cloth-normal-1', 'cloth-data-1', 'home-view-1',
+].map((name) => `assets/textures/${name}.ktx2`);
 const TEXTURES = ['asphalt', 'patch', 'sidewalk', 'concrete', 'plaster', 'tiles', 'grass', 'wood', 'bricks', 'pavers'];
 
 const BASIS = 'vendor/addons/libs/basis/';
@@ -78,6 +83,14 @@ export async function loadAssets(renderer, person, onProgress, downloads) {
       if (model) return model.scene;
       await new Promise((done) => { setTimeout(done, 5000); });
     }
+  };
+  assets.loadHome = async () => {
+    const [model, ...maps] = await Promise.all([later(HOME), ...HOME_MAPS.map((url) => read(ktx2, url).finally(() => downloads.release(url)))]);
+    const [color, normal, data, clothNormal, clothData, view] = maps;
+    for (const t of maps) t.anisotropy = anisotropy;
+    for (const t of [color, normal, data, clothNormal, clothData]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    color.colorSpace = view.colorSpace = THREE.SRGBColorSpace;
+    return { model: model.scene, floor: { color, normal, data }, cloth: { normal: clothNormal, data: clothData }, view };
   };
   jobs.push(start(gltf, `assets/models/${person}-${PEOPLE[person]}.glb`).then(({ scene }) => { assets.person = scene; }));
   jobs.push(start(gltf, MOVES).then(({ animations }) => { assets.moves = animations; }));
