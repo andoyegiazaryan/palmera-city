@@ -198,7 +198,14 @@ function wing(name, { span, chord, height, z, strutX, footZ, plateH, painted, pl
       back.push([r, low(foot - 0.065) + (top - low(foot - 0.065)) * t]);
     }
     for (let i = 0; i < steps; i++) s.plate([front[i], front[i + 1], back[i + 1], back[i]], x, 0.018, 'trim');
-    s.plate(round([[foot + 0.11, low(foot + 0.11) + 0.006], [foot + 0.09, low(foot + 0.09) + 0.02], [foot - 0.08, low(foot - 0.08) + 0.022], [foot - 0.11, low(foot - 0.11) + 0.006]], 1), x, 0.044, 'trim');
+    // The foot lies on the deck, which is curved here: piece by piece, a little sunk into it.
+    const pieces = 8;
+    const along = Array.from({ length: pieces + 1 }, (_, i) => foot - 0.09 + (0.19 * i) / pieces);
+    const height = (i) => (i === 0 || i === pieces ? 0.012 : 0.024);
+    for (let i = 0; i < pieces; i++) {
+      const [z1, z2] = [along[i], along[i + 1]];
+      s.plate([[z1, deck(x, z1) - 0.012], [z2, deck(x, z2) - 0.012], [z2, deck(x, z2) + height(i + 1)], [z1, deck(x, z1) + height(i)]], x, 0.044, 'trim');
+    }
   }
   add(name, s.prim());
 }
