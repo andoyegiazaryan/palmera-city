@@ -397,9 +397,9 @@ describe('with the police and the thief', () => {
     }
   }
 
-  test('caught in the golden car: it goes to its alley, and he sits in one of his color at the garage', () => {
+  test('caught in the golden car: it goes to its alley, and he sits in his own car at the garage', () => {
     const g = game(100, -8, WEST);
-    g.state.color = 3;
+    g.car.paint = GARAGE[3];
     g.player.car = 1;
     const gold = g.state.cars[1];
     gold.role = 'player';
@@ -416,9 +416,8 @@ describe('with the police and the thief', () => {
     until(g, () => g.state.chaos.homes === 1, 10);
     assert.deepEqual([gold.x, gold.z, gold.role, gold.on], [golden.x, golden.z, 'parked', true]);
     const own = g.state.cars[g.player.car];
-    assert.notEqual(own, gold);
+    assert.equal(own, g.car);
     assert.equal(own.paint, GARAGE[3]);
-    assert.equal(own.golden, undefined);
     assert.ok(Math.hypot(own.x - city.garage.x, own.z - city.garage.z) < 1);
     assert.equal(g.player.driving, true);
   });
@@ -576,7 +575,7 @@ describe('saving', () => {
     for (const saved of old) {
       const { state, store } = openStore(shelf(saved));
       assert.equal(state.coins, saved.coins);
-      assert.equal(state.color, saved.color ?? null);
+      assert.equal(state.tuning.on.color, saved.color ?? 0);
       assert.equal(state.freeColorUsed, saved.freeColorUsed === true);
       assert.equal(state.fight.before, saved.firstFight);
       assert.deepEqual(state.secrets, [false, false, false]);

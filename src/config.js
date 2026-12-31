@@ -220,11 +220,24 @@ export const config = {
 
   // The garage, see sim/garage.js. The car must stand in front of the door, this far out and to the side at most,
   // slower than slow. It drives at speed (and no shorter than least seconds) to inside meters behind the door;
-  // turn: how far it goes straight before it turns. open: seconds for the door. price: a new color, after the first.
-  // room: the bay behind the door.
+  // turn: how far it goes straight before it turns. open: seconds for the door. prices: see data/tuning.js. A new
+  // color is free the first time. Engine and tires have one price per level. room: the bay behind the door.
   garage: {
-    reach: { out: 8, along: 4 }, slow: 2, speed: 4, least: 1.6, turn: 3, inside: 4.3, open: 1.1, price: 50, fov: 55,
+    reach: { out: 8, along: 4 }, slow: 2, speed: 4, least: 1.6, turn: 3, inside: 4.3, open: 1.1, fov: 55,
+    prices: { color: 50, paint: 100, stripes: 75, tint: 50, engine: [200, 400, 800], tires: [150, 300, 600] },
     room: { width: 5, depth: 8, height: 2.8 },
+  },
+
+  // His own car with a better engine or better tires: each number of its type times these, for level 0 (as it
+  // comes) to 3. The brakes grow with the speed, so he stops in about the same distance. police: how much of a
+  // faster engine the police and the drones count. away: his car comes back beside the garage when it is farther
+  // from him than this and he does not see it; moved: closer to its spot than this it stays.
+  tune: {
+    engine: { topSpeed: [1, 1.067, 1.133, 1.2], acceleration: [1, 1.08, 1.16, 1.24], brake: [1, 1.12, 1.24, 1.36] },
+    tires: { grip: [1, 1.11, 1.22, 1.33], gripFast: [1, 1.17, 1.33, 1.5] },
+    police: 0.75,
+    away: 120,
+    moved: 2,
   },
 
   // The codes of the phone, see sim/cheats.js. jump: speed upwards with the code, on foot (6 m high) and in the car

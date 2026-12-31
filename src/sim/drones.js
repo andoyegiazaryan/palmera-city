@@ -6,7 +6,7 @@ import { bodyOf } from '../state.js';
 import { choose } from './police.js';
 import { random } from './random.js';
 import { hidden } from './sight.js';
-import { typeOf } from './types.js';
+import { chaseSpeed, typeOf } from './types.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -232,7 +232,7 @@ function fly(state, d, i, world, dt) {
   const gx = goal.x - d.x;
   const gz = goal.z - d.z;
   const to = Math.hypot(gx, gz) || 1;
-  const top = player.driving ? c.share * typeOf(body).topSpeed : c.foot;
+  const top = player.driving ? c.share * chaseSpeed(body) : c.foot;
   const speed = Math.min(top, to * 1.5);
   const k = Math.min(1, c.turn * dt);
   d.vx += ((gx / to) * speed - d.vx) * k;

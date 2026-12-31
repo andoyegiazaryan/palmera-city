@@ -1,11 +1,11 @@
 // Chaos points, stars, escape and being caught. Points come from what the player does: things that he smashes, cars that he
 // bumps or shoots, and police that he shoots. Crashes that others cause count nothing.
 import { config } from '../config.js';
-import { GARAGE } from '../data/cars.js';
-import { bodyOf, createCar } from '../state.js';
+import { bodyOf } from '../state.js';
 import { earn, pay } from './coins.js';
 import { shutDown } from './police.js';
 import { sendHome } from './secrets.js';
+import { freeSpot, park } from './garage.js';
 import { typeOf } from './types.js';
 
 // since: when the first star came. armed: the escape can start. away: seconds without police nearby.
@@ -152,26 +152,21 @@ export function stepCaught(state, world, dt) {
   chaos.caughtAt = state.time;
 }
 
-// He gets the car that he drove last. The golden car goes to its alley instead, and he sits in one of his color.
-function ownCar(state, world) {
+// He gets the car that he drove last. The golden car goes to its alley instead, and he sits in his own.
+function carHome(state, world) {
   const player = state.players[0];
   const car = state.cars[player.car];
   if (!car.golden) return car;
   sendHome(car, world.secrets.golden);
-  let slot = state.cars.findIndex((other) => !other.on);
-  if (slot < 0) slot = state.cars.length;
-  const own = createCar(world.garage, 'sports', GARAGE[state.color] ?? 0);
-  own.born = (state.cars[slot]?.born ?? 0) + 1;
-  state.cars[slot] = own;
-  player.car = slot;
-  return own;
+  player.car = 0;
+  return state.cars[0];
 }
 
 function bringHome(state, world) {
   const { room } = config.police.caught;
   const { chaos } = state;
   const player = state.players[0];
-  const car = ownCar(state, world);
+  const car = carHome(state, world);
   const { x, z, heading } = world.garage;
   const y = world.groundHeight(x, z);
   const near = (thing) => Math.hypot(thing.x - x, thing.z - z) < room;
@@ -183,11 +178,16 @@ function bringHome(state, world) {
   for (const drone of state.police.drones) drone.on = false;
   for (const unit of state.police.units) unit.hits = 0;
   state.police.calm = state.police.droneCalm = 0;
+  let aside = null;
   for (const other of state.cars) {
     if (other === car || !(other.role === 'wreck' || near(other))) continue;
     if (other.golden) sendHome(other, world.secrets.golden);
+    else if (other.own) aside = other;
     else other.on = false;
   }
+  // His own car is never taken away: it goes to its place beside the garage.
+  const spot = aside && freeSpot(state, world, aside);
+  if (spot) park(aside, spot, world);
   for (const person of state.people) if (near(person)) person.on = false;
   Object.assign(car, { x, y, z, heading, on: true, role: 'player', vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, hit: 0, landed: 0, air: false, slip: 0, braking: false, stuck: 0 });
   Object.assign(car.prev, { x, y, z, heading, steer: 0, wheelSpin: car.wheelSpin });

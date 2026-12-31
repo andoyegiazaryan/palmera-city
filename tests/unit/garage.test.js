@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { config } from '../../src/config.js';
 import { GARAGE, PAINTS, paintsOf, TYPES } from '../../src/data/cars.js';
+import { GOLDEN } from '../../src/data/secrets.js';
+import { CHOICES, PARTS } from '../../src/data/tuning.js';
 import { city } from '../../src/data/city.js';
 import { addChaos } from '../../src/sim/chaos.js';
 import { inGarage, priceOf } from '../../src/sim/garage.js';
@@ -47,11 +49,19 @@ function enter(game) {
 const tap = (game, pick) => { game.input.pick = pick; game.input.picks++; run(game, dt); };
 const check = (game) => { game.input.buys++; run(game, dt); };
 const cross = (game) => { game.input.leaves++; run(game, dt); };
+const open = (game, part) => { game.input.part = PARTS.indexOf(part); game.input.parts++; run(game, dt); };
+const tone = (game, color) => { game.input.tone = color; game.input.tones++; run(game, dt); };
+const prices = c.prices;
+const car0 = (game) => game.state.cars[0];
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+const owned = (game, part) => game.state.tuning.own[part];
 
 describe('the garage', () => {
-  test('eight colors, and the other cars keep theirs', () => {
-    assert.equal(new Set(GARAGE).size, 8);
-    assert.ok(GARAGE.every((paint) => PAINTS[paint]));
+  test('sixteen colors, and the other cars keep theirs', () => {
+    assert.equal(new Set(GARAGE).size, 16);
+    assert.equal(CHOICES.color, GARAGE.length);
+    assert.deepEqual(GARAGE.slice(0, 8), [0, 12, 13, 14, 15, 16, 17, 4]);      // saved games count on it
+    assert.ok(GARAGE.every((paint) => PAINTS[paint] && paint !== GOLDEN.paint));
     for (const type of TYPES) assert.ok(paintsOf(type).every((paint) => paint < 12), type);
     assert.equal(GARAGE[0], createCar(city.spawn).paint);          // his first car is the red one
   });
@@ -149,29 +159,28 @@ describe('the garage', () => {
     tap(game, 2);
     assert.equal(game.state.cars[0].paint, GARAGE[2]);
     cross(game);
-    assert.equal(game.state.cars[0].paint, GARAGE[0]);
-    assert.deepEqual([game.state.coins, game.state.color, game.state.freeColorUsed], [80, null, false]);
+    assert.equal(car0(game).paint, GARAGE[0]);
+    assert.deepEqual([game.state.coins, owned(game, 'color'), game.state.freeColorUsed], [80, 1, false]);
   });
 
-  test('the first color is free, the next one costs 50, taken once', () => {
+  test('the first color is free, the next one costs 50, taken once, and the check then leaves', () => {
     const game = at(-8.7, 60, S, 80);
     enter(game);
     tap(game, 3);
     assert.equal(priceOf(game.state), 0);
     check(game);
-    assert.deepEqual([game.state.coins, game.state.color, game.state.freeColorUsed, game.state.cars[0].paint], [80, 3, true, GARAGE[3]]);
-    until(game, 'off');
-    enter(game);
-    tap(game, 6);
-    assert.equal(priceOf(game.state), c.price);
-    game.input.buys += 3;                                          // tapped three times
-    run(game, dt);
+    assert.deepEqual([game.state.coins, game.state.tuning.on.color, game.state.freeColorUsed, car0(game).paint], [80, 3, true, GARAGE[3]]);
+    assert.equal(game.state.garage.phase, 'choose');               // he stays for more
+    tap(game, 9);
+    assert.equal(priceOf(game.state), prices.color);
     check(game);
-    assert.deepEqual([game.state.coins, game.state.color, game.state.garage.bought], [30, 6, 2]);
+    assert.deepEqual([game.state.coins, game.state.tuning.on.color, game.state.garage.bought], [30, 9, 2]);
+    check(game);                                                   // nothing new: out
+    assert.equal(game.state.garage.phase, 'out');
     until(game, 'off');
     run(game, 1);
     assert.equal(game.state.coins, 30);
-    assert.equal(game.state.cars[0].paint, GARAGE[6]);
+    assert.equal(car0(game).paint, GARAGE[9]);
   });
 
   test('too few coins: nothing happens, the coin shakes, and he can still leave', () => {
@@ -180,10 +189,26 @@ describe('the garage', () => {
     enter(game);
     tap(game, 1);
     check(game);
-    assert.deepEqual([game.state.garage.phase, game.state.garage.refused, game.state.coins, game.state.color], ['choose', 1, 49, null]);
+    check(game);
+    assert.deepEqual([game.state.garage.phase, game.state.garage.refused, game.state.coins, owned(game, 'color')], ['choose', 2, 49, 1]);
     cross(game);
     until(game, 'off');
-    assert.equal(game.state.cars[0].paint, GARAGE[0]);
+    assert.equal(car0(game).paint, GARAGE[0]);
+  });
+
+  test('what he has bought is his: back and forth for free', () => {
+    const game = at(-8.7, 60, S, 50);
+    game.state.freeColorUsed = true;
+    enter(game);
+    tap(game, 4);
+    check(game);
+    assert.equal(game.state.coins, 0);
+    for (const pick of [0, 4, 0, 4]) {
+      tap(game, pick);
+      assert.equal(priceOf(game.state), 0, String(pick));
+      check(game);
+      assert.deepEqual([game.state.garage.phase, game.state.tuning.on.color, game.state.coins], ['choose', pick, 0]);
+    }
   });
 
   test('the color that is on the car already costs nothing, and the free one is kept', () => {
@@ -192,16 +217,115 @@ describe('the garage', () => {
     tap(game, 0);
     assert.equal(priceOf(game.state), 0);
     check(game);
-    assert.deepEqual([game.state.garage.phase, game.state.freeColorUsed, game.state.color, game.state.coins], ['out', false, null, 0]);
+    assert.deepEqual([game.state.garage.phase, game.state.freeColorUsed, game.state.coins], ['out', false, 0]);
   });
 
-  test('the check before a circle does nothing, and taps made earlier are not used', () => {
+  test('the check before a circle only leaves, and taps made earlier are not used', () => {
     const game = at(-8.7, 60, S, 80);
-    game.input.picks = game.input.buys = game.input.leaves = 3;
+    game.input.picks = game.input.buys = game.input.leaves = game.input.parts = game.input.tones = 3;
     enter(game);
-    check(game);
+    run(game, 0.2);
     assert.equal(game.state.garage.phase, 'choose');
-    assert.equal(game.state.garage.pick, -1);
+    assert.deepEqual([game.state.garage.pick, game.state.garage.part], [-1, 0]);
+    check(game);
+    assert.equal(game.state.garage.phase, 'out');
+    assert.equal(game.state.coins, 80);
+  });
+
+  test('every part has its price, and levels are bought one after the other', () => {
+    const game = at(-8.7, 60, S, 5000);
+    enter(game);
+    const buys = (part, pick, price) => {
+      open(game, part);
+      tap(game, pick);
+      assert.equal(priceOf(game.state), price, `${part} ${pick}`);
+      const coins = game.state.coins;
+      check(game);
+      assert.deepEqual([game.state.coins, game.state.tuning.on[part]], [coins - price, pick], `${part} ${pick}`);
+      assert.equal(game.state.garage.phase, 'choose');
+    };
+    buys('paint', 1, prices.paint);
+    buys('paint', 3, prices.paint);
+    buys('stripes', 2, prices.stripes);
+    buys('tint', 2, prices.tint);
+    for (const part of ['engine', 'tires']) {
+      open(game, part);
+      for (const early of [2, 3]) {
+        const refused = game.state.garage.refused;
+        tap(game, early);
+        assert.deepEqual([game.state.garage.pick, game.state.garage.refused, game.state.garage.draft[part]], [-1, refused + 1, 0]);
+      }
+      for (let level = 1; level <= 3; level++) buys(part, level, prices[part][level - 1]);
+      // Back to a lower one, and up again, for free.
+      buys(part, 1, 0);
+      buys(part, 0, 0);
+      buys(part, 3, 0);
+    }
+    buys('paint', 0, 0);
+    buys('paint', 1, 0);
+    assert.equal(game.state.tuning.bought.length, 10);
+    assert.equal(game.state.coins, 5000 - 2 * prices.paint - prices.stripes - prices.tint - sum(prices.engine) - sum(prices.tires));
+  });
+
+  test('stripes: one color for any shape at no price, and a color alone puts one stripe on', () => {
+    const game = at(-8.7, 60, S, 75);
+    enter(game);
+    open(game, 'stripes');
+    tone(game, 3);
+    const { draft } = game.state.garage;
+    assert.deepEqual([draft.stripes, draft.stripeColor, priceOf(game.state)], [1, 3, prices.stripes]);
+    check(game);
+    assert.deepEqual([game.state.tuning.on.stripes, game.state.tuning.on.stripeColor, game.state.coins], [1, 3, 0]);
+    tone(game, 1);
+    assert.equal(priceOf(game.state), 0);
+    check(game);
+    assert.deepEqual([game.state.tuning.on.stripeColor, game.state.garage.phase, game.state.coins], [1, 'choose', 0]);
+  });
+
+  test('the car shows a choice at once, and only what was bought stays on it', () => {
+    const game = at(-8.7, 60, S, 100);
+    enter(game);
+    const car = car0(game);
+    open(game, 'paint');
+    tap(game, 2);
+    assert.equal(car.tune.paint, 2);
+    open(game, 'tint');                                            // not bought: gone again
+    assert.equal(car.tune.paint, 0);
+    tap(game, 1);
+    assert.equal(car.tune.tint, 1);
+    cross(game);
+    assert.equal(car.tune, game.state.tuning.on);
+    assert.deepEqual([car.tune.paint, car.tune.tint, game.state.coins], [0, 0, 100]);
+  });
+
+  test('another car gets a color only, as before, and drives out at once', () => {
+    const game = at();
+    Object.assign(car0(game), { x: 200, z: 200 });
+    game.state.freeColorUsed = true;
+    game.state.coins = 60;
+    game.state.cars.push(Object.assign(createCar({ x: -8.7, z: 60, heading: S }, 'pickup', 1), { y: 0.15 }));
+    game.state.players[0].car = 1;
+    enter(game);
+    open(game, 'engine');
+    assert.equal(game.state.garage.part, 0);
+    tap(game, 12);
+    assert.equal(priceOf(game.state), prices.color);
+    check(game);
+    assert.deepEqual([game.state.cars[1].paint, game.state.coins, game.state.garage.phase], [GARAGE[12], 10, 'out']);
+    assert.equal(game.state.cars[1].tune, null);
+    assert.deepEqual([owned(game, 'color'), car0(game).paint], [1, GARAGE[0]]);      // his own car keeps its color
+  });
+
+  test('a car that has the color already is left as it is', () => {
+    const game = at();
+    Object.assign(car0(game), { x: 200, z: 200 });
+    game.state.cars.push(Object.assign(createCar({ x: -8.7, z: 60, heading: S }, 'pickup', GARAGE[2]), { y: 0.15 }));
+    game.state.players[0].car = 1;
+    enter(game);
+    tap(game, 2);
+    assert.equal(priceOf(game.state), 0);
+    check(game);
+    assert.deepEqual([game.state.freeColorUsed, game.state.garage.phase], [false, 'out']);
   });
 
   test('police stars while he chooses: the car comes out in its old color', () => {
@@ -233,24 +357,13 @@ describe('the garage', () => {
     assert.equal(game.state.players[0].driving, true);              // the tap inside did not get him out later
   });
 
-  test('a traffic car can be painted too', () => {
-    const game = at();
-    Object.assign(game.state.cars[0], { x: 200, z: 200 });
-    game.state.cars.push(Object.assign(createCar({ x: -8.7, z: 60, heading: S }, 'pickup', 1), { y: 0.15 }));
-    game.state.players[0].car = 1;
-    enter(game);
-    tap(game, 2);
-    check(game);
-    assert.deepEqual([game.state.cars[1].paint, game.state.color, inGarage(game.state)], [GARAGE[2], 2, true]);
-  });
-
   test('caught while he is in there: the police take him home, the door closes, nothing is taken twice', () => {
     for (const when of ['open', 'in', 'choose', 'out']) {
       const game = at(-8.7, 58.5, N, 80);
       game.state.freeColorUsed = true;
       if (when === 'choose' || when === 'out') { enter(game); tap(game, 4); }
       else { run(game, 0.2); game.input.actions++; run(game, dt); }
-      if (when === 'out') check(game);
+      if (when === 'out') { check(game); check(game); }
       if (when === 'in') until(game, 'in');
       assert.equal(game.state.garage.phase, when);
       const { chaos, garage } = game.state;

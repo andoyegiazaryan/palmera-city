@@ -1061,6 +1061,8 @@ export const city = place({
   garage: { x: -8.7, z: 60, heading: S },
   // The roller door of the garage, on a house front. angle: the way it looks, out of the house.
   paintDoor: { x: -15, z: 61, angle: E },
+  // His own car stands here when it has come back, on the sidewalk to both sides of the garage, see sim/garage.js.
+  ownSpots: [{ x: -13.4, z: 69, heading: S }, { x: -13.4, z: 50, heading: S }],
   size, ring, lane, height, flats, pier,
   // The beach lies west of this line and slopes down into the sea. slope: [distance from the line, height].
   shore,

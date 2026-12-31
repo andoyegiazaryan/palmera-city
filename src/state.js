@@ -8,6 +8,7 @@ import { createGarage } from './sim/garage.js';
 import { createMission } from './sim/mission.js';
 import { createPolice } from './sim/police.js';
 import { createGolden } from './sim/secrets.js';
+import { createTuning } from './sim/tuning.js';
 
 // type: see config.carTypes. paint: number of the color in data/cars.js. on: false when the place in the list is free.
 // role: player, parked, traffic or police. scored: when it gave chaos points last.
@@ -20,6 +21,8 @@ export function createCar(spawn, type = 'sports', paint = 0) {
     vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, wheelSpin: 0, hit: 0, landed: 0,
     air: false, slip: 0, braking: false, stuck: 0, rescues: 0,
     ghost: false,               // the garage moves it, see sim/garage.js
+    // own: the car he starts with, it is never removed. tune: what is chosen for it in the garage, see sim/tuning.js.
+    own: false, tune: null,
     giant: false, grow: 0, hop: false,       // codes of the phone, see sim/cheats.js. grow: 0 to 1, for the picture
     edge: 0, next: -1, lane: 0, pace: 0, cross: -1, came: 0, passing: 0, waiting: 0, caught: 0, reverse: 0, lost: 0,
     prev: { x: spawn.x, y: 0, z: spawn.z, heading: spawn.heading, steer: 0, wheelSpin: 0 },
@@ -74,11 +77,15 @@ function groupSmash(list) {
 
 export function createState(city) {
   const smashGroups = groupSmash(city.smash);
+  const tuning = createTuning();
+  const car = createCar(city.spawn);
+  car.own = true;
+  car.tune = tuning.on;
   return {
     time: 0,
     players: [createPlayer(0)],
     // The second one is the golden car of the first secret, see sim/secrets.js.
-    cars: [createCar(city.spawn), ...(city.secrets ? [createGolden(createCar, city.secrets.golden)] : [])],
+    cars: [car, ...(city.secrets ? [createGolden(createCar, city.secrets.golden)] : [])],
     // Things that can be smashed. home: where they stand. away: seconds since the hit, or -1.
     smash: city.smash.map((s, i) => ({
       kind: s.kind, x: s.x, y: s.y ?? 0, z: s.z, angle: s.angle ?? 0, tilt: 0, roll: 0,
@@ -91,7 +98,7 @@ export function createState(city) {
     smashed: 0,
     coins: 0,                // see sim/coins.js. Kept from one start to the next, see progressStore.js
     paid: 0,                 // how many smashed things have given a coin already
-    color: null,             // the garage color of his first car, as a place in GARAGE, see data/cars.js
+    tuning,                  // of his own car, which is the first one
     freeColorUsed: false,
     secrets: [false, false, false],          // golden car, roof, tunnel: found. Kept like the coins
     found: 0,                // how many were found in this game, for the sound and the text
@@ -117,4 +124,4 @@ export function createState(city) {
 // jumps, actions, turned, fires and swaps only ever grow. So a very short tap is never lost, and nothing gets stuck.
 // cars, types and people: how many the quality level allows. models, looks and weapons: what is loaded, or null for all.
 // police: how many police cars may drive, 0 until their model is loaded.
-export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0, policeDrones: 0, thieves: 0, most: 99, pick: -1, picks: 0, buys: 0, leaves: 0 });
+export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0, policeDrones: 0, thieves: 0, most: 99, pick: -1, picks: 0, part: 0, parts: 0, tone: 0, tones: 0, buys: 0, leaves: 0 });

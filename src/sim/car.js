@@ -32,7 +32,7 @@ export function stepCar(car, input, world, dt) {
     forward -= Math.sign(forward) * Math.min(Math.abs(forward), c.coast * dt);
   }
 
-  const fast = Math.min(1, Math.abs(forward) / c.topSpeed);
+  const fast = Math.min(1, Math.abs(forward) / c.corner);
   const maxSteer = mix(c.steerSlow, c.steerFast, Math.sqrt(fast));
   car.steer += (input.steer * maxSteer - car.steer) * Math.min(1, c.steerRate * dt);
 

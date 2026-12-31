@@ -1,0 +1,21 @@
+// What he can choose for his own car in the garage, see sim/tuning.js. The order of the parts is the order of the
+// icons there. The first choice of every part is the car as it comes, and it is free. Prices are in config.js.
+export const PARTS = ['color', 'paint', 'stripes', 'tint', 'engine', 'tires'];
+
+export const PAINT_KINDS = ['shiny', 'metallic', 'matte', 'pearl'];
+export const STRIPES = ['none', 'one', 'two', 'side'];
+export const TINTS = ['clear', 'dark', 'black'];
+
+// How many choices every part has. The colors are GARAGE in data/cars.js.
+export const CHOICES = { color: 16, paint: PAINT_KINDS.length, stripes: STRIPES.length, tint: TINTS.length, engine: 4, tires: 4 };
+// These are bought one level after the other.
+export const LEVELS = ['engine', 'tires'];
+
+// The colors of the stripes, as light values like PAINTS: white, black, red, yellow, blue, green, orange, silver.
+export const STRIPE_COLORS = [
+  [0.8, 0.8, 0.78], [0.012, 0.012, 0.014], [0.45, 0.012, 0.012], [0.82, 0.55, 0.006],
+  [0.008, 0.075, 0.55], [0.025, 0.3, 0.035], [0.8, 0.19, 0.004], [0.42, 0.44, 0.47],
+];
+
+// The car types that can be his own.
+export const OWN_TYPES = ['sports'];

@@ -3,7 +3,7 @@ import { beachHeight } from '../data/place.js';
 import { stepCaught, stepChaos } from './chaos.js';
 import { offerHop, stepCheats } from './cheats.js';
 import { stepCoins } from './coins.js';
-import { stepGarage } from './garage.js';
+import { stepGarage, stepOwnCar } from './garage.js';
 import { offerPizza, stepMission } from './mission.js';
 import { createRoute } from './route.js';
 import { PIER, onPier } from '../data/landmarks.js';
@@ -124,6 +124,7 @@ export function createWorld(city) {
     paths: createPaths(city.blocks, pushWalker, city.roads),
     garage: city.garage ?? city.spawn,
     paintDoor: city.paintDoor ?? null,
+    ownSpots: city.ownSpots ?? null,
     roads: streets,
     pizza: city.pizza ?? null,
     route: createRoute(streets),
@@ -235,6 +236,7 @@ export function stepWorld(state, input, world, dt) {
   stepThief(state, input, world, dt);
   stepCombat(state, input, world, dt);
   stepSecrets(state, world);
+  stepOwnCar(state, world);
   stepCoins(state);
   stepChaos(state, dt);
   stepCaught(state, world, dt);

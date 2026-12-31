@@ -5,10 +5,27 @@ import { GARAGE } from '../../src/data/cars.js';
 import { city } from '../../src/data/city.js';
 import { createProgressStore } from '../../src/progressStore.js';
 import { mergeProgress, readProgress, VERSION } from '../../src/sim/progress.js';
+import { createTuning } from '../../src/sim/tuning.js';
 import { createState } from '../../src/state.js';
 
-const start = { newer: false, coins: 0, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: false };
-const full = { v: VERSION, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true };
+const stock = () => { const { on, own } = createTuning(); return { on, own }; };
+const start = { newer: false, coins: 0, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: false, car: stock() };
+// His car with this color, red and that one his.
+function painted(color) {
+  const car = stock();
+  car.on.color = color;
+  car.own.color |= 1 << color;
+  return car;
+}
+const full = { v: VERSION, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, cars: { sports: painted(3) } };
+const old = { v: 1, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true };
+// What he does in the garage: pays and puts it on.
+function bought(state, part, choice, price = 0) {
+  state.coins -= price;
+  state.tuning.own[part] |= 1 << choice;
+  state.tuning.on[part] = choice;
+  if (price) state.tuning.bought.push({ part, choice, price });
+}
 
 // A storage and a clock made of nothing. Several windows can share one storage.
 function shelf(value = null) {
@@ -34,7 +51,43 @@ function open(s) {
 
 describe('reading a save', () => {
   test('a good save comes back as it was', () => {
-    assert.deepEqual(readProgress(full), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true });
+    assert.deepEqual(readProgress(full), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3) });
+  });
+
+  test('a save of version 1 keeps coins, color, free color, secrets and first fight', () => {
+    assert.deepEqual(readProgress(old), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3) });
+    const s = shelf(old);
+    const game = open(s);
+    assert.deepEqual([game.state.coins, game.state.cars[0].paint, game.state.freeColorUsed, game.state.fight.before], [250, GARAGE[3], true, true]);
+    assert.equal(s.writes, 0);
+    game.state.coins++;
+    game.store.write();
+    assert.deepEqual(game.saved(), { ...full, coins: 251 });
+  });
+
+  test('each value of his car is checked alone', () => {
+    const car = { on: { color: 9, paint: 2, stripes: 3, stripeColor: 5, tint: 1, engine: 2, tires: 3 }, own: { color: 513, paint: 5, stripes: 9, tint: 3, engine: 7, tires: 15 } };
+    const read = (saved) => readProgress({ ...full, cars: { sports: saved } }).car;
+    assert.deepEqual(read(car), car);
+    const counts = { color: 16, paint: 4, stripes: 4, tint: 3, engine: 4, tires: 4 };
+    for (const [part, count] of Object.entries(counts)) {
+      for (const bad of [-1, count, 1.5, '1', null, {}]) {
+        const { on, own } = read({ ...car, on: { ...car.on, [part]: bad } });
+        assert.equal(on[part], part === 'color' && bad === null ? 3 : 0, `${part} ${String(bad)}`);
+        assert.equal(own[part] & 1, 1);
+        assert.deepEqual({ ...on, [part]: car.on[part] }, car.on);
+      }
+      for (const bad of [-1, 1.5, '3', null, {}]) {
+        const { on, own } = read({ ...car, own: { ...car.own, [part]: bad } });
+        assert.equal(on[part], car.on[part]);                        // what is on the car stays his
+        assert.ok(own[part] & (1 << car.on[part]), part);
+      }
+      assert.equal(read({ ...car, own: { ...car.own, [part]: 2 ** 30 - 1 } }).own[part], 2 ** count - 1);
+    }
+    assert.equal(read({ ...car, on: { ...car.on, stripeColor: 8 } }).on.stripeColor, 0);
+    // A level is only his with those below it.
+    assert.equal(read({ on: {}, own: { engine: 8 } }).own.engine, 15);
+    for (const bad of [undefined, null, 7, 'x', []]) assert.deepEqual(read(bad), painted(3), String(bad));
   });
 
   test('nothing, and things that are not a save, give the start', () => {
@@ -49,9 +102,11 @@ describe('reading a save', () => {
       firstFight: [1, 'true', {}, null],
       secrets: ['111', 7, {}, null],
     };
-    const good = readProgress(full);
+    const plain = { ...old };
+    const good = readProgress(plain);
     for (const [key, values] of Object.entries(bad)) {
-      for (const value of [...values, undefined]) assert.deepEqual(readProgress({ ...full, [key]: value }), { ...good, [key]: start[key] }, `${key} ${String(value)}`);
+      const without = key === 'color' ? { car: stock() } : {};
+      for (const value of [...values, undefined]) assert.deepEqual(readProgress({ ...plain, [key]: value }), { ...good, [key]: start[key], ...without }, `${key} ${String(value)}`);
     }
     assert.deepEqual(readProgress({ ...full, secrets: [1, true] }).secrets, [false, true, false]);
   });
@@ -70,7 +125,7 @@ describe('keeping it', () => {
     game.state.fight.lost = 1;
     game.store.changed();
     game.later();
-    assert.deepEqual(game.saved(), { v: VERSION, coins: 42, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: true });
+    assert.deepEqual(game.saved(), { v: VERSION, coins: 42, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: true, cars: { sports: stock() } });
     const next = open(s);
     assert.equal(next.state.coins, 42);
     assert.equal(next.state.fight.before, true);
@@ -204,71 +259,144 @@ describe('keeping it', () => {
   });
 });
 
-describe('the color of his car', () => {
+describe('his car', () => {
   test('a save from before the garage keeps its coins and has no color yet', () => {
     const s = shelf({ v: 1, coins: 37, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: true });
     const game = open(s);
-    assert.deepEqual([game.state.coins, game.state.color, game.state.freeColorUsed, game.state.cars[0].paint], [37, null, false, 0]);
+    assert.deepEqual([game.state.coins, game.state.freeColorUsed, game.state.cars[0].paint], [37, false, 0]);
+    assert.deepEqual([game.state.tuning.on, game.state.tuning.own], [stock().on, stock().own]);
     game.store.write();
     assert.equal(s.writes, 0);
   });
 
-  test('a bought color is written at once, and his first car has it at the next start', () => {
-    const s = shelf({ ...full, color: null, freeColorUsed: false });
+  test('what he buys is written at once, and is there at the next start', () => {
+    const s = shelf({ ...full, coins: 2000, color: null, freeColorUsed: false, cars: undefined });
     const game = open(s);
-    game.state.coins -= 50;
-    Object.assign(game.state, { color: 5, freeColorUsed: true });
+    bought(game.state, 'color', 12, 50);
+    bought(game.state, 'paint', 2, 100);
+    bought(game.state, 'stripes', 3, 75);
+    game.state.tuning.on.stripeColor = 6;
+    bought(game.state, 'tint', 2, 50);
+    bought(game.state, 'engine', 1, 200);
+    bought(game.state, 'tires', 1, 150);
+    game.state.freeColorUsed = true;
     game.store.changed();
     assert.equal(s.writes, 1);
-    assert.deepEqual([game.saved().coins, game.saved().color, game.saved().freeColorUsed], [200, 5, true]);
+    assert.equal(game.state.tuning.bought.length, 0);
+    assert.deepEqual([game.saved().coins, game.saved().color], [1375, 12]);
     const next = open(s);
-    assert.deepEqual([next.state.color, next.state.cars[0].paint, next.state.coins], [5, GARAGE[5], 200]);
+    assert.deepEqual(next.state.tuning.on, game.state.tuning.on);
+    assert.deepEqual(next.state.tuning.own, game.state.tuning.own);
+    assert.deepEqual([next.state.coins, next.state.cars[0].paint, next.state.cars[0].tune], [1375, GARAGE[12], next.state.tuning.on]);
   });
 
-  test('a color that does not exist gives the first car its own, and is left in the save', () => {
-    for (const color of [8, 99, -1, 2.5, 'red']) {
-      const s = shelf({ ...full, color });
+  test('an old window reads the color and leaves the save alone', () => {
+    // Version 1 takes a later version as newer, and reads coins and the eight colors it knows.
+    const s = shelf(full);
+    const game = open(s);
+    bought(game.state, 'color', 6);
+    game.store.changed();
+    assert.deepEqual([game.saved().v > 1, game.saved().color, game.saved().coins], [true, 6, 250]);
+  });
+
+  test('a color that does not exist gives his car its own', () => {
+    for (const color of [16, 99, -1, 2.5, 'red']) {
+      const s = shelf({ ...old, color });
       const game = open(s);
-      assert.deepEqual([game.state.color, game.state.cars[0].paint], [null, 0], String(color));
+      assert.equal(game.state.cars[0].paint, 0, String(color));
       game.state.coins++;
       game.store.write();
       assert.equal(game.saved().coins, 251);
     }
   });
 
-  test('two windows: the coins of both purchases are taken, and the last color stays', () => {
-    const s = shelf({ ...full, coins: 200, color: 1 });
-    const a = open(s);
-    const b = open(s);
-    a.state.coins -= 50;
-    a.state.color = 2;
-    a.store.changed();
-    b.state.coins -= 50;
-    b.state.color = 3;
-    b.store.changed();
-    assert.deepEqual([b.saved().coins, b.saved().color], [100, 3]);
-    a.state.coins += 1;
-    a.store.write();                                      // the first one painted earlier: it takes the later color
-    assert.deepEqual([a.saved().coins, a.saved().color], [101, 3]);
+  test('cars of types that this game does not know stay in the save', () => {
+    const later = { on: { color: 2 }, own: { color: 5 } };
+    const s = shelf({ ...full, cars: { ...full.cars, van: later } });
+    const game = open(s);
+    bought(game.state, 'tint', 1, 50);
+    game.store.changed();
+    assert.deepEqual(game.saved().cars.van, later);
   });
 
-  test('without storage the color is kept for now, and written when it works', () => {
+  test('two windows: the coins of both purchases are taken, what both bought is his, and the last choice stays', () => {
+    const s = shelf({ ...full, coins: 500 });
+    const a = open(s);
+    const b = open(s);
+    bought(a.state, 'color', 2, 50);
+    bought(a.state, 'paint', 1, 100);
+    a.store.changed();
+    bought(b.state, 'color', 5, 50);
+    bought(b.state, 'tint', 1, 50);
+    b.store.changed();
+    assert.deepEqual([b.saved().coins, b.saved().color], [250, 5]);
+    assert.deepEqual([b.state.tuning.on.paint, b.state.tuning.on.tint, b.state.tuning.own.color], [1, 1, 1 | 1 << 2 | 1 << 3 | 1 << 5]);
+    a.state.coins += 1;
+    a.store.write();                                      // the first one chose earlier: it takes the later color
+    assert.deepEqual([a.saved().coins, a.saved().color, a.state.cars[0].paint], [251, 5, GARAGE[5]]);
+    assert.deepEqual(a.state.tuning.on, b.state.tuning.on);
+  });
+
+  test('two windows: the same thing bought twice is paid once', () => {
+    const s = shelf({ ...full, coins: 500 });
+    const a = open(s);
+    const b = open(s);
+    bought(a.state, 'engine', 1, 200);
+    bought(b.state, 'engine', 1, 200);
+    bought(b.state, 'tires', 1, 150);
+    a.store.changed();
+    b.store.changed();
+    a.store.write();
+    b.store.write();
+    assert.deepEqual([a.state.coins, b.state.coins, a.saved().coins], [150, 150, 150]);
+    assert.deepEqual([b.state.tuning.own.engine, b.state.tuning.own.tires], [3, 3]);
+    assert.equal(a.state.tuning.bought.length + b.state.tuning.bought.length, 0);
+  });
+
+  test('without storage the choice is kept for now, paid once, and written when it works', () => {
     const s = shelf(full);
     const game = open(s);
     s.full = true;
-    game.state.color = 6;
+    bought(game.state, 'paint', 3, 100);
     game.store.write();
-    assert.equal(game.state.color, 6);
+    game.store.write();
+    assert.deepEqual([game.state.coins, game.state.tuning.on.paint], [150, 3]);
     s.full = false;
     game.store.write();
-    assert.equal(game.saved().color, 6);
+    assert.deepEqual([game.saved().coins, game.saved().cars.sports.on.paint], [150, 3]);
+    game.store.write();
+    assert.equal(game.saved().coins, 150);
   });
 
-  test('when the phone refuses, a new color is not written again in every picture, only with the timer', () => {
+  test('a storage that is gone later does not take his car back', () => {
+    const s = shelf(full);
+    const game = open(s);
+    bought(game.state, 'paint', 1, 100);
+    game.store.changed();
+    s.broken = true;
+    game.state.coins++;
+    game.store.write();
+    assert.deepEqual([game.state.tuning.on.paint, game.state.cars[0].paint, game.state.coins], [1, GARAGE[3], 151]);
+  });
+
+  test('while his car is in the garage, a save from another window does not repaint it', () => {
+    const s = shelf(full);
+    const a = open(s);
+    const b = open(s);
+    Object.assign(b.state.garage, { phase: 'choose', car: 0, mine: true });
+    b.state.cars[0].paint = GARAGE[9];                   // what he is trying there
+    bought(a.state, 'color', 2);
+    a.store.changed();
+    b.store.write();
+    assert.equal(b.state.cars[0].paint, GARAGE[9]);
+    assert.equal(b.state.tuning.on.color, 2);
+  });
+
+  test('when the phone refuses, a new choice is not written again in every picture, only with the timer', () => {
     const s = shelf(full);
     const w = open(s);
     s.full = true;
-    w.state.color = 5;
+    bought(w.state, 'color', 5);
     for (let i = 0; i < 100; i++) w.store.changed();
     assert.equal(s.tries, 1);
     assert.equal(w.timers.filter((t) => t.on).length, 1);
@@ -286,7 +414,7 @@ describe('the color of his car', () => {
   test('a newer save is not asked about in every picture either', () => {
     const s = shelf({ v: VERSION + 1, coins: 7 });
     const w = open(s);
-    w.state.color = 5;
+    bought(w.state, 'color', 5);
     for (let i = 0; i < 100; i++) w.store.changed();
     assert.equal(w.timers.length, 1);
     assert.equal(s.writes, 0);

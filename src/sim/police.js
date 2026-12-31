@@ -8,7 +8,7 @@ import { findDeepest } from './collision.js';
 import { createPoliceDrone } from './drones.js';
 import { random } from './random.js';
 import { hidden } from './sight.js';
-import { typeOf } from './types.js';
+import { chaseSpeed, typeOf } from './types.js';
 
 const pedals = { steer: 0, gas: 0, brake: 0, stop: 0 };
 const spot = { x: 0, z: 0 };
@@ -643,7 +643,7 @@ export function drivePolice(state, index, world, dt) {
   const speed = car.vx * Math.sin(car.heading) + car.vz * Math.cos(car.heading);
   let want = c.leave;
   if (chase) {
-    want = c.share[chaos.stars - 1] * typeOf(state.cars[player.car]).topSpeed;
+    want = c.share[chaos.stars - 1] * chaseSpeed(state.cars[player.car]);
     if (!player.driving) want = Math.min(want, c.foot);
   }
 

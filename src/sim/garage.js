@@ -1,17 +1,24 @@
-// The garage: the car stands at the door, the door rolls up, the car drives in by itself, the player picks a
-// color, the car drives out and the door closes. While the game moves the car it is a ghost: nothing pushes it.
-// The house stays solid, the car is put inside it.
+// The garage: the car stands at the door, the door rolls up, the car drives in by itself, the player chooses, the
+// car drives out and the door closes. While the game moves the car it is a ghost: nothing pushes it. The house
+// stays solid, the car is put inside it. His own car gets everything there, see data/tuning.js. Another car gets
+// a color, and drives out at once.
 import { config } from '../config.js';
 import { GARAGE } from '../data/cars.js';
+import { CHOICES, PARTS, STRIPE_COLORS } from '../data/tuning.js';
+import { canHave, createTuning, owns, priceOfChoice } from './tuning.js';
+import { bodyOf } from '../state.js';
+import { hidden } from './sight.js';
 import { typeOf } from './types.js';
 
 // phase: off, open, in, choose, out, close. door: 0 closed, 1 open. from: where the car stood. way: 1 nose first,
-// -1 backwards. old: its paint before. pick: the circle he touched, or -1. bought, refused: counted, for the
-// sounds and the shaking coin. picks, buys, leaves: how much of the counted input was used. homes: how often the
-// police had brought him home when he drove in.
+// -1 backwards. old: the paint of another car before. mine: it is his own car. part: which icon is open, as a
+// place in PARTS. pick: the choice he touched there, or -1. draft: what his own car shows while he tries. bought,
+// refused: counted, for the sounds and the shaking coin. picks, tones, parts, buys, leaves: how much of the counted
+// input was used. homes: how often the police had brought him home when he drove in.
 export const createGarage = () => ({
-  phase: 'off', t: 0, door: 0, ready: false, car: 0, from: null, way: 1, seconds: 0, old: 0, pick: -1,
-  bought: 0, refused: 0, picks: 0, buys: 0, leaves: 0, homes: 0,
+  phase: 'off', t: 0, door: 0, ready: false, car: 0, from: null, way: 1, seconds: 0, old: 0, mine: false, part: 0, pick: -1,
+  draft: createTuning().on,
+  bought: 0, refused: 0, picks: 0, tones: 0, parts: 0, buys: 0, leaves: 0, homes: 0,
   // there: the golden car stands at the door. gold: how often it did, for the sign that it cannot be painted.
   there: false, gold: 0,
 });
@@ -19,11 +26,12 @@ export const createGarage = () => ({
 // The player does not drive: the game shows the garage.
 export const inGarage = (state) => ['open', 'in', 'choose', 'out'].includes(state.garage.phase);
 
-// What the color that is picked costs. The color the car had already costs nothing, and so does the first one.
+// What the choice that he touched costs. What he has already costs nothing, and so does the first new color.
 export function priceOf(state) {
-  const { pick, old } = state.garage;
-  if (pick < 0 || GARAGE[pick] === old || !state.freeColorUsed) return 0;
-  return config.garage.price;
+  const { pick, old, mine, part } = state.garage;
+  if (pick < 0) return 0;
+  if (mine) return priceOfChoice(state.tuning, PARTS[part], pick, state.freeColorUsed);
+  return GARAGE[pick] === old || !state.freeColorUsed ? 0 : config.garage.prices.color;
 }
 
 // His car stands still in front of the door, and the police are not after him.
@@ -89,7 +97,13 @@ function enter(state, world) {
   g.from = { x: car.x, z: car.z, heading: car.heading };
   g.old = car.paint;
   g.homes = state.chaos.homes;
+  g.mine = Boolean(car.own);
+  g.part = 0;
   g.pick = -1;
+  if (g.mine) {
+    Object.assign(g.draft, state.tuning.on);
+    car.tune = g.draft;
+  }
   g.phase = 'open';
   g.t = 0;
   // Nose first when the door is ahead of it, backwards when it points away.
@@ -112,20 +126,88 @@ function go(g, phase) {
   g.t = 0;
 }
 
-// The car is painted as soon as he touches a circle. The check keeps it, the cross gives the old color back.
+// Gives back what was there before he began to try.
+function back(state, car) {
+  const g = state.garage;
+  if (!g.mine) { car.paint = g.old; return; }
+  Object.assign(g.draft, state.tuning.on);
+  car.paint = GARAGE[state.tuning.on.color];
+}
+
+// He is done: the car wears what is his.
+function drive(state, car) {
+  if (state.garage.mine) car.tune = state.tuning.on;
+  go(state.garage, 'out');
+}
+
+// The car shows a choice as soon as he touches it.
+function tried(state, input, car) {
+  const g = state.garage;
+  if (g.mine && input.parts > g.parts && PARTS[input.part] && input.part !== g.part) {
+    back(state, car);
+    g.part = input.part;
+    g.pick = -1;
+  }
+  const part = PARTS[g.part];
+  if (input.picks > g.picks && input.pick >= 0 && input.pick < CHOICES[part]) {
+    // A level that is too high for now is refused.
+    if (g.mine && !canHave(state.tuning, part, input.pick)) g.refused++;
+    else {
+      g.pick = input.pick;
+      if (g.mine) g.draft[part] = g.pick;
+      if (part === 'color') car.paint = GARAGE[g.pick];
+    }
+  }
+  if (g.mine && part === 'stripes' && input.tones > g.tones && STRIPE_COLORS[input.tone]) {
+    g.draft.stripeColor = input.tone;
+    // A color without a stripe would show nothing.
+    if (!g.draft.stripes) g.draft.stripes = 1;
+    g.pick = g.draft.stripes;
+  }
+}
+
+// The check: what he sees becomes his. True when there was something to do.
+function buy(state) {
+  const g = state.garage;
+  const { on, own, bought } = state.tuning;
+  const part = PARTS[g.part];
+  const choice = g.draft[part];
+  if (choice === on[part] && (part !== 'stripes' || g.draft.stripeColor === on.stripeColor)) return false;
+  const had = owns(state.tuning, part, choice);
+  const price = priceOfChoice(state.tuning, part, choice, state.freeColorUsed);
+  if (price > state.coins) {
+    g.refused++;
+    return true;
+  }
+  if (!had) {
+    state.coins -= price;
+    own[part] |= 1 << choice;
+    if (price) bought.push({ part, choice, price });
+    if (part === 'color') state.freeColorUsed = true;
+  }
+  on[part] = choice;
+  if (part === 'stripes') on.stripeColor = g.draft.stripeColor;
+  g.bought++;
+  return true;
+}
+
+// The cross leaves, and gives back what he only tried. The check keeps what he sees: on his own car he stays for
+// more, and a check with nothing new drives out. Another car drives out at once.
 function choose(state, input) {
   const g = state.garage;
   const car = state.cars[g.car];
-  if (input.picks > g.picks && GARAGE[input.pick] !== undefined) {
-    g.pick = input.pick;
-    car.paint = GARAGE[g.pick];
-  }
+  tried(state, input, car);
   if (input.leaves > g.leaves || state.chaos.stars) {
-    car.paint = g.old;
-    go(g, 'out');
+    back(state, car);
+    drive(state, car);
     return;
   }
-  if (input.buys <= g.buys || g.pick < 0) return;
+  if (input.buys <= g.buys) return;
+  if (g.mine) {
+    if (!buy(state)) drive(state, car);
+    return;
+  }
+  if (g.pick < 0) return;
   const price = priceOf(state);
   if (price > state.coins) {
     g.refused++;
@@ -133,11 +215,10 @@ function choose(state, input) {
   }
   if (car.paint !== g.old) {
     state.coins -= price;
-    state.color = g.pick;
     state.freeColorUsed = true;
     g.bought++;
   }
-  go(g, 'out');
+  drive(state, car);
 }
 
 export function stepGarage(state, input, world, dt) {
@@ -164,7 +245,8 @@ export function stepGarage(state, input, world, dt) {
     // Caught while he is here. It cannot happen as the game is now, but it must never keep him in: the police
     // take him home, and the garage only closes.
     if (g.phase !== 'close' && (state.chaos.held || state.chaos.homes !== g.homes)) {
-      if (g.phase === 'choose') car.paint = g.old;
+      if (g.phase === 'choose') back(state, car);
+      if (g.mine) car.tune = state.tuning.on;
       car.ghost = false;
       go(g, 'close');
     }
@@ -192,6 +274,36 @@ export function stepGarage(state, input, world, dt) {
     }
   }
   g.picks = input.picks;
+  g.tones = input.tones;
+  g.parts = input.parts;
   g.buys = input.buys;
   g.leaves = input.leaves;
+}
+
+// Puts his own car on its place beside the garage, as it was bought.
+export function park(car, spot, world) {
+  const { x, z, heading } = spot;
+  const y = world.groundHeight(x, z);
+  Object.assign(car, { x, y, z, heading, on: true, role: 'parked', vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, hit: 0, landed: 0, air: false, hop: false, giant: false, grow: 0, slip: 0, braking: false, stuck: 0 });
+  Object.assign(car.prev, { x, y, z, heading, steer: 0 });
+}
+
+// A place beside the garage where no other car stands.
+export function freeSpot(state, world, car) {
+  return world.ownSpots?.find((spot) => state.cars.every((other) => other === car || !other.on || Math.hypot(other.x - spot.x, other.z - spot.z) > typeOf(car).length + 1));
+}
+
+// He must not lose what he paid for: when he has left his car far away and does not see it, it comes back.
+export function stepOwnCar(state, world) {
+  const car = state.cars[0];
+  if (!car.own || car.ghost || car.air || !world.ownSpots) return;
+  const { away, moved } = config.tune;
+  if (world.ownSpots.some((spot) => Math.hypot(car.x - spot.x, car.z - spot.z) <= moved)) return;
+  if (state.players.some((p) => p.driving && state.cars[p.car] === car)) return;
+  const body = bodyOf(state, state.players[0]);
+  if (Math.hypot(car.x - body.x, car.z - body.z) < away) return;
+  const spot = freeSpot(state, world, car);
+  if (!spot || Math.hypot(spot.x - body.x, spot.z - body.z) < config.secrets.golden.away) return;
+  if (!hidden(state, world, car.x, car.z) || !hidden(state, world, spot.x, spot.z)) return;
+  park(car, spot, world);
 }

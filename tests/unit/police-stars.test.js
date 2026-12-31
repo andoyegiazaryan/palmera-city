@@ -393,7 +393,7 @@ function robot(state, start, who, rnd) {
     const tz = on.z + on.dz * ahead + on.dx * lane - car.z;
     const far = Math.hypot(tx, tz) || 1;
     const side = (tx * Math.cos(car.heading) - tz * Math.sin(car.heading)) / far;
-    const most = type.steerSlow + (type.steerFast - type.steerSlow) * Math.sqrt(Math.min(1, Math.abs(speed) / type.topSpeed));
+    const most = type.steerSlow + (type.steerFast - type.steerSlow) * Math.sqrt(Math.min(1, Math.abs(speed) / type.corner));
     if (time >= until) {
       until = time + 0.3 + rnd() * 0.5;
       wobble = (rnd() - 0.5) * 2 * who.wobble;
@@ -417,8 +417,8 @@ function robot(state, start, who, rnd) {
 }
 
 // A chase that is under way: he stands until two cars are there, then drives off. The starts and every random
-// number are fixed, so the result is the same every time.
-function escapes(n, tries, who) {
+// number are fixed, so the result is the same every time. car: his car, when it is not one of every type in turn.
+function escapes(n, tries, who, car) {
   const long = [];
   for (let i = 0; i < edges.length; i++) if (edges[i].length > 30) long.push(i);
   let away = 0;
@@ -430,7 +430,8 @@ function escapes(n, tries, who) {
     const heading = Math.atan2(e.dx, e.dz);
     const state = createState(city);
     state.police.seed = 100 + k * 31;
-    Object.assign(state.cars[0], { type: TYPES[k % TYPES.length], x, z, heading, y: world.groundHeight(x, z) });
+    Object.assign(state.cars[0], { type: car ? 'sports' : TYPES[k % TYPES.length], x, z, heading, y: world.groundHeight(x, z) });
+    Object.assign(state.tuning.on, car);
     Object.assign(state.cars[0].prev, { x, z, heading, y: state.cars[0].y });
     addChaos(state, stars(n));
     run(state, input({ stop: true }), 30, () => carsOf(state).filter((car) => Math.hypot(car.x - state.cars[0].x, car.z - state.cars[0].z) < 30).length < Math.min(c.cars[n - 1], 2));
@@ -454,6 +455,15 @@ describe('escaping', () => {
     assert.ok(one >= 0.85, `1 star: ${one}`);
     assert.ok(one > three && three > five, `${one} ${three} ${five}`);
     assert.ok(five >= 0.1 && five <= 0.45, `5 stars: ${five}`);
+  });
+
+  test('with the best engine and tires it is a little easier, and 5 stars stays hard', () => {
+    const stock = {};
+    const top = { engine: 3, tires: 3 };
+    const [one, five, was] = [escapes(1, 20, WEAK, top), escapes(5, 40, WEAK, top), escapes(5, 40, WEAK, stock)];
+    console.log(`# weak driver in the sports car: 1 star ${one}, 5 stars ${five} with the best, ${was} as it comes`);
+    assert.ok(one >= 0.85, `1 star: ${one}`);
+    assert.ok(five > was && five <= 0.55, `5 stars: ${five}, ${was}`);
   });
 
   test('a driver who makes no mistakes gets away from 1 star, and most times from 5', () => {
