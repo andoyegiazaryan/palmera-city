@@ -62,18 +62,64 @@
 @keyframes fly-a { 0% { opacity: 0; transform: translateY(56px) scale(1.15); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: none; } }
 @keyframes fly-b { 0% { opacity: 0; transform: translateY(56px) scale(1.15); } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: none; } }
 
-/* The garage: the colors along the bottom, above them the cross on the left, the price and the check on the right. */
+/* The garage: what to change at the top, the choices along the bottom, above them the cross on the left and the
+   price and the check on the right. */
 #garage { display: none; }
 [data-screen="playing"] #garage.on { display: block; }
-#colors { position: fixed; left: var(--left); right: var(--right); bottom: var(--bottom); display: flex; justify-content: center; gap: clamp(4px, calc(var(--vw) * 1.1), 12px); pointer-events: none; }
-#colors button { width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 8px #0009; pointer-events: auto; }
-#colors button[aria-pressed="true"] { border-width: 5px; box-shadow: 0 0 0 4px var(--yellow), 0 2px 8px #0009; transform: translateY(-6px); }
-#leave, #buy { position: fixed; bottom: calc(var(--bottom) + 82px); display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px #0009; }
+#parts { position: fixed; left: var(--left); right: var(--right); top: calc(var(--top) + 46px); display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+#choices { position: fixed; left: var(--left); right: var(--right); bottom: var(--bottom); pointer-events: none; }
+#choices > div { display: none; flex-direction: column; align-items: center; gap: 8px; }
+#choices > div.on { display: flex; }
+#choices .row { display: flex; justify-content: center; gap: 10px; }
+/* Two rows of eight colors. */
+#colors { display: grid; grid-template-columns: repeat(8, 50px); gap: 8px clamp(6px, calc(var(--vw) * 1.1), 12px); }
+#parts button, #choices button { position: relative; flex: none; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; border: 3px solid #fff; border-radius: 50%; background: #1f2428d9; box-shadow: 0 2px 8px #0009; pointer-events: auto; }
+#parts button { width: 52px; height: 52px; border-width: 2px; border-color: #ffffff73; }
+#colors button, #tones button { width: 50px; height: 50px; }
+#tones button { width: 44px; height: 44px; }
+#tones { gap: 8px; }
+#parts button[aria-pressed="true"] { background: var(--yellow); border-color: #fff; }
+#parts button[aria-pressed="true"] svg { --ink: #1f2428; }
+#choices button[aria-pressed="true"] { border-width: 5px; box-shadow: 0 0 0 4px var(--yellow), 0 2px 8px #0009; transform: translateY(-5px); }
+/* What is his has a small check in its corner. A level that cannot be had yet is pale. */
+#choices button.own::after { content: ""; position: absolute; right: -4px; top: -4px; width: 17px; height: 17px; border: 2px solid #fff; border-radius: 50%; background: #2a9d3f url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500 9-10" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>') center / 13px no-repeat; }
+#choices button.locked { opacity: .45; }
+#parts svg, #choices svg { --ink: #fff; width: 62%; }
+#parts .fill, #choices .fill { fill: var(--ink); }
+#parts .line, #choices .line { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Kinds of paint: a ball in the color of the car. */
+.ball { width: 80%; height: 80%; border-radius: 50%; background: var(--car); }
+.ball.shiny { background: radial-gradient(circle at 34% 30%, #fff 0 7%, #fff0 26%), radial-gradient(circle at 50% 45%, var(--car) 45%, color-mix(in srgb, var(--car), #000 55%)); }
+.ball.metallic { background: radial-gradient(#fff9 18%, #fff0 22%) 0 0 / 7px 7px, linear-gradient(135deg, color-mix(in srgb, var(--car), #fff 55%), var(--car) 42%, color-mix(in srgb, var(--car), #000 60%) 62%, color-mix(in srgb, var(--car), #fff 30%)); }
+.ball.matte { background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--car), #fff 12%), var(--car) 70%); }
+.ball.pearl { background: radial-gradient(circle at 34% 30%, #fff 0 9%, #fff0 30%), conic-gradient(from 210deg, var(--car), #9be8ff, var(--car), #ff9be6, var(--car)); }
+/* Stripes: the car seen from above, with its stripes in their color. */
+#choices svg.top { width: 80%; }
+.top .body { fill: var(--car); stroke: #fff; stroke-width: 1.2; }
+.top .tone { fill: var(--tone); stroke: #0006; stroke-width: .3; }
+.top .pane { fill: #1f2428cc; }
+#choices svg.window { width: 82%; }
+.window .sky { fill: #a9d8f5; }
+.window .shade { fill: #04070a; stroke: #fff; stroke-width: 1.3; }
+.window.clear .shade { fill-opacity: 0; }
+.window.dark .shade { fill-opacity: .62; }
+.window.black .shade { fill-opacity: .96; }
+.window .glint { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+/* Engine and tires: one more dot for every level. */
+.pips { position: absolute; bottom: 4px; display: flex; gap: 3px; }
+.pips i { width: 8px; height: 8px; border-radius: 50%; background: #ffffff40; }
+.pips i.on { background: var(--yellow); }
+#choices [data-part="engine"] svg, #choices [data-part="tires"] svg { width: 52%; margin-bottom: 10px; }
+#leave, #buy { position: fixed; bottom: calc(var(--bottom) + 122px); display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px #0009; }
 #leave { left: var(--left); background: #d3332c; }
 #buy { right: var(--right); background: #2a9d3f; }
 #buy.off { background: #7d848a; }
 #leave svg, #buy svg { width: 56%; fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
-#price { position: fixed; right: calc(var(--right) + 88px); bottom: calc(var(--bottom) + 100px); display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 6px; border-radius: 20px; background: #1f2428d9; pointer-events: none; }
+#price { position: fixed; right: calc(var(--right) + 88px); bottom: calc(var(--bottom) + 140px); display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 6px; border-radius: 20px; background: #1f2428d9; pointer-events: none; }
+#price .tick { display: none; fill: none; stroke: #4fd666; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+#price.own { padding: 0 8px; }
+#price.own .coin, #price.own b { display: none; }
+#price.own .tick { display: block; }
 #price svg { width: 30px; height: 30px; }
 #price .rim { fill: var(--yellow); stroke: #8a5a00; stroke-width: 1.2; }
 #price .face { fill: #ffd86b; stroke: #b97e00; stroke-width: 1.2; }
