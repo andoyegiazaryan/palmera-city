@@ -129,6 +129,15 @@ describe('which event starts which sound', () => {
     assert.deepEqual(names(heard(state, (s) => { s.garage.honks++; })), ['horn3']);
   });
 
+  test('a home has its own sounds, and buying it is no lost coin', () => {
+    const state = onFoot();
+    state.coins = 300;
+    assert.deepEqual(names(heard(state, (s) => { s.home.bought++; s.coins -= 300; })), ['magic']);
+    assert.deepEqual(names(heard(state, (s) => { s.home.refused++; })), ['nope']);
+    assert.deepEqual(names(heard(state, (s) => { s.home.phase = 'in'; })), ['latch']);
+    assert.deepEqual(names(heard(state, (s) => { s.home.phase = 'sleep'; })), ['lullaby']);
+  });
+
   test('drones hum, the two nearest, and each says when it is shut down', () => {
     const state = onFoot();
     const drone = (x) => ({ ...createWalker(x, 4, 0, 0), on: true, down: 0 });

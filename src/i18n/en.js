@@ -95,6 +95,8 @@ export default {
   missionStart: 'Deliver the pizza!',
   missionDone: 'Pizza delivered!',
   missionFailed: 'The pizza got cold',
+  flatBought: 'It is your home!',
+  flatWait: 'One moment',
   homeAdd: 'Add the game to the Home Screen',
   homeSafari: 'Open the game in Safari',
   homeChrome: 'Open the game in Chrome',

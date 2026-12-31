@@ -1,6 +1,7 @@
 // The small map while playing, and the full map in the pause menu. Both use one picture of the
 // city, drawn once from the city data. North (-z) is up.
 import { config } from '../config.js';
+import { HOMES } from '../data/homes.js';
 import { PIER, stadiumLine, towerPlan } from '../data/landmarks.js';
 import { shapeOutline } from '../data/shape.js';
 import { goalOf } from '../sim/mission.js';
@@ -168,6 +169,40 @@ function secretStar(g, size) {
   g.fill();
 }
 
+// A home: a house on a dot. Yellow while it is for sale, like its sign; white with a green check when it is his.
+function houseIcon(g, size, owned) {
+  g.beginPath();
+  g.arc(0, 0, size, 0, 7);
+  g.fillStyle = owned ? '#fff' : '#ffc52e';
+  g.fill();
+  g.lineWidth = size * 0.22;
+  g.strokeStyle = '#2b2622';
+  g.stroke();
+  g.beginPath();
+  g.moveTo(-size * 0.7, -size * 0.02);
+  g.lineTo(0, -size * 0.68);
+  g.lineTo(size * 0.7, -size * 0.02);
+  g.lineTo(size * 0.46, -size * 0.02);
+  g.lineTo(size * 0.46, size * 0.56);
+  g.lineTo(-size * 0.46, size * 0.56);
+  g.lineTo(-size * 0.46, -size * 0.02);
+  g.closePath();
+  g.fillStyle = '#1d3f57';
+  g.fill();
+  if (!owned) return;
+  g.beginPath();
+  g.arc(size * 0.55, size * 0.5, size * 0.48, 0, 7);
+  g.fillStyle = '#2fae4a';
+  g.fill();
+  g.beginPath();
+  g.moveTo(size * 0.33, size * 0.52);
+  g.lineTo(size * 0.5, size * 0.68);
+  g.lineTo(size * 0.8, size * 0.34);
+  g.lineWidth = size * 0.17;
+  g.strokeStyle = '#fff';
+  g.stroke();
+}
+
 // The player: an arrow that points along +y of the canvas turned by the heading.
 function arrow(g, size) {
   g.beginPath();
@@ -258,6 +293,13 @@ export function createMap(city) {
         pizza(g, (7 * ratio) / scale);
         g.restore();
       }
+      for (let i = 0; i < HOMES.length; i++) {
+        g.save();
+        g.translate(HOMES[i].door.x - body.x, HOMES[i].door.z - body.z);
+        g.rotate(Math.PI - facing);
+        houseIcon(g, (7 * ratio) / scale, state.home.owned.includes(HOMES[i].id));
+        g.restore();
+      }
       for (let i = 0; i < places.length; i++) {
         if (!state.secrets[i]) continue;
         g.save();
@@ -313,6 +355,7 @@ export function createMap(city) {
       const dot = (m) => mark({ x: m.x, z: m.z, heading: 0 }, markDot(m.kind));
       if (city.paintDoor) mark({ ...city.paintDoor, heading: 0 }, (g2, size) => paintCan(g2, size * 1.7));
       if (city.pizza) mark({ ...city.pizza.door, heading: 0 }, (g2, size) => pizza(g2, size * 1.7));
+      for (const home of HOMES) mark({ ...home.door, heading: 0 }, (g2, size) => houseIcon(g2, size * 1.7, state.home.owned.includes(home.id)));
       places.forEach((p, i) => { if (state.secrets[i]) mark({ x: p.x, z: p.z, heading: 0 }, (g2, size) => secretStar(g2, size * 1.5)); });
       const goal = goalOf(state);
       if (goal) mark({ x: goal.x, z: goal.z, heading: 0 }, (g2, size) => carDot(g2, size * 1.3, GOAL));

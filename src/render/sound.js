@@ -1,6 +1,7 @@
 // Engine, tires and hits, made with Web Audio, so there are no sound files to download. The sounds of weapons,
 // police, thieves and the rest come from actionSound.js, through the same output.
 import { config } from '../config.js';
+import { atHome } from '../sim/home.js';
 import { typeOf } from '../sim/types.js';
 import { createActionSound } from './actionSound.js';
 
@@ -158,12 +159,14 @@ export function createSound(make = null) {
       if (car.hit > hit + 0.25) thump(t, 58, 0.4 + car.hit * 0.5, 0.35, 600);
       if (car.landed > landed + 0.2) thump(t, 48, 0.5, 0.3, 320);
       // Steps on the ground, a little louder when running.
-      const run = Math.hypot(player.vx, player.vz) / config.walker.run;
-      const step = Math.floor(player.steps / (0.62 + run * 1.05));
+      // At home it is the one who walks in the rooms.
+      const feet = atHome(state) ? state.home.walker : player;
+      const run = Math.hypot(feet.vx, feet.vz) / config.walker.run;
+      const step = Math.floor(feet.steps / (0.62 + run * 1.05));
       if (!player.driving && step !== steps && run > 0.1) thump(t, 95, 0.05 + run * 0.09, 0.09, 850);
-      if (!player.driving && player.landed > touched + 0.2) thump(t, 75, 0.2, 0.14, 700);
+      if (!player.driving && feet.landed > touched + 0.2) thump(t, 75, 0.2, 0.14, 700);
       steps = step;
-      touched = player.landed;
+      touched = feet.landed;
       if (player.driving !== inside) thump(t, 110, 0.35, 0.16, 520);   // car door
       inside = player.driving;
       smashed = state.smashed;

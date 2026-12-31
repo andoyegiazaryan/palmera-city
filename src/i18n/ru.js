@@ -95,6 +95,8 @@ export default {
   missionStart: 'Доставь пиццу!',
   missionDone: 'Пицца доставлена!',
   missionFailed: 'Пицца остыла',
+  flatBought: 'Это твой дом!',
+  flatWait: 'Одну минутку',
   homeAdd: 'Добавь игру на главный экран',
   homeSafari: 'Открой игру в Safari',
   homeChrome: 'Открой игру в Chrome',

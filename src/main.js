@@ -16,6 +16,7 @@ import { createAimUi } from './ui/aim.js';
 import { createControls } from './ui/controls.js';
 import { createDebugPanel } from './ui/debug.js';
 import { createHomeGuide } from './ui/homeGuide.js';
+import { createHomeUi } from './ui/home.js';
 import { createGarageUi } from './ui/garage.js';
 import { createHud } from './ui/hud.js';
 import { createMap } from './ui/map.js';
@@ -53,6 +54,7 @@ const garageUi = createGarageUi(input, controls);
 const phone = createPhone({ state, sound, open: () => go('phone'), close: () => go('playing') });      // codes, see sim/cheats.js
 const missionUi = createMissionUi();
 const secretsUi = createSecretsUi();
+const homeUi = createHomeUi();
 // For tests: ?traffic=0&people=0&drones=0&police=0
 const traffic = params.get('test') === '1' && params.has('traffic') ? Number(params.get('traffic')) : null;
 const people = params.get('test') === '1' && params.has('people') ? Number(params.get('people')) : null;
@@ -207,6 +209,7 @@ function frame(now) {
   phone();
   missionUi(state, view, passed);
   secretsUi(state);
+  homeUi(state);
   sound.update(state, input, view.camera);
   if (quality.frame(passed)) view.applyQuality();
   progress.changed();

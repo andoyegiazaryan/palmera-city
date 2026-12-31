@@ -287,3 +287,65 @@ body.delivering #catch { top: calc(var(--top) + 70px); left: calc(50% + 166px); 
 /* The other texts go down, between the thumbs. */
 body.delivering #banner, body.delivering #caught { top: auto; bottom: calc(var(--bottom) + 10px); left: calc(var(--right) + 204px); right: calc(var(--right) + 204px); font-size: 24px; }
 body.delivering #secret-found { top: 50%; left: calc(var(--right) + 204px); right: calc(var(--right) + 204px); font-size: 24px; }
+
+/* A home, see ui/home.js. The icons of the action button at its door and in its rooms. */
+#action .at { display: none; }
+#action[data-home] > svg:not(.at) { display: none; }
+#action[data-home="buy"] .buy, #action[data-home="enter"] .enter, #action[data-home="exit"] .exit, #action[data-home="bed"] .bed, #action[data-home="wardrobe"] .wardrobe { display: block; width: 64%; }
+#action .at .line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#action .at .coin { fill: var(--yellow); stroke: #fff; stroke-width: 1.4; }
+#home-price { position: fixed; right: calc(var(--right) + 212px); bottom: calc(var(--bottom) + 22px); display: none; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 6px; border-radius: 20px; background: #1f2428d9; pointer-events: none; }
+[data-screen="playing"] #home-price.on { display: flex; }
+#home-price svg { width: 30px; height: 30px; }
+#home-price .rim { fill: var(--yellow); stroke: #8a5a00; stroke-width: 1.2; }
+#home-price .face { fill: #ffd86b; stroke: #b97e00; stroke-width: 1.2; }
+#home-price .mark { fill: #b97e00; }
+#home-price b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+#home-price.poor b { color: #ff9b93; }
+#home-price.a { animation: shake-a .5s; }
+#home-price.b { animation: shake-b .5s; }
+/* The rooms are still coming: a house and three dots. */
+#home-wait { position: fixed; top: 42%; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 30px; background: #1f2428d9; pointer-events: none; }
+[data-screen="playing"] #home-wait.on { display: flex; }
+#home-wait svg { width: 34px; fill: var(--yellow); }
+#home-wait i { width: 10px; height: 10px; border-radius: 50%; background: #fff; animation: dots 1s ease-in-out infinite; }
+#home-wait i:nth-of-type(2) { animation-delay: .2s; }
+#home-wait i:nth-of-type(3) { animation-delay: .4s; }
+@keyframes dots { 0%, 100% { opacity: .25; } 40% { opacity: 1; transform: translateY(-5px); } }
+/* It is his: a house with a green check, and colored paper that falls. */
+#home-yay { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+[data-screen="playing"] #home-yay.on { display: flex; }
+#home-yay svg { width: min(190px, calc(var(--vh) * 42)); filter: drop-shadow(0 4px 12px #000a); animation: pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+#home-yay .roof { fill: #c8362b; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
+#home-yay .wall { fill: #fff; }
+#home-yay .door { fill: var(--ink); }
+#home-yay .ok { fill: #2fae4a; stroke: #fff; stroke-width: 1.4; }
+#home-yay .tick { fill: none; stroke: #fff; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+#home-yay p { margin: 6px 0 0; font-size: 34px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px #000c, 0 0 2px #000; }
+#home-yay i { position: absolute; top: -20px; width: 12px; height: 18px; animation: paper 2.4s linear both; }
+#home-yay i:nth-of-type(1) { left: 8%; background: #ffc52e; }
+#home-yay i:nth-of-type(2) { left: 16%; background: #2fae4a; animation-delay: .5s; }
+#home-yay i:nth-of-type(3) { left: 24%; background: #e8590c; animation-delay: .2s; }
+#home-yay i:nth-of-type(4) { left: 31%; background: #2470c2; animation-delay: .7s; }
+#home-yay i:nth-of-type(5) { left: 39%; background: #e5007e; animation-delay: .1s; }
+#home-yay i:nth-of-type(6) { left: 47%; background: #ffc52e; animation-delay: .6s; }
+#home-yay i:nth-of-type(7) { left: 55%; background: #2fae4a; animation-delay: .3s; }
+#home-yay i:nth-of-type(8) { left: 62%; background: #e8590c; animation-delay: .8s; }
+#home-yay i:nth-of-type(9) { left: 70%; background: #2470c2; }
+#home-yay i:nth-of-type(10) { left: 77%; background: #e5007e; animation-delay: .4s; }
+#home-yay i:nth-of-type(11) { left: 85%; background: #ffc52e; animation-delay: .9s; }
+#home-yay i:nth-of-type(12) { left: 92%; background: #2fae4a; animation-delay: .2s; }
+@keyframes pop { from { transform: scale(.2); opacity: 0; } }
+@keyframes paper { to { transform: translateY(calc(var(--vh) * 108)) rotate(540deg); } }
+/* The dark of the door and of the night. */
+#home-dark { position: fixed; inset: 0; display: grid; place-items: center; background: #05070d; opacity: 0; transition: opacity .35s; pointer-events: none; }
+[data-screen="playing"] #home-dark.on { opacity: 1; }
+#home-dark svg { width: 110px; fill: #ffe9a8; opacity: 0; transition: opacity .5s; }
+#home-dark.night svg { opacity: 1; }
+/* The two people at the wardrobe. */
+#wardrobe { position: fixed; top: calc(var(--top) + 56px); left: 50%; transform: translateX(-50%); display: none; }
+[data-screen="playing"] #wardrobe.on { display: flex; }
+#wardrobe button { width: 88px; height: 88px; opacity: .9; }
+/* In the rooms there is no map, weapon or way to show. */
+body.at-home :is(#minimap, #swap, #fire, #target, .thief-icon, #hearts, #pizza-head) { display: none !important; }
+body.at-home #pizza-arrow { visibility: hidden; }

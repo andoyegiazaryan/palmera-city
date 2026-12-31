@@ -465,6 +465,9 @@ export const config = {
       spray: { priority: 1, level: 0.5, gap: 0.15, most: 2, vary: 0.08, tones: [], noise: [[0, 0.32, 5200, 4300, 0.7, 0.8]] },
       bought: { priority: 2, level: 0.9, gap: 0.5, most: 1, vary: 0, tones: [['triangle', 0, 0.1, 1319, 1319, 0.7], ['triangle', 0.1, 0.35, 1976, 1976, 0.6], ['sine', 0.1, 0.35, 988, 988, 0.4]] },
       nope: { priority: 1, level: 0.65, gap: 0.3, most: 1, vary: 0, tones: [['square', 0, 0.1, 185, 175, 0.35], ['square', 0.15, 0.18, 150, 140, 0.35]] },
+      // A home: the latch and the door when he goes in or out, and a few soft notes for the night.
+      latch: { priority: 1, level: 0.75, gap: 0.3, most: 1, vary: 0.05, tones: [['square', 0, 0.04, 620, 420, 0.25], ['sine', 0.12, 0.2, 130, 70, 0.8]], noise: [[0.1, 0.16, 500, 250, 0.8, 0.5]] },
+      lullaby: { priority: 2, level: 0.8, hold: 0.5, gap: 1, most: 1, vary: 0, tones: [['sine', 0, 0.45, 784, 784, 0.6], ['sine', 0.45, 0.45, 659, 659, 0.6], ['sine', 0.9, 0.9, 523, 523, 0.6], ['triangle', 0.9, 0.9, 262, 262, 0.25]] },
       // The codes of the phone: a key, the happy sound of a right code, the super jump, the car that grows or shrinks.
       key: { priority: 1, level: 0.5, gap: 0.02, most: 2, vary: 0.02, tones: [['sine', 0, 0.07, 880, 880, 0.7]] },
       magic: { priority: 2, level: 1.15, hold: 0.55, gap: 0.3, most: 1, vary: 0, tones: [['triangle', 0, 0.12, 523, 523, 0.7], ['triangle', 0.09, 0.12, 659, 659, 0.7], ['triangle', 0.18, 0.12, 784, 784, 0.7], ['triangle', 0.27, 0.12, 1047, 1047, 0.7], ['triangle', 0.36, 0.55, 1319, 1319, 0.7], ['sine', 0.36, 0.55, 1568, 2093, 0.35]] },

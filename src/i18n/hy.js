@@ -95,6 +95,8 @@ export default {
   missionStart: 'Տեղ հասցրու պիցցան',
   missionDone: 'Պիցցան տեղ հասավ',
   missionFailed: 'Պիցցան սառեց',
+  flatBought: 'Տունը քոնն է',
+  flatWait: 'Մի փոքր սպասիր',
   homeAdd: 'Ավելացրու խաղը գլխավոր էկրանին',
   homeSafari: 'Բացիր խաղը Safari-ում',
   homeChrome: 'Բացիր խաղը Chrome-ում',

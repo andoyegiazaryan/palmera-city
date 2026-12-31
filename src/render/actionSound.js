@@ -41,6 +41,7 @@ export function createListener() {
       fired: combat.fired, ended: combat.ended, weapon: player.weapon, punches: player.punches,
       stars: chaos.stars, held: chaos.held, escaped: chaos.escaped, hearts: fight.hearts, won: fight.won, lost: fight.lost,
       coins: now.coins, garage: now.garage.phase, honks: now.garage.honks, pick: now.garage.pick, bought: now.garage.bought, refused: now.garage.refused, gold: now.garage.gold, found: now.found,
+      home: now.home.phase, homes: now.home.bought, poor: now.home.refused,
       hops: now.cheats.hops, grown: now.cheats.grown, shrunk: now.cheats.shrunk,
       started: now.mission.started, delivered: now.mission.delivered, late: now.mission.late, second: secondOf(now.mission),
     });
@@ -148,6 +149,14 @@ export function createListener() {
     const paid = garage.bought > was.bought;
     if (paid) add('bought');
 
+    // A home: the door, the night, buying it, and too few coins.
+    const { home } = now;
+    if (home.phase !== was.home && (home.phase === 'in' || home.phase === 'out')) add('latch');
+    if (home.phase !== was.home && home.phase === 'sleep') add('lullaby');
+    if (home.refused > was.poor) add('nope');
+    const moved = home.bought > was.homes;
+    if (moved) add('magic');
+
     // The codes: a super jump, and a car that grows or shrinks.
     if (now.cheats.hops > was.hops) add('boing');
     if (now.cheats.grown > was.grown) add('grow');
@@ -168,7 +177,7 @@ export function createListener() {
 
     // Coins. Many at once are one sound. A color that is bought has its own, and so has a delivery and a secret.
     if (now.coins > was.coins && !delivered && !secret) add('coin');
-    else if (now.coins < was.coins && !paid) add('coinLost');
+    else if (now.coins < was.coins && !paid && !moved) add('coinLost');
     remember(now);
     return heard;
   };
