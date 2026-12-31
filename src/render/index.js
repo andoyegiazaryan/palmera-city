@@ -64,7 +64,7 @@ export async function createView({ canvas, city, world, state, quality, person: 
   if (assets.pizzaSign) renderer.initTexture(assets.pizzaSign);
   const homeSigns = createHomeSigns(materials);
   scene.add(homeSigns.group);
-  const homes = createHomeView({ renderer, state, assets, materials, person, sky: scene });
+  const flats = createHomeView({ renderer, state, assets, materials, person, sky: scene });
   const seen = new THREE.Vector3();
   let wantedPerson = personName;
   // Where the player is, and where he goes. Blocks load around this place.
@@ -128,16 +128,16 @@ export async function createView({ canvas, city, world, state, quality, person: 
   applyQuality();
 
   return {
-    renderer, scene, camera, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief, garage, homes,
+    renderer, scene, camera, free, blocks, applyQuality, fleet, crowd, drones, gun, shots, thief, garage, homes: flats,
     draw(current, alpha, dt) {
       const player = current.players[0];
       const vehicle = current.cars[player.car];
       const body = bodyOf(current, player);
       const { prev } = player;
-      homes.look(body.x, body.z);
+      flats.look(body.x, body.z);
       // In the rooms of a home the city is not drawn.
-      if (!free.on && homes.draw(renderer, current, alpha, dt)) { indoors = true; return; }
-      homes.leave();
+      if (!free.on && flats.draw(renderer, current, alpha, dt)) { indoors = true; return; }
+      flats.leave();
       if (indoors) { indoors = false; follow.jump(); all = true; }
       flashLamps(current);
       fleet.update(alpha, dt, camera.position, look, level);

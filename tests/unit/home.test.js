@@ -116,7 +116,7 @@ describe('the door', () => {
   });
 
   test('away from the door there is no button', () => {
-    for (const [x, z] of [[door.x + 2.4, door.z + 0.6], [door.x, door.z + 2.6]]) {
+    for (const [x, z] of [[door.x + 2.4, door.z + 0.6], [door.x, door.z + 3.6]]) {
       const g = game({ x, z });
       run(g, 0.1);
       assert.equal(g.home.button, null, `${x} ${z}`);

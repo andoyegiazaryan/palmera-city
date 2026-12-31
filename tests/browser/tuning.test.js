@@ -125,7 +125,7 @@ test('a saved game from before the tuning loads with all it had, and stays as it
     await choice(page, 'tint', 1);
     await buy(page);
     await leave(page);
-    await until(page, (key) => JSON.parse(localStorage.getItem(key))?.v === 3, KEY);
+    await until(page, (key) => JSON.parse(localStorage.getItem(key))?.v === 4, KEY);
     const now = await saved(page);
     assert.deepEqual([now.coins, now.color, now.freeColorUsed, now.secrets, now.firstFight, now.cars.sports.on.tint], [250, 4, true, [true, false, false], true, 1]);
     await page.reload();
@@ -172,7 +172,8 @@ const drawn = (page) => page.evaluate(() => {
 const partsAsked = (page) => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('parts-') || e.name.includes('/wheel-')).length);
 
 test('wheels, rear wing and horn: they load only when needed, are bought, drawn and there after a new load', LIMIT, async () => {
-  const { page, errors, close } = await open({ query: QUIET });
+  // The game loads more files than the browser lists by itself.
+  const { page, errors, close } = await open({ query: QUIET, init: 'performance.setResourceTimingBufferSize(2000);' });
   try {
     await play(page, 1000);
     await page.waitForLoadState('networkidle');

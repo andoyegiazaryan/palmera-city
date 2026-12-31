@@ -43,6 +43,8 @@ export const FLAT = {
   ],
   // Where the button does something.
   spots: { exit: [5.1, 5.15], bed: [8.1, 2.4], wardrobe: [9.4, 4.5] },
+  // At the wardrobe he turns his back to it, so that the camera can see what he has on.
+  wardrobeFace: Math.PI,
   // Where he stands when he comes in, and where he looks.
   entry: { x: 5.1, z: 4.2, heading: Math.PI },
 };

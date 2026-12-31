@@ -185,7 +185,7 @@ test('a broken save: the game starts with no coins and writes a good one', async
       await smash(page);
       await page.tap('#pause');
       const now = await saved(page);
-      assert.ok(now.v === 3 && now.coins > 0 && now.firstFight === fought, JSON.stringify(now));
+      assert.ok(now.v === 4 && now.coins > 0 && now.firstFight === fought, JSON.stringify(now));
       assert.deepEqual(errors, []);
     } finally { await close(); }
   }

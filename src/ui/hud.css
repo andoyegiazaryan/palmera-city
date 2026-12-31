@@ -343,9 +343,9 @@ body.delivering #secret-found { top: 50%; left: calc(var(--right) + 204px); righ
 #home-dark svg { width: 110px; fill: #ffe9a8; opacity: 0; transition: opacity .5s; }
 #home-dark.night svg { opacity: 1; }
 /* The two people at the wardrobe. */
-#wardrobe { position: fixed; top: calc(var(--top) + 56px); left: 50%; transform: translateX(-50%); display: none; }
+#wardrobe { position: fixed; z-index: 2; top: calc(var(--top) + 52px); left: calc(50% - 150px); display: none; flex-direction: column; }
 [data-screen="playing"] #wardrobe.on { display: flex; }
-#wardrobe button { width: 88px; height: 88px; opacity: .9; }
+#wardrobe button { width: 84px; height: 84px; opacity: .9; }
 /* In the rooms there is no map, weapon or way to show. */
 body.at-home :is(#minimap, #swap, #fire, #target, .thief-icon, #hearts, #pizza-head) { display: none !important; }
 body.at-home #pizza-arrow { visibility: hidden; }

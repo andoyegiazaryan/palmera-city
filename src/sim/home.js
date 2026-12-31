@@ -108,14 +108,16 @@ function arrive(state, input, room) {
   to(h, 'inside');
 }
 
-// Out of the door again, looking along the street to where his car would wait.
+// Out of the door again, a few steps from the house, looking along its front towards where his car would wait: so
+// the camera has room behind him.
 function leave(state, world, home) {
   const player = state.players[0];
   const { door } = home;
   const [nx, nz] = [Math.sin(door.angle), Math.cos(door.angle)];
   const x = door.x + nx * config.home.step;
   const z = door.z + nz * config.home.step;
-  const heading = Math.atan2(home.cars[0].x - x, home.cars[0].z - z);
+  const side = Math.sign((home.cars[0].x - x) * nz - (home.cars[0].z - z) * nx) || 1;
+  const heading = Math.atan2(nz * side, -nx * side);
   Object.assign(player, { x, y: world.groundHeight(x, z), z, heading, view: heading, vx: 0, vy: 0, vz: 0, air: false, landed: 0, rest: 0 });
   Object.assign(player.prev, { x: player.x, y: player.y, z: player.z, heading, view: heading });
   state.home.seen = false;
@@ -176,7 +178,11 @@ export function stepHome(state, input, world, dt) {
     if (h.button !== 'wardrobe') h.choosing = false;
     if (pressed && h.button === 'exit') to(h, 'out');
     else if (pressed && h.button === 'bed') { h.dozed = false; to(h, 'sleep'); }
-    else if (pressed && h.button === 'wardrobe') h.choosing = !h.choosing;
+    else if (pressed && h.button === 'wardrobe') {
+      h.choosing = !h.choosing;
+      const w = h.walker;
+      if (h.choosing) Object.assign(w, { heading: ROOMS[home.rooms].wardrobeFace, vx: 0, vz: 0 });
+    }
   } else if (h.phase === 'sleep') {
     h.t += dt;
     // In the middle, while it is dark.

@@ -8,9 +8,12 @@ import { atHome } from '../sim/home.js';
 import { MeshBuilder } from './mesh.js';
 import { freeBehind, HEAD, placeRoomCamera } from './roomCamera.js';
 
-const WARM = [0.93, 0.89, 0.8];
-const BLUE = [0.74, 0.82, 0.88];
-const CEILING = [0.96, 0.95, 0.93];
+// The paint of the walls.
+const WARM = [0.8, 0.73, 0.6];
+const BLUE = [0.5, 0.64, 0.74];
+const CEILING = [0.88, 0.86, 0.82];
+const DOOR = [0.82, 0.8, 0.75];
+const PANEL = [0.7, 0.68, 0.63];
 const FRAME = [0.93, 0.92, 0.89];
 const DARK = [0.16, 0.13, 0.11];
 const METAL = [0.35, 0.36, 0.38];
@@ -20,7 +23,7 @@ const CURTAIN = [0.9, 0.82, 0.62];
 // The picture seen from the window stands this far out: tools/make-home-view.js took it so wide (degrees).
 const VIEW = { far: 40, wide: 120, eye: [4.6, 1.7, 0] };
 
-// What stands where: [name in assets/models/home-1.glb, x, y, z, turn]. A thing that the file does not have is
+// What stands where: [name in assets/models/home-1.glb, x, y, z, turn, size]. A thing that the file does not have is
 // left out, and its place stays empty.
 const PLACES = {
   flat: [
@@ -33,8 +36,8 @@ const PLACES = {
     ['basket', 5.75, 0.76, 0.75, 0.3],
     ['apple', 5.7, 0.79, 0.72, 0],
     ['apple', 5.8, 0.79, 0.78, 2],
-    ['lamp', 3.2, 2.7, 2.2, 0],
-    ['lamp', 8.9, 2.7, 2.4, 0],
+    ['lamp', 3.2, 3.04, 2.2, 0, 0.7],
+    ['lamp', 8.9, 3.04, 2.4, 0, 0.7],
     ['bedside', 10.48, 0, 1.17, 0],
     ['frame', 10.5, 0.45, 1.17, Math.PI],
     ['bed', 9.62, 0, 2.4, 0],
@@ -55,6 +58,7 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
   const rooms = {};                      // id: { scene, dispose }, or a promise while it loads
   let distance = config.home.camera.distance;
   let turnedTo = null;
+  let swinging = false;                  // the camera is on its way round him, to the wardrobe or back
   let again = 0;
   let outside = null;                    // where the person was before he came in
 
@@ -75,7 +79,6 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     const builders = () => new MeshBuilder();
     const plaster = builders();
     const frame = builders();
-    const wood = builders();
     const floor = builders();
     const balcony = builders();
     const cloth = builders();
@@ -87,7 +90,9 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     // The floors and the ceiling. The box has no bottom, so the ceiling is one face that looks down.
     floor.floor(0, 0, width, depth, 0, 2, [1, 1, 1]);
     balcony.floor(0, -room.balcony, room.balconyWidth, 0, -0.01, 1.6, [0.9, 0.88, 0.84]);
-    plaster.quad([0, height, 0], [width, height, 0], [width, height, depth], [0, height, depth], [0, -1, 0], [0, 0, width / 2, 0, width / 2, depth / 2, 0, depth / 2], CEILING);
+    // It and the walls reach a little past each other, so that no sun comes through the corners.
+    const over = 0.3;
+    plaster.quad([-over, height, -over], [width + over, height, -over], [width + over, height, depth + over], [-over, height, depth + over], [0, -1, 0], [0, 0, width / 2, 0, width / 2, depth / 2, 0, depth / 2], CEILING);
 
     // The walls, cut where a door or a window is. The bedroom is blue.
     const holes = { sea: [], back: [] };
@@ -99,21 +104,22 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
       const parts = ax < 6.6 - wall && bx > 6.6 + wall ? [[ax, 6.6], [6.6, bx]] : [[ax, bx]];
       for (const [from, to] of parts) box(plaster, from, y0, az, to, y1, bz, (from + to) / 2 > 6.7 ? BLUE : WARM);
     };
+    const top = height + 0.15;
     for (const [x0, z0, x1, z1] of room.walls) {
       const line = z0 === z1 ? (z0 === 0 ? holes.sea : z0 === depth ? holes.back : []) : [];
       let from = x0;
       for (const hole of line.filter((h) => h.from >= x0 - 0.01 && h.to <= x1 + 0.01).sort((a, b) => a.from - b.from)) {
-        piece(from, z0, hole.from - half, z1, 0, height);
+        piece(from, z0, hole.from - half, z1, 0, top);
         const [ax, bx] = [hole.from + half, hole.to - half];
         if (hole.bottom) piece(ax, z0, bx, z1, 0, hole.bottom);
-        piece(ax, z0, bx, z1, hole.top, height);
+        piece(ax, z0, bx, z1, hole.top, top);
         from = hole.to + half;
       }
-      piece(from, z0, x1, z1, 0, height);
+      piece(from, z0, x1, z1, 0, top);
     }
     // The sliding door's two holes in the wall end at the walls beside them: close above it.
     const { slide, window: pane, door, bath } = room.openings;
-    box(plaster, slide.from, slide.top, -half, slide.to, height, half, WARM);
+    box(plaster, slide.from, slide.top, -half, slide.to, top, half, WARM);
 
     // Frames around the holes, leaves in the doors.
     const around = (from, to, bottom, top, z, out) => {
@@ -127,7 +133,8 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     around(pane.from, pane.to, pane.bottom, pane.top, 0, 0.01);
     for (const hole of [door, bath]) {
       around(hole.from, hole.to, 0, hole.top, depth, 0.01);
-      box(wood, hole.from, 0, depth - 0.02, hole.to, hole.top, depth + 0.03, [0.78, 0.62, 0.45], 1.2);
+      box(frame, hole.from, 0, depth - 0.02, hole.to, hole.top, depth + 0.03, DOOR);
+      for (const [low, top] of [[0.2, 0.86], [1.18, hole.top - 0.2]]) box(frame, hole.from + 0.16, low, depth - 0.035, hole.to - 0.22, top, depth - 0.02, PANEL);
       box(frame, hole.to - 0.17, 1.02, depth - 0.08, hole.to - 0.07, 1.06, depth - 0.02, METAL);
     }
     // The window is closed; the sliding door is open, its two panes pushed to one side.
@@ -178,9 +185,11 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     const floorMaterial = keep(new THREE.MeshStandardMaterial({ map: files.floor.color, normalMap: files.floor.normal, roughnessMap: files.floor.data, aoMap: files.floor.data, vertexColors: true, metalness: 0 }));
     const clothMaterial = keep(new THREE.MeshStandardMaterial({ normalMap: files.cloth.normal, roughnessMap: files.cloth.data, vertexColors: true, metalness: 0, side: THREE.DoubleSide }));
     const glassMaterial = keep(new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }));
-    add(plaster, materials.plaster);
+    // Smooth paint: only the grain of the plaster of the city, without its stains.
+    const paint = keep(new THREE.MeshStandardMaterial({ normalMap: materials.plaster.normalMap, vertexColors: true, roughness: 0.92, metalness: 0 }));
+    paint.normalScale.set(0.3, 0.3);
+    add(plaster, paint);
     add(frame, materials.frame);
-    add(wood, materials.wood);
     add(floor, floorMaterial, false);
     add(balcony, materials.pavers, false);
     add(cloth, clothMaterial);
@@ -195,7 +204,7 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     view.position.set(VIEW.eye[0], VIEW.eye[1], VIEW.eye[2] - VIEW.far);
     scene.add(view);
 
-    furnish(scene, room, files, keep);
+    const lamps = furnish(scene, room, files, keep);
 
     const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.93, 0.82), 3.2);
     sun.position.set(2.5, 6.5, -5.5);
@@ -206,6 +215,8 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 3;
+    // Nothing in the rooms moves but he, who has his spot under his feet as outside: the shadows are drawn once.
+    sun.shadow.autoUpdate = false;
     scene.add(sun, sun.target, new THREE.HemisphereLight(0xfff6ea, 0x8f8272, 0.9));
     for (const [x, z] of [[3.2, 2.6], [8.8, 2.8]]) {
       const lamp = new THREE.PointLight(0xffe2b8, 5, 9);
@@ -216,6 +227,9 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     scene.traverse((o) => { o.matrixAutoUpdate = false; });
     return {
       scene,
+      sun,
+      baked: false,
+      lamps,
       dispose() {
         sun.shadow.map?.dispose();
         own.forEach((thing) => thing.dispose());
@@ -234,22 +248,34 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
       if (o.material.name.includes('ceiling_lamp')) { o.material.emissive.setRGB(1, 0.86, 0.62); o.material.emissiveIntensity = 0.35; o.material.emissiveMap = o.material.map; }
     });
     // In a holder: the model file keeps small whole numbers, with their own scale on the node.
-    const place = (node, x, y, z, turn, scale = [1, 1, 1]) => {
+    const place = (node, x, y, z, turn, scale = [1, 1, 1], borrowed = false) => {
       const holder = new THREE.Group();
       holder.position.set(x, y, z);
       holder.rotation.set(0, turn, 0);
       holder.scale.set(...scale);
       holder.add(node.clone(true));
-      holder.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+      holder.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        // The city draws its things many at once, some with leaves that move: here each has a plain copy.
+        if (borrowed) o.material = keep(o.material.clone());
+      });
       scene.add(holder);
+      return holder;
     };
-    for (const [name, x, y, z, turn] of PLACES[room.id]) if (things.has(name) && (!ON[name] || things.has(ON[name]))) place(things.get(name), x, y, z, turn);
+    const lamps = [];
+    for (const [name, x, y, z, turn, size = 1] of PLACES[room.id]) {
+      if (!things.has(name) || (ON[name] && !things.has(ON[name]))) continue;
+      const thing = place(things.get(name), x, y, z, turn, [size, size, size]);
+      if (name === 'lamp') lamps.push(thing);
+    }
     // Things of the city that are loaded already: the dining table, the set on the balcony and the flowers.
     const { table, cafe, planter, shrub } = assets.models;
-    place(table, 5.75, 0, 1.05, Math.PI / 2, [0.5, 0.79, 0.7]);
-    place(cafe, 1.25, 0, -0.85, Math.PI / 2);
-    place(planter, 5.97, 0, -1.3, 0);
-    place(shrub, 5.97, 0.34, -1.3, 0, [1.3, 1.6, 1.6]);
+    place(table, 5.75, 0, 1.05, Math.PI / 2, [0.5, 0.79, 0.7], true);
+    place(cafe, 1.25, 0, -0.85, Math.PI / 2, [1, 1, 1], true);
+    place(planter, 5.97, 0, -1.3, 0, [1, 1, 1], true);
+    place(shrub, 5.97, 0.34, -1.3, 0, [1.3, 1.6, 1.6], true);
+    return lamps;
   }
 
   async function load(room) {
@@ -310,19 +336,40 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
       const y = p.y + (w.y - p.y) * alpha;
       const z = p.z + (w.z - p.z) * alpha;
       move(built.scene);
+      if (!built.baked) {
+        // The first picture, without him, only to make the shadows. It is drawn over at once.
+        built.baked = true;
+        built.sun.shadow.needsUpdate = true;
+        person.object.visible = false;
+        renderer.render(built.scene, camera);
+      }
       person.object.matrixAutoUpdate = true;
       person.update(w, alpha, dt);
       // At the wardrobe the camera is in front of him, to see what he has on.
       const wanted = current.home.choosing ? w.heading + Math.PI : p.view + (w.view - p.view) * alpha;
       const first = turnedTo === null;
       if (first) turnedTo = wanted;
-      turnedTo += Math.atan2(Math.sin(wanted - turnedTo), Math.cos(wanted - turnedTo)) * (current.home.choosing ? Math.min(1, dt * 6) : 1);
+      const off = Math.atan2(Math.sin(wanted - turnedTo), Math.cos(wanted - turnedTo));
+      if (current.home.choosing) swinging = true;
+      else if (Math.abs(off) < 0.05) swinging = false;
+      turnedTo += off * (swinging ? Math.min(1, dt * 6) : 1);
       const free = freeBehind(room, x, z, turnedTo);
       distance = first || free < distance ? free : distance + (free - distance) * Math.min(1, dt * config.home.camera.ease);
       placeRoomCamera(x, y, z, turnedTo, distance, eye);
       camera.position.set(eye.x, eye.y, eye.z);
       camera.lookAt(eye.tx, eye.ty, eye.tz);
       person.object.visible = Math.hypot(distance, eye.y - y - HEAD) > 0.75;
+      // A lamp that hangs between the camera and him is left out.
+      const { lamps } = built;
+      const [ax, az] = [x - eye.x, z - eye.z];
+      const length = ax * ax + az * az || 1;
+      for (let i = 0; i < lamps.length; i++) {
+        const { position } = lamps[i];
+        const t = Math.max(0, Math.min(1, ((position.x - eye.x) * ax + (position.z - eye.z) * az) / length));
+        // So is one that is so near the camera that it would fill the picture.
+        lamps[i].visible = Math.hypot(eye.x + ax * t - position.x, eye.z + az * t - position.z) > 0.55
+          && Math.hypot(position.x - eye.x, position.z - eye.z) > 1.8;
+      }
       const aspect = renderer.domElement.width / renderer.domElement.height;
       if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
       renderer.info.reset();
