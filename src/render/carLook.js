@@ -62,6 +62,7 @@ float band( float v, float from, float to ) {
 
 // After the color, the roughness, the metalness and the normal are known, before the light is counted.
 const FRAGMENT = `float carMatte = 0.0;
+float carBright = 0.0;
 int code = int( vLook + 0.5 ) - 1;
 if ( code >= 0 ) {
   int kind = code % ${PAINT_KINDS.length};
@@ -69,9 +70,16 @@ if ( code >= 0 ) {
   int tone = ( code / ${PAINT_KINDS.length * STRIPES.length} ) % ${STRIPE_COLORS.length};
   int tint = code / ${PAINT_KINDS.length * STRIPES.length * STRIPE_COLORS.length};
 #ifdef CAR_GLASS
-  if ( tint > 0 ) {
-    diffuseColor.rgb *= tint == 1 ? 0.22 : 0.02;
-    diffuseColor.a = tint == 1 ? 0.9 : 0.975;
+  // The glass of the car as it comes is dark already, so the two tints also change how it mirrors.
+  if ( tint == 1 ) {
+    // A smoky mirror film.
+    diffuseColor = vec4( 0.23, 0.29, 0.36, 0.97 );
+    metalnessFactor = 0.9;
+    roughnessFactor = 0.1;
+  } else if ( tint == 2 ) {
+    diffuseColor = vec4( 0.003, 0.003, 0.004, 0.99 );
+    metalnessFactor = 0.0;
+    carMatte = 1.0;
   }
 #else
   if ( vPaint > 0.5 ) {
@@ -83,20 +91,24 @@ if ( code >= 0 ) {
     }
     if ( kind == 1 ) {
       // Metallic: small flakes in the paint catch the light.
-      float flake = fract( sin( dot( floor( vAt.xyz * 180.0 ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 );
-      metalnessFactor = 0.82;
-      roughnessFactor = 0.3 + 0.16 * flake;
+      float flake = fract( sin( dot( floor( vAt.xyz * 140.0 ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 );
+      float grey = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( grey + 0.2 ), 0.16 ) * ( 0.75 + 0.6 * flake );
+      metalnessFactor = 0.9;
+      roughnessFactor = 0.24 + 0.2 * flake;
+      carBright = 1.0;
     } else if ( kind == 2 ) {
       metalnessFactor = 0.0;
       roughnessFactor = 0.82;
       carMatte = 1.0;
     } else if ( kind == 3 ) {
-      // Pearl: seen from the side, another color shines through.
+      // Pearl: seen from the side, a soft second color shines through.
       float side = 1.0 - abs( dot( normal, normalize( vViewPosition ) ) );
-      vec3 other = diffuseColor.brg * 0.55 + vec3( 0.16, 0.1, 0.34 );
-      diffuseColor.rgb = mix( diffuseColor.rgb * 0.85 + vec3( 0.06 ), other, smoothstep( 0.08, 0.75, side ) );
-      metalnessFactor = 0.45;
-      roughnessFactor = 0.22;
+      vec3 other = mix( diffuseColor.rgb, diffuseColor.gbr, 0.5 ) + vec3( 0.09, 0.05, 0.17 );
+      diffuseColor.rgb = mix( diffuseColor.rgb + vec3( 0.025 ), other, 0.65 * smoothstep( 0.2, 0.8, side ) );
+      metalnessFactor = 0.4;
+      roughnessFactor = 0.2;
+      carBright = 1.0;
     }
   }
 #endif
@@ -109,5 +121,7 @@ export function addCarLook(shader) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${HEAD}`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAGMENT}`)
-    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 1.0 - 0.7 * carMatte;\nreflectedLight.directSpecular *= 1.0 - 0.7 * carMatte;');
+    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= 1.0 - 0.7 * carMatte;\nreflectedLight.directSpecular *= 1.0 - 0.7 * carMatte;')
+    // Like the gold car: paint that mirrors the sun must not glow like a lamp on High.
+    .replace('#include <opaque_fragment>', 'outgoingLight = mix( outgoingLight, min( outgoingLight, vec3( 1.15 ) ), carBright );\n#include <opaque_fragment>');
 }
