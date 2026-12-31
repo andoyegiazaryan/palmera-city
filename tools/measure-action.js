@@ -3,27 +3,30 @@
 // node tools/measure-action.js        about a minute
 // node tools/measure-action.js calm   the same places and cars without the chase, to see what it adds
 // node tools/measure-action.js high   with the High level, also with calm
+// node tools/measure-action.js tuned  his own car with a look, the best engine and the best tires
 import { serve } from './serve.js';
 import { launch } from './browser.js';
 
 const calm = process.argv.includes('calm');
+const tuned = process.argv.includes('tuned');
 const level = process.argv.includes('high') ? 'high' : 'standard';
 const { server, url } = await serve();
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
 await page.goto(`${url}?test=1&quality=${level}&traffic=0&people=0&drones=0&police=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
-const result = await page.evaluate(async (calm) => {
+const result = await page.evaluate(async ([calm, tuned]) => {
   const { state, view, city, quality } = window.__game;
   const src = document.querySelector('script[src$="main.js"]').getAttribute('src');
   const { config } = await import(new URL(src.replace('main.js', 'config.js'), document.baseURI).href);
   const { chase } = config.quality[quality.level];
   const c = state.cars[0];
-  const copy = (more) => Object.assign(structuredClone(c), more);
+  const copy = (more) => Object.assign(structuredClone(c), { own: false, tune: null }, more);
   // Other cars of the largest types, as many as there is traffic during a chase.
   const others = ['limo', 'pickup', 'van', 'limo', 'pickup', 'van'].slice(0, chase.traffic).map((type, i) => copy({ type, paint: i + 1, role: 'parked' }));
   const police = calm ? [] : [0, 1, 2, 3].map((i) => copy({ type: 'police', paint: i === 3 ? 3 : 4, role: i === 3 ? 'wreck' : 'police', broken: i === 3 ? 'gun' : null }));
   state.cars.push(...others, ...police);
+  if (tuned) Object.assign(state.tuning.on, { paint: 1, stripes: 2, tint: 2, engine: 3, tires: 3 });
   const wait = () => new Promise((done) => { setTimeout(done, 30); });
   view.draw(state, 1, 10);
   while (Object.keys(view.fleet.ready).length < 5 || !view.drones.ready || Object.keys(view.gun.weapons).length < 3) { await wait(); view.draw(state, 1, 10); }
@@ -108,7 +111,7 @@ const result = await page.evaluate(async (calm) => {
     }
   });
   return { ...worst, textureMB: Math.round(memory / 1e6) };
-}, calm);
+}, [calm, tuned]);
 console.log(`${calm ? 'without the chase' : 'chase with 5 stars'}, ${level === 'high' ? 'High (the limits are for Standard)' : 'Standard'}`);
 for (const [name, w] of [['in the car', result.car], ['on foot', result.foot]]) {
   console.log(`${name.padEnd(10)}  draw calls ${w.calls} (limit 200) at ${w.at}`);

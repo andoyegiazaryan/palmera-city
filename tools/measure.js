@@ -1,10 +1,12 @@
 // Draw calls, triangles, texture memory and download size, compared with the iPhone 11 limits.
 // node tools/measure.js        all places
 // node tools/measure.js 0 2    first of two halves, to run both at the same time
+// tuned, at the end: his own car with a look, the best engine and the best tires
 import { serve } from './serve.js';
 import { launch } from './browser.js';
 
-const [part = 0, parts = 1] = process.argv.slice(2).map(Number);
+const tuned = process.argv.includes('tuned');
+const [part = 0, parts = 1] = process.argv.slice(2).filter((a) => a !== 'tuned').map(Number);
 const { server, url } = await serve();
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 896, height: 414 }, deviceScaleFactor: 2 });
@@ -19,12 +21,13 @@ page.on('response', (r) => {
 });
 await page.goto(`${url}?test=1&quality=standard&traffic=0&people=0`);
 await page.waitForFunction(() => window.__game?.view, null, { timeout: 45000 });
-const result = await page.evaluate(async ([part, parts]) => {
+const result = await page.evaluate(async ([part, parts, tuned]) => {
   const { state, view, city } = window.__game;
   const c = state.cars[0];
   // Five other cars of the four largest types stand in view, near and far.
-  const others = ['limo', 'pickup', 'van', 'limo', 'pickup'].map((type, i) => Object.assign(structuredClone(c), { type, paint: i + 1, role: 'parked' }));
+  const others = ['limo', 'pickup', 'van', 'limo', 'pickup'].map((type, i) => Object.assign(structuredClone(c), { type, paint: i + 1, role: 'parked', own: false, tune: null }));
   state.cars.push(...others);
+  if (tuned) Object.assign(state.tuning.on, { paint: 1, stripes: 2, tint: 2, engine: 3, tires: 3 });
   view.draw(state, 1, 10);
   while (Object.keys(view.fleet.ready).length < 4) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
   // Six people, three of them close.
@@ -91,7 +94,7 @@ const result = await page.evaluate(async ([part, parts]) => {
     }
   });
   return { ...worst, textureMB: Math.round(memory / 1e6), modelMB: Math.round(view.blocks.megabytes()) };
-}, [part, parts]);
+}, [part, parts, tuned]);
 console.log(`draw calls        ${result.calls} (limit 200) at ${result.at}`);
 console.log(`visible triangles ${result.visible} (limit 500000), at ${result.spot}; with the shadow pass ${result.withShadows}`);
 console.log(`texture memory    ${result.textureMB} MB (limit 200)`);
