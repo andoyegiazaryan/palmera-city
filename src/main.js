@@ -1,5 +1,6 @@
 import { config } from './config.js';
 import { createDownloads } from './download.js';
+import { readAim } from './data/aim.js';
 import { city } from './data/city.js';
 import { PEOPLE } from './data/people.js';
 import { reportError, watchErrors } from './errors.js';
@@ -11,6 +12,7 @@ import { createSound } from './render/sound.js';
 import { load, save } from './save.js';
 import { advance, createWorld } from './sim/world.js';
 import { createInput, createState } from './state.js';
+import { createAimUi } from './ui/aim.js';
 import { createControls } from './ui/controls.js';
 import { createDebugPanel } from './ui/debug.js';
 import { createHomeGuide } from './ui/homeGuide.js';
@@ -74,6 +76,8 @@ let lastTime = 0;
 let left = 0;
 let fps = 0;
 
+// Before the screens, so that they write the names of its buttons too.
+const aimUi = createAimUi({ chosen: readAim(load('aim')), onChoose: (aim) => save('aim', aim) });
 // Before the screens, so that they write its texts too. Reading it, he is not thrown into the game.
 const guide = createHomeGuide({
   onOpen: () => { wantsPlay = false; screens.waiting(false); },
@@ -122,6 +126,7 @@ function choosePerson(id) {
 function go(next) {
   screen = next;
   controls.release();
+  aimUi.close();
   lastTime = 0;
   if (next === 'playing') sound.start();
   else {

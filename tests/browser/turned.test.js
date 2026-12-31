@@ -399,7 +399,7 @@ test('on an iPhone 11 held upright nothing is under the notch or the home bar, a
       await page.tap('#hang-up');
       await page.tap('#pause');
       await on(page, 'paused');
-      await clear('pause', ['#pause-title', '#continue', '#paused .people button', '#paused .languages button', '#sound', '#quality button', '#map', '#version', '#credits-open'], true);
+      await clear('pause', ['#pause-title', '#aim-open', '#continue', '#paused .people button', '#paused .languages button', '#sound', '#quality button', '#map', '#version', '#credits-open'], true);
       await page.tap('#continue');
       await page.evaluate(() => { const { state } = window.__game; Object.assign(state.chaos, { stars: 0, points: 0 }); Object.assign(state.players[0], { driving: true }); state.freeColorUsed = true; });
       await park(page);
