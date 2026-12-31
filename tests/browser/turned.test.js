@@ -65,8 +65,9 @@ const cutTexts = () => [...document.querySelectorAll('button, h1, h2, p, #versio
   .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !el.closest('#guide, #credits'))
   .filter((el) => {
     const r = el.getBoundingClientRect();
-    return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || el.scrollWidth > el.clientWidth + 1;
-  }).map((el) => el.id || el.textContent);
+    // Sticking out counts for what holds words: a button with a picture may carry a mark over its edge.
+    return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || el.textContent.trim() && el.scrollWidth > el.clientWidth + 1;
+  }).map((el) => el.id || el.textContent || el.dataset.label);
 
 // Opened from its icon, upright on an iPhone, iOS lays out a root that is fixed to the edges shorter than the screen by
 // the status bar, and draws nothing below it. A computer cannot open a page from an icon and does not do this, so both
