@@ -223,7 +223,7 @@ export const config = {
   // turn: how far it goes straight before it turns. open: seconds for the door. prices: see data/tuning.js. A new
   // color is free the first time. Engine and tires have one price per level. room: the bay behind the door.
   garage: {
-    reach: { out: 8, along: 4 }, slow: 2, speed: 4, least: 1.6, turn: 3, inside: 4.3, open: 1.1, fov: 55,
+    reach: { out: 8, along: 4 }, slow: 2, speed: 4, least: 1.6, turn: 3, inside: 4.3, open: 1.1, fov: 64,
     prices: { color: 50, paint: 100, stripes: 75, tint: 50, engine: [200, 400, 800], tires: [150, 300, 600] },
     room: { width: 5, depth: 8, height: 2.8 },
   },

@@ -290,15 +290,17 @@ test('in the garage the colors, the check and the cross are hit', LIMIT, async (
     assert.equal(await pressed(), 0);
     await page.tap('#leave');
     await outside();
-    assert.equal(await page.evaluate(() => window.__game.state.color), null);
+    assert.equal(await page.evaluate(() => window.__game.state.tuning.own.color), 1);       // only the red that he has
     // Away and back again, and this time he buys.
     await page.evaluate(() => { const c = window.__game.state.cars[0]; Object.assign(c, { z: 20, vx: 0, vz: 0 }); c.prev.z = 20; });
     await until(page, () => !document.getElementById('exit').classList.contains('paint'));
     await enter();
     await page.tap('#colors button:nth-child(5)');
     await page.tap('#buy');
+    await until(page, () => window.__game.state.garage.bought === 1);
+    await page.tap('#buy');                                                     // nothing new: out
     await outside();
-    assert.ok(await page.evaluate(() => window.__game.state.color !== null));
+    assert.equal(await page.evaluate(() => window.__game.state.tuning.on.color), 4);
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
@@ -411,7 +413,7 @@ test('on an iPhone 11 held upright nothing is under the notch or the home bar, a
       await page.tap('#colors button:nth-child(3)');
       await until(page, () => document.querySelector('#price b').textContent === '50');
       await page.waitForTimeout(400);
-      await clear('the garage', ['#colors button', '#leave', '#buy', '#price', '#pause', '#minimap', '#coins'], true);
+      await clear('the garage', ['#parts button', '#colors button', '#leave', '#buy', '#price', '#pause', '#minimap', '#coins'], true);
       assert.deepEqual(errors, []);
     } finally { await close(); }
   }

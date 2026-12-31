@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { config } from '../../src/config.js';
 import { openReady } from './helpers.js';
 
 async function ready(quality = 'standard') {
@@ -14,7 +15,7 @@ async function ready(quality = 'standard') {
 // Drives one lap on the ring road, and then through the streets at top speed for some minutes, turning at
 // random crossings. Notes every
 // place where a block was missing. time: milliseconds for building per picture. Runs in the page.
-const tour = ({ minutes, fps, time, level: name }) => {
+const tour = ({ minutes, fps, time, level: name, speed }) => {
   // The same place with everything loaded, to compare memory before and after.
   const settled = () => {
     const spot = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -46,22 +47,22 @@ const tour = ({ minutes, fps, time, level: name }) => {
   let changes = 0;
   let left = 120;
   const { points, length } = city.ring;
-  const lap = Math.floor((length / 30) * fps);
+  const lap = Math.floor((length / speed) * fps);
   let at = 0;
   // The first minute shows every kind of model once.
   for (let i = -60 * fps; i < minutes * 60 * fps + lap; i++) {
     if (i === 0) { before = settled(); blocks.settle(place, level); missing = []; memory = []; longest = 0; }
     if (i >= 0 && i < lap) {
-      while (at < points.length - 2 && points[at + 1].s <= (i * 30) / fps) at++;
+      while (at < points.length - 2 && points[at + 1].s <= (i * speed) / fps) at++;
       const [p, q] = [points[at], points[at + 1]];
       const l = Math.hypot(q.x - p.x, q.z - p.z);
       Object.assign(place, { x: p.x, z: p.z, dx: (q.x - p.x) / l, dz: (q.z - p.z) / l });
       if (i === 0) blocks.settle(place, level);
     } else {
       if (i === lap) { Object.assign(place, { x: 0, z: 0, dx: 1, dz: 0 }); left = 120; blocks.settle(place, level); }
-      place.x += (place.dx * 30) / fps;
-      place.z += (place.dz * 30) / fps;
-      left -= 30 / fps;
+      place.x += (place.dx * speed) / fps;
+      place.z += (place.dz * speed) / fps;
+      left -= speed / fps;
     }
     if (left <= 0) {
       place.x = Math.round(place.x / 120) * 120;
@@ -79,7 +80,7 @@ const tour = ({ minutes, fps, time, level: name }) => {
       if (d < level.load * 0.7 && !blocks.ready(p.id, 'base')) missing.push(`${p.id} at ${d.toFixed(0)} m, second ${(i / fps).toFixed(0)}`);
     }
     if (i % (fps / 2) === 0) {
-      // A real picture every 15 m, so everything really goes to the graphics chip. After more than
+      // A real picture every half second, at most 18 m apart, so everything really goes to the graphics chip. After more than
       // 30 m the game would load everything at once, and hide a missing block.
       Object.assign(state.cars[0], { x: place.x, z: place.z, heading: Math.atan2(place.dx, place.dz) });
       view.draw(state, 1, 0.03);
@@ -89,13 +90,16 @@ const tour = ({ minutes, fps, time, level: name }) => {
   return { missing: missing.slice(0, 8), count: missing.length, longest, changes, memory, before, after: settled() };
 };
 
+// The fastest that anybody can be: his own car with the best engine, see sim/tuning.js.
+const TOP = config.car.topSpeed * config.tune.engine.topSpeed.at(-1);
+
 describe('blocks', { concurrency: 3 }, () => {
   // A phone is slower than this computer, so here the loader only gets a part of its time.
   for (const [level, fps, time] of [['standard', 30, 2], ['high', 60, 1.5]]) {
     test(`5 minutes at top speed: no block is missing nearby, also on the ring road, and memory does not grow (${level})`, async () => {
       const { page, errors, close } = await ready(level);
       try {
-        const { missing, count, longest, changes, memory, before, after } = await page.evaluate(tour, { minutes: 5, fps, time, level });
+        const { missing, count, longest, changes, memory, before, after } = await page.evaluate(tour, { minutes: 5, fps, time, level, speed: TOP });
         const most = (list, key) => Math.max(...list.map((m) => m[key]));
         console.log(`${level}: ${changes} stages loaded, longest step ${longest} ms, up to ${most(memory, 'megabytes')} MB and ${most(memory, 'models')} models`);
         assert.deepEqual(missing, [], `${count} times`);

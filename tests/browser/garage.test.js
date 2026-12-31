@@ -9,7 +9,7 @@ const KEY = 'palmera-city.progress';
 const SIZES = [
   { width: 896, height: 414, lang: 'en', notch: ':root{--left:48px;--right:48px;--bottom:21px}' },
   { width: 667, height: 375, lang: 'ru' },
-  { width: 800, height: 360, lang: 'hy' },
+  { width: 640, height: 360, lang: 'hy' },
 ];
 const RED = 0, ORANGE = 1, BLUE = 4;                       // the circles
 const LIMIT = { timeout: 240000 };                         // for one test: nothing in the page waits for ever
@@ -19,7 +19,7 @@ const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(k
 const state = (page) => page.evaluate(() => {
   const { state: s } = window.__game;
   const car = s.cars[s.players[0].car];
-  return { coins: s.coins, color: s.color, free: s.freeColorUsed, paint: car.paint, x: car.x, z: car.z, ghost: car.ghost, phase: s.garage.phase, door: s.garage.door, actions: s.players[0].driving };
+  return { coins: s.coins, color: s.tuning.on.color, free: s.freeColorUsed, paint: car.paint, x: car.x, z: car.z, ghost: car.ghost, phase: s.garage.phase, door: s.garage.door, actions: s.players[0].driving };
 });
 
 async function play(page, coins) {
@@ -47,6 +47,15 @@ async function enter(page) {
   await page.waitForSelector('#buy');
 }
 const pick = (page, i) => page.tap(`#colors button:nth-child(${i + 1})`);
+// The check buys, and the car wears it. A second one, with nothing new, drives out.
+const PARTS = ['color', 'paint', 'stripes', 'tint', 'engine', 'tires'];
+const openPart = (page, part) => page.tap(`#parts button:nth-child(${PARTS.indexOf(part) + 1})`);
+const choice = (page, part, i) => page.tap(`#choices [data-part="${part}"] .row:first-child button:nth-child(${i + 1})`);
+async function buy(page) {
+  const bought = await page.evaluate(() => window.__game.state.garage.bought);
+  await page.tap('#buy');
+  await until(page, (n) => window.__game.state.garage.bought === n + 1, bought);
+}
 // What the check and the cross bring him to: outside, the door closed, driving again.
 const outside = (page) => until(page, () => window.__game.state.garage.phase === 'off' && !document.body.classList.contains('in-garage'));
 const shown = (page, selector) => page.isVisible(selector);
@@ -89,13 +98,17 @@ test('he drives to the door, gets a color for nothing, and has it at the next st
     const inside = await state(page);
     assert.ok(inside.x < -17 && Math.abs(inside.z - 61) < 0.2, `inside: ${inside.x} ${inside.z}`);
     assert.equal(await page.locator('.pedal:visible').count(), 0);
-    assert.equal(await page.locator('#colors button:visible').count(), 8);
-    assert.equal(await price(page), '0');
+    assert.equal(await page.locator('#colors button:visible').count(), 16);
+    assert.equal(await page.locator('#parts button:visible').count(), 6);
+    assert.equal(await shown(page, '#price .tick'), true);                    // what he has is his
     await pick(page, BLUE);
+    await until(page, () => document.querySelector('#price b').textContent === '0');
     await until(page, () => document.querySelector('#colors button:nth-child(5)').getAttribute('aria-pressed') === 'true');
     const blue = (await state(page)).paint;
     assert.notEqual(blue, before.paint);
     await page.screenshot({ path: `${SHOTS}garage.png` });
+    await buy(page);
+    assert.equal(await page.evaluate(() => window.__game.state.garage.phase), 'choose');     // he stays for more
     await page.tap('#buy');
     await outside(page);
     const after = await state(page);
@@ -107,7 +120,8 @@ test('he drives to the door, gets a color for nothing, and has it at the next st
     await play(page);
     await park(page);
     await enter(page);
-    assert.equal(await price(page), '50');                                    // the free color is used
+    await pick(page, ORANGE);
+    await until(page, () => document.querySelector('#price b').textContent === '50');     // the free color is used
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
@@ -121,8 +135,11 @@ test('the next color costs 50 once, however often the check is tapped, and too f
     await enter(page);
     await pick(page, ORANGE);
     await until(page, () => document.querySelector('#price b').textContent === '50' && !document.getElementById('buy').classList.contains('off'));
-    // Four taps in one go, faster than the game can answer.
+    // Four taps in one go, faster than the game can answer: they are one.
     await page.evaluate(() => { for (let i = 0; i < 4; i++) document.getElementById('buy').click(); });
+    await until(page, () => window.__game.state.garage.bought === 1);
+    await page.waitForTimeout(200);
+    await page.tap('#buy');
     await outside(page);
     const after = await state(page);
     assert.deepEqual([after.coins, after.color], [20, ORANGE]);
@@ -141,13 +158,16 @@ test('the next color costs 50 once, however often the check is tapped, and too f
     await outside(page);
     const left = await state(page);
     assert.deepEqual([left.coins, left.color, left.paint], [20, ORANGE, after.paint]);
-    // The color that he has costs nothing.
+    // What he has bought is his: red and orange are free, both ways.
     await enter(page);
+    await pick(page, RED);
+    await until(page, () => !document.getElementById('buy').classList.contains('off'));
+    await buy(page);
     await pick(page, ORANGE);
-    await until(page, () => document.querySelector('#price b').textContent === '0' && !document.getElementById('buy').classList.contains('off'));
-    await page.tap('#buy');
+    await buy(page);
+    await page.tap('#leave');
     await outside(page);
-    assert.equal((await state(page)).coins, 20);
+    assert.deepEqual([(await state(page)).coins, (await state(page)).color], [20, ORANGE]);
     assert.deepEqual(errors, []);
   } finally { await close(); }
 });
@@ -181,7 +201,7 @@ test('pause, another app and a new load while he is in the garage do not lock hi
     // The phone throws the page away before he has bought: outside again, his coins and his red car.
     await page.reload();
     const fresh = await state(page);
-    assert.deepEqual([fresh.phase, fresh.color, fresh.free, fresh.ghost], ['off', null, false, false]);
+    assert.deepEqual([fresh.phase, fresh.color, fresh.free, fresh.ghost], ['off', 0, false, false]);
     assert.equal(fresh.coins, 90);
     // And right after he has bought, before the car is out: the color is kept, taken once.
     await play(page);
@@ -237,36 +257,43 @@ for (const size of SIZES) {
       await enter(page);
       await pick(page, RED + 2);
       await until(page, () => document.querySelector('#price b').textContent === '50');
+      // All its labels are in his language.
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll('#garage button')].filter((b) => !b.getAttribute('aria-label')).length), 0);
       // The chosen circle stands a little higher, so wait until it has got there.
       await page.waitForTimeout(400);
-      const boxes = await page.evaluate(() => {
-        const style = getComputedStyle(document.documentElement);
-        const probe = document.createElement('div');
-        document.body.append(probe);
-        const px = (name) => { probe.style.cssText = `position:fixed;width:var(${name})`; return probe.getBoundingClientRect().width; };
-        const safe = { left: px('--left'), right: px('--right'), top: px('--top'), bottom: px('--bottom') };
-        probe.remove();
-        const of = (el) => { const r = el.getBoundingClientRect(); return { id: el.id || el.getAttribute('aria-label'), x: r.left, y: r.top, w: r.width, h: r.height }; };
-        return { safe, list: [...document.querySelectorAll('#colors button, #leave, #buy, #price, #pause, #minimap, #coins')].map(of), family: style.fontFamily };
-      });
-      assert.equal(boxes.list.length, 14);
-      for (const b of boxes.list) {
-        assert.ok(b.x >= boxes.safe.left - 0.5 && b.x + b.w <= size.width - boxes.safe.right + 0.5, `${b.id} at ${b.x} + ${b.w}, sides ${boxes.safe.left}`);
-        assert.ok(b.y >= boxes.safe.top - 0.5 && b.y + b.h <= size.height - boxes.safe.bottom + 0.5, `${b.id} at ${b.y} + ${b.h}`);
-        if (!['price', 'pause', 'minimap', 'coins'].includes(b.id)) assert.ok(b.w >= 63.5 && b.h >= 63.5, `${b.id} is ${b.w} x ${b.h}`);
-      }
-      for (const [i, a] of boxes.list.entries()) {
-        for (const b of boxes.list.slice(i + 1)) {
-          assert.ok(a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5, `${a.id} lies on ${b.id}`);
+      // Every icon with its own choices.
+      for (const part of PARTS) {
+        await openPart(page, part);
+        await until(page, (p) => document.querySelector(`#choices [data-part="${p}"]`).classList.contains('on'), part);
+        await page.waitForTimeout(150);
+        const boxes = await page.evaluate(() => {
+          const style = getComputedStyle(document.documentElement);
+          const probe = document.createElement('div');
+          document.body.append(probe);
+          const px = (name) => { probe.style.cssText = `position:fixed;width:var(${name})`; return probe.getBoundingClientRect().width; };
+          const safe = { left: px('--left'), right: px('--right'), top: px('--top'), bottom: px('--bottom') };
+          probe.remove();
+          const of = (el) => { const r = el.getBoundingClientRect(); return { id: el.id || el.getAttribute('aria-label'), big: ['leave', 'buy'].includes(el.id), x: r.left, y: r.top, w: r.width, h: r.height }; };
+          const list = [...document.querySelectorAll('#parts button, #choices .on button, #leave, #buy, #price, #pause, #minimap, #coins')];
+          return { safe, list: list.map(of) };
+        });
+        assert.ok(boxes.list.length >= 6 + 3 + 6, `${part}: ${boxes.list.length}`);
+        for (const b of boxes.list) {
+          assert.ok(b.x >= boxes.safe.left - 0.5 && b.x + b.w <= size.width - boxes.safe.right + 0.5, `${part}: ${b.id} at ${b.x} + ${b.w}`);
+          assert.ok(b.y >= boxes.safe.top - 0.5 && b.y + b.h <= size.height - boxes.safe.bottom + 0.5, `${part}: ${b.id} at ${b.y} + ${b.h}`);
+          if (!['price', 'pause', 'minimap', 'coins'].includes(b.id)) assert.ok(b.w >= (b.big ? 75.5 : 47.5) && b.h >= (b.big ? 75.5 : 47.5), `${part}: ${b.id} is ${b.w} x ${b.h}`);
         }
-      }
-      // A touch in the middle of each reaches it.
-      for (const selector of ['#leave', '#buy', '#colors button:nth-child(1)', '#colors button:nth-child(8)']) {
-        assert.ok(await page.evaluate((s) => {
-          const el = document.querySelector(s);
+        for (const [i, a] of boxes.list.entries()) {
+          for (const b of boxes.list.slice(i + 1)) {
+            assert.ok(a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5 || a.y + a.h <= b.y + 0.5 || b.y + b.h <= a.y + 0.5, `${part}: ${a.id} lies on ${b.id}`);
+          }
+        }
+        // A touch in the middle of each reaches it.
+        const missed = await page.evaluate(() => [...document.querySelectorAll('#parts button, #choices .on button, #leave, #buy')].filter((el) => {
           const r = el.getBoundingClientRect();
-          return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-        }, selector), selector);
+          return !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        }).map((el) => el.getAttribute('aria-label')));
+        assert.deepEqual(missed, [], part);
       }
       await page.screenshot({ path: `${SHOTS}garage-${size.width}.png` });
       assert.deepEqual(errors, []);
