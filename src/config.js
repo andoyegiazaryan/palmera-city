@@ -263,7 +263,7 @@ export const config = {
   // freed from far on. camera: inside, distance behind him, height, and how it behaves in a corner.
   home: {
     price: { beach: 300 },
-    reach: { out: 3.4, along: 1.6 }, step: 3, spot: 0.7, fade: 0.4, sleep: 2.4, load: 60, far: 150,
+    reach: { out: 3.4, along: 1.6 }, step: 3, spot: 0.7, fade: 0.4, sleep: 2.4, load: 60, after: 5, far: 150,
     camera: { distance: 2.2, height: 2.3, look: 1.15, ahead: 0.9, space: 0.2, close: 1.2, high: 2.55, fov: 70, ease: 6 },
   },
 

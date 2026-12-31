@@ -186,6 +186,7 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     box(frame, slide.from - 0.1, 2.51, 0.11, slide.to + 0.6, 2.54, 0.14, METAL);
     box(frame, pane.from - 0.55, 2.51, 0.11, pane.to + 0.55, 2.54, 0.14, METAL);
 
+    for (const texture of [...Object.values(files.floor), ...Object.values(files.cloth), files.view]) keep(texture);
     const floorMaterial = keep(new THREE.MeshStandardMaterial({ map: files.floor.color, normalMap: files.floor.normal, roughnessMap: files.floor.data, aoMap: files.floor.data, vertexColors: true, metalness: 0 }));
     const clothMaterial = keep(new THREE.MeshStandardMaterial({ normalMap: files.cloth.normal, roughnessMap: files.cloth.data, vertexColors: true, metalness: 0, side: THREE.DoubleSide }));
     const glassMaterial = keep(new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }));
@@ -304,13 +305,15 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     }
   }
 
-  // Loads the rooms of a home that he comes near, and frees them when he has gone far.
+  // Loads the rooms of a home that he comes near, and frees them when he has gone far. Not before he has played for a
+  // moment, unless he is on foot: a game that starts at his home loads no more than any other before he drives.
   function look(x, z) {
-    const { load: near, far } = config.home;
+    const { load: near, far, after } = config.home;
+    const wanted = state.time >= after || !state.players[0].driving;
     for (let i = 0; i < HOMES.length; i++) {
       const { door, rooms: id } = HOMES[i];
       const d = Math.hypot(x - door.x, z - door.z);
-      if (d < near && !rooms[id] && state.time >= again) load(ROOMS[id]);
+      if (d < near && wanted && !rooms[id] && state.time >= again) load(ROOMS[id]);
       else if (d > far && rooms[id]?.scene && !atHome(state)) {
         rooms[id].dispose();
         rooms[id] = null;
