@@ -9,7 +9,7 @@ import { createTuning } from '../../src/sim/tuning.js';
 import { createState } from '../../src/state.js';
 
 const stock = () => { const { on, own } = createTuning(); return { on, own }; };
-const start = { newer: false, coins: 0, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: false, car: stock() };
+const start = { newer: false, coins: 0, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: false, car: stock(), homes: [], bed: null };
 // His car with this color, red and that one his.
 function painted(color) {
   const car = stock();
@@ -17,7 +17,7 @@ function painted(color) {
   car.own.color |= 1 << color;
   return car;
 }
-const full = { v: VERSION, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, cars: { sports: painted(3) } };
+const full = { v: VERSION, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, cars: { sports: painted(3) }, homes: [], bed: null };
 const old = { v: 1, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true };
 // What he does in the garage: pays and puts it on.
 function bought(state, part, choice, price = 0) {
@@ -51,11 +51,11 @@ function open(s) {
 
 describe('reading a save', () => {
   test('a good save comes back as it was', () => {
-    assert.deepEqual(readProgress(full), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3) });
+    assert.deepEqual(readProgress(full), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3), homes: [], bed: null });
   });
 
   test('a save of version 1 keeps coins, color, free color, secrets and first fight', () => {
-    assert.deepEqual(readProgress(old), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3) });
+    assert.deepEqual(readProgress(old), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3), homes: [], bed: null });
     const s = shelf(old);
     const game = open(s);
     assert.deepEqual([game.state.coins, game.state.cars[0].paint, game.state.freeColorUsed, game.state.fight.before], [250, GARAGE[3], true, true]);
@@ -125,7 +125,7 @@ describe('keeping it', () => {
     game.state.fight.lost = 1;
     game.store.changed();
     game.later();
-    assert.deepEqual(game.saved(), { v: VERSION, coins: 42, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: true, cars: { sports: stock() } });
+    assert.deepEqual(game.saved(), { v: VERSION, coins: 42, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: true, cars: { sports: stock() }, homes: [], bed: null });
     const next = open(s);
     assert.equal(next.state.coins, 42);
     assert.equal(next.state.fight.before, true);

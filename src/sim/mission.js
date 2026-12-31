@@ -89,7 +89,7 @@ export function offerPizza(state, world) {
   const m = state.mission;
   const player = state.players[0];
   if (!player.driving) lookForCar(state, player);       // a car of the traffic may have come or gone
-  m.ready = m.phase === 'off' && state.garage.phase === 'off' && player.action !== 'enter' && atShop(state, world);
+  m.ready = m.phase === 'off' && state.garage.phase === 'off' && state.home.phase === 'off' && player.action !== 'enter' && atShop(state, world);
 }
 
 // Called before the player moves: at the shop it takes over the button.

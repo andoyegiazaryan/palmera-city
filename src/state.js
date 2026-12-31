@@ -5,6 +5,7 @@ import { createCheats } from './sim/cheats.js';
 import { createCombat } from './sim/combat.js';
 import { createFight } from './sim/thief.js';
 import { createGarage } from './sim/garage.js';
+import { createHome } from './sim/home.js';
 import { createMission } from './sim/mission.js';
 import { createPolice } from './sim/police.js';
 import { createGolden } from './sim/secrets.js';
@@ -102,7 +103,8 @@ export function createState(city) {
     freeColorUsed: false,
     secrets: [false, false, false],          // golden car, roof, tunnel: found. Kept like the coins
     found: 0,                // how many were found in this game, for the sound and the text
-    hideout: null,           // 'roof' or 'tunnel' while he is there, see sim/world.js
+    hideout: null,           // 'roof', 'tunnel' or 'home' while he is there, see sim/secrets.js
+    home: createHome(),      // the homes that he bought, see sim/home.js
     garage: createGarage(),
     cheats: createCheats(),
     mission: createMission(),
@@ -123,5 +125,5 @@ export function createState(city) {
 
 // jumps, actions, turned, fires and swaps only ever grow. So a very short tap is never lost, and nothing gets stuck.
 // cars, types and people: how many the quality level allows. models, looks and weapons: what is loaded, or null for all.
-// police: how many police cars may drive, 0 until their model is loaded.
-export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, horn: false, honks: 0, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0, policeDrones: 0, thieves: 0, most: 99, pick: -1, picks: 0, part: 0, parts: 0, tone: 0, tones: 0, buys: 0, leaves: 0 });
+// police: how many police cars may drive, 0 until their model is loaded. rooms: of the homes, what is loaded.
+export const createInput = () => ({ cars: 0, types: 0, people: 0, models: null, looks: null, weapons: null, steer: 0, gas: false, brake: false, horn: false, honks: 0, moveX: 0, moveY: 0, jumps: 0, actions: 0, turned: 0, fire: false, fires: 0, swaps: 0, drones: 0, police: 0, policeDrones: 0, thieves: 0, most: 99, pick: -1, picks: 0, part: 0, parts: 0, tone: 0, tones: 0, buys: 0, leaves: 0, rooms: null });

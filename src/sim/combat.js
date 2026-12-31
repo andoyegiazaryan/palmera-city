@@ -157,7 +157,7 @@ function aimAndFire(state, player, input, world, dt) {
   player.fires = input.fires;
   player.wait = Math.max(0, player.wait - dt);
   // Next to a thief, after a fight while the other one is still near, or down, the button does not shoot.
-  if (player.driving || player.fist || player.peace || player.down >= 0) {
+  if (player.driving || player.fist || player.peace || player.down >= 0 || state.hideout === 'home') {
     player.target = -1; player.aiming = 0; player.asked = false;
     player.stale = input.fire;
     return;

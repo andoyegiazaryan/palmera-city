@@ -71,7 +71,8 @@ export function bumped(state, a, b, va, vb) {
 }
 
 function policeNear(state) {
-  if (state.hideout) return false;              // on the roof or in the tunnel nobody knows where he is
+  // On the roof, in the tunnel or at home nobody knows where he is, unless they saw him go into his home.
+  if (state.hideout && !(state.hideout === 'home' && state.home.seen)) return false;
   const body = bodyOf(state, state.players[0]);
   const { units } = state.police;
   for (let i = 0; i < units.length; i++) {

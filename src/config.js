@@ -257,6 +257,16 @@ export const config = {
     giant: { size: 2, tall: 4.6, seconds: 0.5, weight: 3, camera: { distance: 3.5, height: 2.4, rise: 0.45 }, pitch: 0.65 },
   },
 
+  // A home, see sim/home.js. reach: the action button shows within this far out from the door and to its side.
+  // step: how far out he stands when he leaves. spot: how near to the door, bed or wardrobe inside. fade: seconds
+  // of the dark when he goes in or out; sleep: of a night. load: the rooms load this near to the door and are
+  // freed from far on. camera: inside, distance behind him, height, and how it behaves in a corner.
+  home: {
+    price: { beach: 300 },
+    reach: { out: 2.2, along: 1.6 }, step: 1.6, spot: 0.7, fade: 0.4, sleep: 2.4, load: 60, far: 150,
+    camera: { distance: 2.2, height: 2.3, look: 1.15, ahead: 0.9, space: 0.2, close: 1.2, high: 2.55, fov: 70, ease: 6 },
+  },
+
   // The pizza, see sim/mission.js. time: seconds to deliver, the last tick seconds are counted aloud. shop: where
   // he gets one: along the house front to both sides, and out from it; a car must be slower than slow. arrive: how
   // near to the person, by car (slower than slow) or on foot. look: the arrow shows where the way is this far ahead;

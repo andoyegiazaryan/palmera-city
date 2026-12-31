@@ -4,6 +4,7 @@ import { stepCaught, stepChaos } from './chaos.js';
 import { offerHop, stepCheats } from './cheats.js';
 import { stepCoins } from './coins.js';
 import { stepGarage, stepOwnCar } from './garage.js';
+import { offerHome, stepHome } from './home.js';
 import { offerPizza, stepMission } from './mission.js';
 import { createRoute } from './route.js';
 import { PIER, onPier } from '../data/landmarks.js';
@@ -217,9 +218,10 @@ function pedalsOf(state, car, input, world, dt) {
 
 export function stepWorld(state, input, world, dt) {
   state.time += dt;
-  state.hideout = where(state, world);                   // first: police, drones and the thief ask for it
   if (state.chaos.held) input = Object.assign(still, input, { moveX: 0, moveY: 0, gas: false, brake: false, fire: false });
   input = stillDown(state, input);
+  input = stepHome(state, input, world, dt);            // the button at a door and in the rooms
+  state.hideout = where(state, world);                   // before them: police, drones and the thief ask for it
   stepGarage(state, input, world, dt);                  // before the players: it takes over the button
   stepMission(state, input, world, dt);                 // the same at the pizza shop
   stepCheats(state, world, dt);
@@ -242,6 +244,7 @@ export function stepWorld(state, input, world, dt) {
   stepCaught(state, world, dt);
   offerPizza(state, world);                             // last: it looks at where everybody is now
   offerHop(state);                                      // after it: the pizza comes before the jump
+  offerHome(state);                                     // the same button: at a door and in the rooms
 }
 
 // Runs whole steps for the time that passed. Returns the time that is left over.

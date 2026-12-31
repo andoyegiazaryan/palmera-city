@@ -192,7 +192,7 @@ test('a broken save: the game starts with no coins and writes a good one', async
 });
 
 test('a save of a later version is shown and left as it is', async () => {
-  const text = '{"v":4,"coins":7,"pets":["cat"]}';
+  const text = '{"v":5,"coins":7,"pets":["cat"]}';
   const { page, errors, close } = await open({ query: QUIET, init: withSave(text) });
   try {
     await play(page);

@@ -3,6 +3,7 @@
 import { config } from '../config.js';
 import { bodyOf } from '../state.js';
 import { earn } from './coins.js';
+import { atHome } from './home.js';
 import { hidden } from './sight.js';
 
 // The order in the saved game and in the pause menu.
@@ -19,6 +20,7 @@ export function createGolden(make, home) {
 
 // Where he hides now, or null. Asked at the start of a step: police, drones and the thief look at it.
 export function where(state, world) {
+  if (atHome(state)) return 'home';
   return world.hideout(bodyOf(state, state.players[0]));
 }
 

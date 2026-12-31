@@ -4,6 +4,7 @@
 // a color, and drives out at once.
 import { config } from '../config.js';
 import { GARAGE } from '../data/cars.js';
+import { homeOf } from '../data/homes.js';
 import { CHOICES, PARTS, STRIPE_COLORS } from '../data/tuning.js';
 import { canHave, createTuning, owns, priceOfChoice } from './tuning.js';
 import { bodyOf } from '../state.js';
@@ -291,8 +292,8 @@ export function park(car, spot, world) {
 }
 
 // A place beside the garage where no other car stands.
-export function freeSpot(state, world, car) {
-  return world.ownSpots?.find((spot) => state.cars.every((other) => other === car || !other.on || Math.hypot(other.x - spot.x, other.z - spot.z) > typeOf(car).length + 1));
+export function freeSpot(state, world, car, spots = world.ownSpots) {
+  return spots?.find((spot) => state.cars.every((other) => other === car || !other.on || Math.hypot(other.x - spot.x, other.z - spot.z) > typeOf(car).length + 1));
 }
 
 // He must not lose what he paid for: when he has left his car far away and does not see it, it comes back.
@@ -300,11 +301,13 @@ export function stepOwnCar(state, world) {
   const car = state.cars[0];
   if (!car.own || car.ghost || car.air || !world.ownSpots) return;
   const { away, moved } = config.tune;
-  if (world.ownSpots.some((spot) => Math.hypot(car.x - spot.x, car.z - spot.z) <= moved)) return;
+  // Beside his home when he has slept in one, beside the garage until then.
+  const spots = homeOf(state.home.bed)?.cars ?? world.ownSpots;
+  if (spots.some((spot) => Math.hypot(car.x - spot.x, car.z - spot.z) <= moved)) return;
   if (state.players.some((p) => p.driving && state.cars[p.car] === car)) return;
   const body = bodyOf(state, state.players[0]);
   if (Math.hypot(car.x - body.x, car.z - body.z) < away) return;
-  const spot = freeSpot(state, world, car);
+  const spot = freeSpot(state, world, car, spots);
   if (!spot || Math.hypot(spot.x - body.x, spot.z - body.z) < config.secrets.golden.away) return;
   if (!hidden(state, world, car.x, car.z) || !hidden(state, world, spot.x, spot.z)) return;
   park(car, spot, world);

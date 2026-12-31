@@ -1,14 +1,16 @@
 // What is kept from one start of the game to the next, and how a saved copy is read. No storage here, see
 // progressStore.js. Every value is checked alone, so one bad value does not throw away the rest.
 import { config } from '../config.js';
+import { HOMES } from '../data/homes.js';
 import { CHOICES, LEVELS, OWN_TYPES, PARTS, STRIPE_COLORS } from '../data/tuning.js';
 import { allOf, createTuning, owns } from './tuning.js';
 
-// 3: wheels, wing and horn. A game of an earlier version must not write over them.
-export const VERSION = 3;
+// 4: the homes that he bought, and in which one he sleeps. A game of an earlier version must not write over them.
+export const VERSION = 4;
 
 const isCoins = (v) => Number.isInteger(v) && v >= 0 && v <= config.coins.most;
 const isChoice = (v, count) => Number.isInteger(v) && v >= 0 && v < count;
+const strings = (v) => (Array.isArray(v) ? v.filter((s) => typeof s === 'string') : []);
 
 // His own car of one type. color: from a save of version 1, which had only that.
 function readCar(saved, color) {
@@ -31,10 +33,12 @@ function readCar(saved, color) {
 // saved: what came out of the storage, or anything else. newer: a later game wrote it, so it must stay as it is.
 // secrets: golden car, roof, tunnel, see sim/secrets.js. color: of his own car, or null when he never had another
 // one; it is also in car, and kept here for windows that still run version 1.
+// homes: the ids that this game knows. bed: the home where the next start is, or null.
 export function readProgress(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
   const color = isChoice(s.color, CHOICES.color) ? s.color : null;
   const car = readCar(s.cars?.[OWN_TYPES[0]], color);
+  const homes = HOMES.map((home) => home.id).filter((id) => strings(s.homes).includes(id));
   return {
     newer: typeof s.v === 'number' && s.v > VERSION,
     coins: isCoins(s.coins) ? s.coins : 0,
@@ -43,18 +47,22 @@ export function readProgress(saved) {
     secrets: [0, 1, 2].map((i) => Array.isArray(s.secrets) && s.secrets[i] === true),
     firstFight: s.firstFight === true,
     car,
+    homes,
+    bed: homes.includes(s.bed) ? s.bed : null,
   };
 }
 
 // What to write. Another window of the game may have written meanwhile, so only what this one earned or lost
 // since it last looked is added to the saved coins. synced: the coins at that last look. The same for his car:
 // a choice is written only when this window changed it (changed), and what either window bought is his. bought:
-// what this window paid for since then. What the other one had paid for already is given back.
-export function mergeProgress(saved, { coins, synced, firstFight, freeColorUsed = false, secrets = [], car = createTuning(), changed = [], bought = [] }) {
+// what this window paid for since then. What the other one had paid for already is given back. homes and paid: the
+// same for homes. bed: only when this window has slept since then.
+export function mergeProgress(saved, { coins, synced, firstFight, freeColorUsed = false, secrets = [], car = createTuning(), changed = [], bought = [], homes = [], paid = [], bed }) {
   const old = readProgress(saved);
   const base = isCoins(saved?.coins) ? saved.coins : synced;
   let back = 0;
-  for (const paid of bought) if (owns(old.car, paid.part, paid.choice)) back += paid.price;
+  for (const one of bought) if (owns(old.car, one.part, one.choice)) back += one.price;
+  for (const one of paid) if (strings(saved?.homes).includes(one.id)) back += one.price;
   const next = old.car;
   for (const part of PARTS) next.own[part] |= car.own[part];
   // With nothing in the storage, what this window knows is all there is.
@@ -67,7 +75,9 @@ export function mergeProgress(saved, { coins, synced, firstFight, freeColorUsed 
     freeColorUsed: old.freeColorUsed || freeColorUsed,
     secrets: old.secrets.map((found, i) => found || secrets[i] === true),
     firstFight: old.firstFight || firstFight,
-    // Cars of types that this game does not know stay as they are.
+    // Cars of types that this game does not know stay as they are, and so do homes.
     cars: { ...saved?.cars, [OWN_TYPES[0]]: next },
+    homes: [...new Set([...strings(saved?.homes), ...homes])],
+    bed: bed ?? (typeof saved?.bed === 'string' ? saved.bed : null),
   };
 }

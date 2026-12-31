@@ -27,7 +27,7 @@ export function stepPlayer(state, player, input, world, dt) {
 }
 
 // Dragging turns the camera. After 2 seconds without dragging it moves back behind the player.
-function turnCamera(player, input, dt) {
+export function turnCamera(player, input, dt) {
   const c = config.look;
   const drag = (input.turned - player.turned) * c.perPixel;
   player.turned = input.turned;

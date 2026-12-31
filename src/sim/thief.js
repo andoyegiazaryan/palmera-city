@@ -47,6 +47,7 @@ export function stepThief(state, input, world, dt) {
   const c = config.thief;
   const { fight } = state;
   const player = state.players[0];
+  if (state.hideout === 'home') { allGone(fight, player); return; }
   // No thief while a pizza is on the way, see sim/mission.js, and none comes up on the roof of the secret.
   const calm = !state.chaos.stars && !state.chaos.held && state.mission.phase !== 'on' && state.hideout !== 'roof';
   const onFoot = !player.driving;
@@ -76,6 +77,14 @@ export function stepThief(state, input, world, dt) {
   fight.since += dt;
   if (fight.since >= c.heal) fight.hearts = c.hearts;
   camera(state, input, world, dt);
+}
+
+// At home there is nobody: whoever was after him is gone when he comes out.
+function allGone(fight, player) {
+  for (let i = 0; i < fight.thieves.length; i++) fight.thieves[i].on = false;
+  Object.assign(fight, { on: false, aside: 0, hearts: config.thief.hearts, wait: -1 });
+  fight.trail.length = 0;
+  Object.assign(player, { fist: false, punch: -1, queued: false, hurt: -1, cheer: -1, peace: false });
 }
 
 function remember(fight, player) {
