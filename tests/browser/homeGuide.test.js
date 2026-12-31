@@ -65,10 +65,12 @@ test('opening and using the cards asks the net for nothing', async () => {
   try {
     // The game's 3D code is swapped for one that never builds a city. So no models of cars or people
     // can be loading in the meantime, however slow the computer is.
-    await page.route('**/render/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const createView = () => new Promise(() => {});' }));
+    await page.route('**/render/index.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.swapped = true; export const createView = () => new Promise(() => {});' }));
     const asked = record(page);
-    // Waiting for that request shows that the swap is really in place.
-    await Promise.all([page.waitForRequest('**/render/index.js'), page.reload()]);
+    await page.reload();
+    // The game fetches that file ahead and imports it later, which may be after the page has loaded. Only when the
+    // swapped file has run is the swap in place and the game's own loading over.
+    await page.waitForFunction(() => window.swapped);
     await drawn(page);
     errors.length = 0;                       // the reload may cut off what the first load was fetching
     const before = asked.length;
