@@ -56,7 +56,7 @@ export default {
   stripesTwo: 'Երկու գիծ',
   stripesSide: 'Կողային գիծ',
   tintClear: 'Թափանցիկ ապակիներ',
-  tintDark: 'Մուգ ապակիներ',
+  tintMirror: 'Հայելային ապակիներ',
   tintBlack: 'Սև ապակիներ',
   level0: 'Սովորական',
   level1: 'Մակարդակ 1',

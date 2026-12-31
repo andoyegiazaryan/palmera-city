@@ -86,16 +86,18 @@ if ( code >= 0 ) {
     if ( stripes > 0 ) {
       float side = abs( vAt.x );
       float mark = stripes == 1 ? band( side, -1.0, 0.2 ) : stripes == 2 ? band( side, 0.075, 0.235 )
-        : band( vAt.y, 0.47, 0.6 ) * step( 0.55, side ) * step( 0.5, vAt.w );
+        // Along the side, between the wheels: it fades out before the rear one, so no pieces are left at the corners.
+        : band( vAt.y, 0.47, 0.6 ) * step( 0.55, side ) * step( 0.5, vAt.w ) * smoothstep( -0.95, -0.45, vAt.z ) * ( 1.0 - step( 1.3, vAt.z ) );
       diffuseColor.rgb = mix( diffuseColor.rgb, STRIPE_COLORS[ tone ], mark );
     }
     if ( kind == 1 ) {
-      // Metallic: small flakes in the paint catch the light.
-      float flake = fract( sin( dot( floor( vAt.xyz * 140.0 ), vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 );
+      // Metallic: bright where it looks at him, dark towards the edges. No grain: a flake of paint is smaller than a
+      // pixel from every camera in the game, and drawn larger it looks like sand and flickers.
+      float facing = abs( dot( normal, normalize( vViewPosition ) ) );
       float grey = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( grey + 0.2 ), 0.16 ) * ( 0.75 + 0.6 * flake );
-      metalnessFactor = 0.9;
-      roughnessFactor = 0.24 + 0.2 * flake;
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( grey + 0.2 ), 0.12 ) * mix( 0.4, 1.5, facing * facing );
+      metalnessFactor = 0.92;
+      roughnessFactor = 0.3;
       carBright = 1.0;
     } else if ( kind == 2 ) {
       metalnessFactor = 0.0;

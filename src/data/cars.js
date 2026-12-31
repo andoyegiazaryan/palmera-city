@@ -10,7 +10,7 @@ export const PAINTS = [
   // Gold, only for the golden car of the secrets. It shines like metal, see render/fleet.js.
   [0.83, 0.55, 0.14],
   // Only from the garage as well: pink, bordeaux, bronze, turquoise, light blue, navy, silver, anthracite.
-  [0.72, 0.1, 0.27], [0.15, 0.005, 0.022], [0.24, 0.12, 0.042], [0.004, 0.3, 0.3], [0.17, 0.42, 0.68], [0.005, 0.014, 0.085], [0.44, 0.47, 0.5], [0.07, 0.076, 0.087],
+  [0.72, 0.1, 0.27], [0.15, 0.005, 0.022], [0.24, 0.12, 0.042], [0.004, 0.3, 0.3], [0.17, 0.42, 0.68], [0.005, 0.014, 0.085], [0.22, 0.245, 0.28], [0.06, 0.066, 0.077],
 ];
 // The colors of the garage, as places in PAINTS: red, orange, yellow, green, blue, purple, white, black, and then
 // those of the second row. A saved game keeps the place in this list, so new ones only go to its end.

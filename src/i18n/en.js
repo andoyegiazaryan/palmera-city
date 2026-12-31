@@ -56,7 +56,7 @@ export default {
   stripesTwo: 'Two stripes',
   stripesSide: 'Side stripe',
   tintClear: 'Clear windows',
-  tintDark: 'Dark windows',
+  tintMirror: 'Mirror windows',
   tintBlack: 'Black windows',
   level0: 'Standard',
   level1: 'Level 1',

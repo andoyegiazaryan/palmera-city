@@ -56,7 +56,7 @@ export default {
   stripesTwo: 'Две полосы',
   stripesSide: 'Полоса сбоку',
   tintClear: 'Прозрачные стёкла',
-  tintDark: 'Тёмные стёкла',
+  tintMirror: 'Зеркальные стёкла',
   tintBlack: 'Чёрные стёкла',
   level0: 'Обычный',
   level1: 'Уровень 1',
