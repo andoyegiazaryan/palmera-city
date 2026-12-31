@@ -198,7 +198,8 @@ h1 {
 #steer .more { display: none; }
 [data-mode="walk"] #steer { width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; left: calc(var(--left) + 78px); top: calc(var(--high) - var(--bottom) - 82px); }
 [data-mode="walk"] #steer .more { display: block; }
-.pedal {
+/* The pedals, and the horn: a small icon that is held like them, not one of the three big buttons. */
+.pedal, #horn {
   position: fixed;
   display: grid;
   place-items: center;
@@ -207,9 +208,9 @@ h1 {
   border: 2px solid #ffffff73;
   touch-action: none;
 }
-.pedal svg { width: 48%; fill: var(--paint); pointer-events: none; }
-.pedal.held { background: #ffffffd9; }
-.pedal.held svg { fill: var(--ink); }
+.pedal svg, #horn svg { width: 48%; fill: var(--paint); pointer-events: none; }
+.pedal.held, #horn.held { background: #ffffffd9; }
+.pedal.held svg, #horn.held svg { fill: var(--ink); }
 .figure path { fill: none; stroke: var(--paint); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .pedal.held .figure path { stroke: var(--ink); }
 [data-mode="walk"] :is(#gas, #brake, #exit, #horn), [data-mode="drive"] :is(#jump, #action), #action:not(.ready) { display: none; }

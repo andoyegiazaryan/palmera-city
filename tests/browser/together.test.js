@@ -52,7 +52,7 @@ const measure = (page, selectors) => page.evaluate((all) => all.flatMap((selecto
   }
   return [{ id: el.id || selector, x: r.left, y: r.top, w: r.width, h: r.height }];
 })), selectors);
-const SHOWN = ['#minimap', '#coins', '#stars', '#hearts', '#pause', '#swap', '#phone', '#codes i', '#pizza-run img', '#pizza-bar', '#pizza-arrow', '#catch', '.pizza-text', '#banner', '.pedal', '#steer'];
+const SHOWN = ['#horn', '#minimap', '#coins', '#stars', '#hearts', '#pause', '#swap', '#phone', '#codes i', '#pizza-run img', '#pizza-bar', '#pizza-arrow', '#catch', '.pizza-text', '#banner', '.pedal', '#steer'];
 function clear(list, size, when) {
   for (const [i, a] of list.entries()) {
     assert.ok(a.x >= 0 && a.x + a.w <= size.width && a.y >= 0 && a.y + a.h <= size.height, `${when}: ${a.id} is cut off`);

@@ -2,6 +2,7 @@
 // fast the computer is: the tests wait for the thing itself.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { PARTS } from '../../src/data/tuning.js';
 import { finger, open, SHOTS } from './helpers.js';
 
 const query = (lang = 'en') => `?test=1&lang=${lang}&quality=standard&traffic=0&people=0&drones=0&police=0&thieves=0`;
@@ -48,7 +49,6 @@ async function enter(page) {
 }
 const pick = (page, i) => page.tap(`#colors button:nth-child(${i + 1})`);
 // The check buys, and the car wears it. A second one, with nothing new, drives out.
-const PARTS = ['color', 'paint', 'stripes', 'tint', 'engine', 'tires'];
 const openPart = (page, part) => page.tap(`#parts button:nth-child(${PARTS.indexOf(part) + 1})`);
 const choice = (page, part, i) => page.tap(`#choices [data-part="${part}"] .row:first-child button:nth-child(${i + 1})`);
 async function buy(page) {
