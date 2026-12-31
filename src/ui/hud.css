@@ -81,8 +81,12 @@
 #parts button[aria-pressed="true"] { background: var(--yellow); border-color: #fff; }
 #parts button[aria-pressed="true"] svg { --ink: #1f2428; }
 #choices button[aria-pressed="true"] { border-width: 5px; box-shadow: 0 0 0 4px var(--yellow), 0 2px 8px #0009; transform: translateY(-5px); }
-/* What is his has a small check in its corner. A level that cannot be had yet is pale. */
-#choices button.own::after { content: ""; position: absolute; right: -4px; top: -4px; width: 17px; height: 17px; border: 2px solid #fff; border-radius: 50%; background: #2a9d3f url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500 9-10" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>') center / 13px no-repeat; }
+/* What is his has a small green check in its corner. What he only looks at, and has not paid for, has a coin there
+   and a ring of dashes. A level that cannot be had yet is pale. */
+#choices button.own::after, #choices button.try::after { content: ""; position: absolute; right: -6px; top: -6px; width: 20px; height: 20px; border: 2px solid #fff; border-radius: 50%; }
+#choices button.try::after { background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="%23ffd86b" stroke="%238a5a00" stroke-width="2"/><path d="M12 6l5 6-5 6-5-6z" fill="%23b97e00"/></svg>') center / cover no-repeat; }
+#choices button.try[aria-pressed="true"] { border-style: dashed; }
+#choices button.own::after { background: #2a9d3f url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500 9-10" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>') center / 13px no-repeat; }
 #choices button.locked { opacity: .45; }
 #parts svg, #choices svg { --ink: #fff; width: 62%; }
 #parts .fill, #choices .fill { fill: var(--ink); }
@@ -112,6 +116,10 @@
 #choices [data-part="engine"] svg, #choices [data-part="tires"] svg { width: 52%; margin-bottom: 10px; }
 #leave, #buy { position: fixed; bottom: calc(var(--bottom) + 134px); display: grid; place-items: center; width: 76px; height: 76px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px #0009; }
 #leave { left: var(--left); background: #d3332c; }
+/* Once he has bought something, the cross would look as if it took that away: a car that drives out instead. */
+#leave .out, #leave.done .cross { display: none; }
+#leave.done { background: #2470c2; }
+#leave.done .out { display: block; width: 66%; stroke-width: 2.2; }
 #buy { right: var(--right); background: #2a9d3f; }
 #buy.off { background: #7d848a; }
 #leave svg, #buy svg { width: 56%; fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }

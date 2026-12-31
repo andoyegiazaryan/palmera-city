@@ -62,6 +62,7 @@ export default {
   level1: 'Մակարդակ 1',
   level2: 'Մակարդակ 2',
   level3: 'Մակարդակ 3',
+  driveOut: 'Դուրս գալ',
   colorBlack: 'Սև',
   colorOrange: 'Նարնջագույն',
   colorPurple: 'Մանուշակագույն',

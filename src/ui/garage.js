@@ -4,6 +4,7 @@
 import { config } from '../config.js';
 import { GARAGE, PAINTS } from '../data/cars.js';
 import { PARTS, STRIPE_COLORS } from '../data/tuning.js';
+import { t } from '../i18n/index.js';
 import { inGarage, priceOf } from '../sim/garage.js';
 import { canHave, owns, priceOfChoice } from '../sim/tuning.js';
 
@@ -31,6 +32,7 @@ export function createGarageUi(input, controls) {
   const price = $('price');
   const number = price.querySelector('b');
   const exit = $('exit');
+  const leave = $('leave');
   GARAGE.forEach((paint, i) => circle($('colors'), PAINTS[paint], COLORS[i]));
   STRIPE_COLORS.forEach((color, i) => circle($('tones'), color, TONES[i]));
   const icons = [...$('parts').children];
@@ -41,7 +43,7 @@ export function createGarageUi(input, controls) {
   choices.forEach((list) => list.forEach((button, i) => button.addEventListener('click', () => { input.pick = i; input.picks++; })));
   tones.forEach((button, i) => button.addEventListener('click', () => { input.tone = i; input.tones++; }));
   buy.addEventListener('click', () => { input.buys++; });
-  $('leave').addEventListener('click', () => { input.leaves++; });
+  leave.addEventListener('click', () => { input.leaves++; });
 
   let ready = false;
   let away = false;
@@ -65,24 +67,31 @@ export function createGarageUi(input, controls) {
     panel.style.setProperty('--car', onScreen(PAINTS[car.paint]));
     panel.style.setProperty('--tone', onScreen(STRIPE_COLORS[g.draft.stripeColor]));
     $('parts').hidden = !g.mine;
+    // After he has bought something here, leaving is driving out: what is bought stays.
+    const done = g.mine && g.bought > g.since;
+    leave.classList.toggle('done', done);
+    leave.dataset.label = done ? 'driveOut' : 'close';
+    leave.setAttribute('aria-label', t(leave.dataset.label));
     icons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === g.part)));
     boxes.forEach((box, i) => box.classList.toggle('on', i === g.part));
     choices[g.part].forEach((button, i) => {
       button.hidden = !g.mine && i >= OTHER;
       button.setAttribute('aria-pressed', String(i === (g.mine ? g.draft[part] : g.pick)));
-      button.classList.toggle('own', g.mine && i !== g.draft[part] && owns(tuning, part, i));
+      const his = g.mine && owns(tuning, part, i);
+      button.classList.toggle('own', his);
+      button.classList.toggle('try', g.mine && !his && i === g.draft[part]);
       button.classList.toggle('locked', g.mine && !canHave(tuning, part, i));
     });
     tones.forEach((button, i) => button.setAttribute('aria-pressed', String(Boolean(g.draft.stripes) && i === g.draft.stripeColor)));
     // His own car: the price of what it shows, or a check when that is his already. Another car: as ever.
     let cost;
-    let his = false;
+    let paid = false;
     if (g.mine) {
-      his = owns(tuning, part, g.draft[part]);
+      paid = owns(tuning, part, g.draft[part]);
       cost = priceOfChoice(tuning, part, g.draft[part], freeColorUsed);
     } else cost = g.pick < 0 ? (freeColorUsed ? config.garage.prices.color : 0) : priceOf(state);
     number.textContent = cost;
-    price.classList.toggle('own', his);
+    price.classList.toggle('own', paid);
     buy.classList.toggle('off', cost > coins || (!g.mine && g.pick < 0));
   }
 

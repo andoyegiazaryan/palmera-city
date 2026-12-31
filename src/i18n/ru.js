@@ -62,6 +62,7 @@ export default {
   level1: 'Уровень 1',
   level2: 'Уровень 2',
   level3: 'Уровень 3',
+  driveOut: 'Выехать',
   colorBlack: 'Чёрный',
   colorOrange: 'Оранжевый',
   colorPurple: 'Фиолетовый',

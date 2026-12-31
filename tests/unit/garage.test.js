@@ -316,6 +316,40 @@ describe('the garage', () => {
     assert.deepEqual([owned(game, 'color'), car0(game).paint], [1, GARAGE[0]]);      // his own car keeps its color
   });
 
+  test('the first free color is one for the whole game, on whichever car he uses it', () => {
+    const other = () => Object.assign(createCar({ x: -8.7, z: 60, heading: S }, 'pickup', 1), { y: 0.15 });
+    // On another car first: then his own car pays.
+    const game = at();
+    Object.assign(car0(game), { x: 200, z: 200 });
+    game.state.coins = 60;
+    game.state.cars.push(other());
+    game.state.players[0].car = 1;
+    enter(game);
+    tap(game, 2);
+    check(game);
+    until(game, 'off');
+    assert.deepEqual([game.state.coins, game.state.freeColorUsed, owned(game, 'color')], [60, true, 1]);
+    game.state.cars[1].on = false;
+    Object.assign(car0(game), { x: -8.7, y: 0.15, z: 60, heading: S });
+    game.state.players[0].car = 0;
+    enter(game);
+    tap(game, 3);
+    assert.equal(priceOf(game.state), prices.color);
+    // And the other way round.
+    const back = at(-8.7, 60, S, 60);
+    enter(back);
+    tap(back, 3);
+    check(back);
+    check(back);
+    until(back, 'off');
+    Object.assign(car0(back), { x: 200, z: 200 });
+    back.state.cars.push(other());
+    back.state.players[0].car = 1;
+    enter(back);
+    tap(back, 2);
+    assert.equal(priceOf(back.state), prices.color);
+  });
+
   test('a car that has the color already is left as it is', () => {
     const game = at();
     Object.assign(car0(game), { x: 200, z: 200 });

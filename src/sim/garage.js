@@ -14,11 +14,11 @@ import { typeOf } from './types.js';
 // -1 backwards. old: the paint of another car before. mine: it is his own car. part: which icon is open, as a
 // place in PARTS. pick: the choice he touched there, or -1. draft: what his own car shows while he tries. bought,
 // refused: counted, for the sounds and the shaking coin. picks, tones, parts, buys, leaves: how much of the counted
-// input was used. homes: how often the police had brought him home when he drove in.
+// input was used. since: bought as it was when he drove in. homes: how often the police had brought him home then.
 export const createGarage = () => ({
   phase: 'off', t: 0, door: 0, ready: false, car: 0, from: null, way: 1, seconds: 0, old: 0, mine: false, part: 0, pick: -1,
   draft: createTuning().on,
-  bought: 0, refused: 0, picks: 0, tones: 0, parts: 0, buys: 0, leaves: 0, homes: 0,
+  since: 0, bought: 0, refused: 0, picks: 0, tones: 0, parts: 0, buys: 0, leaves: 0, homes: 0,
   // there: the golden car stands at the door. gold: how often it did, for the sign that it cannot be painted.
   there: false, gold: 0,
 });
@@ -97,6 +97,7 @@ function enter(state, world) {
   g.from = { x: car.x, z: car.z, heading: car.heading };
   g.old = car.paint;
   g.homes = state.chaos.homes;
+  g.since = g.bought;
   g.mine = Boolean(car.own);
   g.part = 0;
   g.pick = -1;

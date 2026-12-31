@@ -53,8 +53,20 @@ test('he buys one of each kind, and after a new load his car has all of it and h
   try {
     await play(page, 2000);
     await enterGarage(page);
+    // What he only looks at has a coin, what is his a green check, and leaving is the red cross.
+    const marks = (part) => page.$$eval(`#choices [data-part="${part}"] .row:first-child button, #choices [data-part="${part}"] #colors button`, (list) => list.map((b) => (b.classList.contains('own') ? 'his' : b.classList.contains('try') ? 'coin' : '')));
+    const leaving = () => page.evaluate(() => [document.getElementById('leave').classList.contains('done'), document.getElementById('leave').getAttribute('aria-label')]);
     await choice(page, 'color', 12);
+    await until(page, () => document.querySelector('#colors button:nth-child(13)').classList.contains('try'));
+    assert.deepEqual((await marks('color')).filter(Boolean), ['his', 'coin']);
+    assert.deepEqual(await leaving(), [false, 'Close']);
+    await page.screenshot({ path: `${SHOTS}tuning-unpaid.png` });
     await buy(page);
+    await until(page, () => document.querySelector('#colors button:nth-child(13)').classList.contains('own'));
+    assert.deepEqual((await marks('color')).filter(Boolean), ['his', 'his']);
+    // Now a car that drives out: nothing that he bought is taken away.
+    assert.deepEqual(await leaving(), [true, 'Drive out']);
+    await page.screenshot({ path: `${SHOTS}tuning-bought.png` });
     for (const [part, i] of [['paint', 3], ['tint', 2], ['engine', 1], ['tires', 1]]) {
       await openPart(page, part);
       await choice(page, part, i);
@@ -80,8 +92,9 @@ test('he buys one of each kind, and after a new load his car has all of it and h
     assert.deepEqual([fresh.on, fresh.own, fresh.paint, fresh.coins], [want, after.own, after.paint, after.coins]);
     await play(page);
     await page.screenshot({ path: `${SHOTS}tuned-drive.png` });
-    // Back to the car as it came, for nothing, and there again.
+    // Back to the car as it came, for nothing, and there again. A new visit starts with the cross.
     await enterGarage(page);
+    assert.equal(await page.evaluate(() => document.getElementById('leave').classList.contains('done')), false);
     for (const part of ['paint', 'engine']) {
       await openPart(page, part);
       await until(page, () => document.getElementById('price').classList.contains('own'));
