@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
+import { config } from '../../src/config.js';
 import { finger, open } from './helpers.js';
 
 const OUT = process.env.SOUNDS_OUT;
@@ -194,6 +195,7 @@ const NAMES = {
   win: 'Fight won, with coins', loss: 'Fight lost', yay: 'People dance',
   door: 'Garage door', spray: 'Paint spray', bought: 'Color bought', nope: 'Too few coins, or a wrong code',
   key: 'Phone key', magic: 'A right code', boing: 'Super jump', grow: 'The car grows', shrink: 'The car shrinks',
+  pizzaGo: 'Pizza: off you go', delivered: 'Pizza delivered', tooLate: 'The pizza got cold', tick: 'The last seconds', secret: 'Secret found',
 };
 
 function page(levels) {
@@ -216,6 +218,7 @@ document.addEventListener('click', (e) => {
 }
 
 test('every sound and the four mixes render without clipping, and the siren stays below the important sounds', { timeout: 240000 }, async () => {
+  assert.deepEqual(Object.keys(config.sfx.sounds).filter((name) => !NAMES[name]), [], 'a sound that is not rendered');
   const game = await open({ query: '?test=1&lang=en&quality=standard' });
   try {
     const levels = {};
