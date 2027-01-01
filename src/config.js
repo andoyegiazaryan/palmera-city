@@ -262,7 +262,10 @@ export const config = {
   // of the dark when he goes in or out; sleep: of a night. load: the rooms load this near to the door and are
   // freed from far on. camera: inside, distance behind him, height, and how it behaves in a corner.
   home: {
-    price: { beach: 300 },
+    price: { beach: 300, villa: 1000, tower: 2500 },
+    // His cars: they gather at a home of his when he is nearer than near to its door, and the ones that came with a
+    // home are put away when he is farther than gone from them. One comes in sight only farther off than seen.
+    cars: { near: 150, gone: 250, seen: 60 },
     reach: { out: 3.4, along: 1.6 }, step: 3, spot: 0.7, fade: 0.4, sleep: 2.4, load: 60, after: 5, far: 150,
     camera: { distance: 2.2, height: 2.3, look: 1.15, ahead: 0.9, space: 0.2, close: 1.2, high: 2.55, fov: 70, ease: 6 },
   },

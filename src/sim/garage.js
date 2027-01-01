@@ -4,11 +4,9 @@
 // a color, and drives out at once.
 import { config } from '../config.js';
 import { GARAGE } from '../data/cars.js';
-import { homeOf } from '../data/homes.js';
-import { CHOICES, PARTS, STRIPE_COLORS } from '../data/tuning.js';
+import { CHOICES, PARTS, STRIPE_COLORS, WING_TYPES } from '../data/tuning.js';
+import { freeSpot, park, tuningOf } from './owncars.js';
 import { canHave, createTuning, owns, priceOfChoice } from './tuning.js';
-import { bodyOf } from '../state.js';
-import { hidden } from './sight.js';
 import { typeOf } from './types.js';
 
 // phase: off, open, in, choose, out, close. door: 0 closed, 1 open. from: where the car stood. way: 1 nose first,
@@ -31,7 +29,7 @@ export const inGarage = (state) => ['open', 'in', 'choose', 'out'].includes(stat
 export function priceOf(state) {
   const { pick, old, mine, part } = state.garage;
   if (pick < 0) return 0;
-  if (mine) return priceOfChoice(state.tuning, PARTS[part], pick, state.freeColorUsed);
+  if (mine) return priceOfChoice(tuningOf(state, state.cars[state.garage.car]), PARTS[part], pick, state.freeColorUsed);
   return GARAGE[pick] === old || !state.freeColorUsed ? 0 : config.garage.prices.color;
 }
 
@@ -103,7 +101,7 @@ function enter(state, world) {
   g.part = 0;
   g.pick = -1;
   if (g.mine) {
-    Object.assign(g.draft, state.tuning.on);
+    Object.assign(g.draft, tuningOf(state, car).on);
     car.tune = g.draft;
   }
   g.phase = 'open';
@@ -132,20 +130,22 @@ function go(g, phase) {
 function back(state, car) {
   const g = state.garage;
   if (!g.mine) { car.paint = g.old; return; }
-  Object.assign(g.draft, state.tuning.on);
-  car.paint = GARAGE[state.tuning.on.color];
+  const { on } = tuningOf(state, car);
+  Object.assign(g.draft, on);
+  car.paint = GARAGE[on.color];
 }
 
 // He is done: the car wears what is his.
 function drive(state, car) {
-  if (state.garage.mine) car.tune = state.tuning.on;
+  if (state.garage.mine) car.tune = tuningOf(state, car).on;
   go(state.garage, 'out');
 }
 
 // The car shows a choice as soon as he touches it.
 function tried(state, input, car) {
   const g = state.garage;
-  if (g.mine && input.parts > g.parts && PARTS[input.part] && input.part !== g.part) {
+  const fits = (part) => part !== 'wing' || WING_TYPES.includes(car.type);
+  if (g.mine && input.parts > g.parts && PARTS[input.part] && fits(PARTS[input.part]) && input.part !== g.part) {
     back(state, car);
     g.part = input.part;
     g.pick = -1;
@@ -153,7 +153,7 @@ function tried(state, input, car) {
   const part = PARTS[g.part];
   if (input.picks > g.picks && input.pick >= 0 && input.pick < CHOICES[part]) {
     // A level that is too high for now is refused.
-    if (g.mine && !canHave(state.tuning, part, input.pick)) g.refused++;
+    if (g.mine && !canHave(tuningOf(state, car), part, input.pick)) g.refused++;
     else {
       g.pick = input.pick;
       if (g.mine) g.draft[part] = g.pick;
@@ -170,14 +170,15 @@ function tried(state, input, car) {
 }
 
 // The check: what he sees becomes his. True when there was something to do.
-function buy(state) {
+function buy(state, car) {
   const g = state.garage;
-  const { on, own, bought } = state.tuning;
+  const tuning = tuningOf(state, car);
+  const { on, own, bought } = tuning;
   const part = PARTS[g.part];
   const choice = g.draft[part];
   if (choice === on[part] && (part !== 'stripes' || g.draft.stripeColor === on.stripeColor)) return false;
-  const had = owns(state.tuning, part, choice);
-  const price = priceOfChoice(state.tuning, part, choice, state.freeColorUsed);
+  const had = owns(tuning, part, choice);
+  const price = priceOfChoice(tuning, part, choice, state.freeColorUsed);
   if (price > state.coins) {
     g.refused++;
     return true;
@@ -207,7 +208,7 @@ function choose(state, input) {
   }
   if (input.buys <= g.buys) return;
   if (g.mine) {
-    if (!buy(state)) drive(state, car);
+    if (!buy(state, car)) drive(state, car);
     return;
   }
   if (g.pick < 0) return;
@@ -249,7 +250,7 @@ export function stepGarage(state, input, world, dt) {
     // take him home, and the garage only closes.
     if (g.phase !== 'close' && (state.chaos.held || state.chaos.homes !== g.homes)) {
       if (g.phase === 'choose') back(state, car);
-      if (g.mine) car.tune = state.tuning.on;
+      if (g.mine) car.tune = tuningOf(state, car).on;
       car.ghost = false;
       go(g, 'close');
     }
@@ -281,34 +282,4 @@ export function stepGarage(state, input, world, dt) {
   g.parts = input.parts;
   g.buys = input.buys;
   g.leaves = input.leaves;
-}
-
-// Puts his own car on its place beside the garage, as it was bought.
-export function park(car, spot, world) {
-  const { x, z, heading } = spot;
-  const y = world.groundHeight(x, z);
-  Object.assign(car, { x, y, z, heading, on: true, role: 'parked', vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, hit: 0, landed: 0, air: false, hop: false, giant: false, grow: 0, slip: 0, braking: false, stuck: 0 });
-  Object.assign(car.prev, { x, y, z, heading, steer: 0 });
-}
-
-// A place beside the garage where no other car stands.
-export function freeSpot(state, world, car, spots = world.ownSpots) {
-  return spots?.find((spot) => state.cars.every((other) => other === car || !other.on || Math.hypot(other.x - spot.x, other.z - spot.z) > typeOf(car).length + 1));
-}
-
-// He must not lose what he paid for: when he has left his car far away and does not see it, it comes back.
-export function stepOwnCar(state, world) {
-  const car = state.cars[0];
-  if (!car.own || car.ghost || car.air || !world.ownSpots) return;
-  const { away, moved } = config.tune;
-  // Beside his home when he has slept in one, beside the garage until then.
-  const spots = homeOf(state.home.bed)?.cars ?? world.ownSpots;
-  if (spots.some((spot) => Math.hypot(car.x - spot.x, car.z - spot.z) <= moved)) return;
-  if (state.players.some((p) => p.driving && state.cars[p.car] === car)) return;
-  const body = bodyOf(state, state.players[0]);
-  if (Math.hypot(car.x - body.x, car.z - body.z) < away) return;
-  const spot = freeSpot(state, world, car, spots);
-  if (!spot || Math.hypot(spot.x - body.x, spot.z - body.z) < config.secrets.golden.away) return;
-  if (!hidden(state, world, car.x, car.z) || !hidden(state, world, spot.x, spot.z)) return;
-  park(car, spot, world);
 }

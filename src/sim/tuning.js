@@ -1,14 +1,16 @@
 // What is chosen for his own car in the garage, and what he has bought for it. See data/tuning.js for the parts
 // and sim/garage.js for buying.
 import { config } from '../config.js';
-import { CHOICES, LEVELS, PARTS } from '../data/tuning.js';
+import { CHOICES, LEVELS, OWN_COLORS, PARTS } from '../data/tuning.js';
 
 // on: the choice of every part, 0 is as the car comes. own: a bit for every choice that is his. The color of the
 // stripes costs nothing. bought: what was paid and is not saved yet, see sim/progress.js.
-export function createTuning() {
+export function createTuning(type = 'sports') {
   const on = { stripeColor: 0 };
   const own = {};
   for (const part of PARTS) { on[part] = 0; own[part] = 1; }
+  on.color = OWN_COLORS[type];
+  own.color = 1 << on.color;
   return { on, own, bought: [] };
 }
 

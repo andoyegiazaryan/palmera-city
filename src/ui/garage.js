@@ -3,9 +3,10 @@
 // has only the eight colors it always had. Taps are counted into input, see sim/garage.js.
 import { config } from '../config.js';
 import { GARAGE, PAINTS } from '../data/cars.js';
-import { PARTS, STRIPE_COLORS } from '../data/tuning.js';
+import { PARTS, STRIPE_COLORS, WING_TYPES } from '../data/tuning.js';
 import { t } from '../i18n/index.js';
 import { inGarage, priceOf } from '../sim/garage.js';
+import { tuningOf } from '../sim/owncars.js';
 import { canHave, owns, priceOfChoice } from '../sim/tuning.js';
 
 // PAINTS are light values; the screen wants them brighter.
@@ -65,9 +66,10 @@ export function createGarageUi(input, controls) {
 
   function draw(state) {
     const g = state.garage;
-    const { tuning, freeColorUsed, coins } = state;
+    const { freeColorUsed, coins } = state;
     const part = PARTS[g.part];
     const car = state.cars[g.car];
+    const tuning = g.mine ? tuningOf(state, car) : null;
     panel.style.setProperty('--car', onScreen(PAINTS[car.paint]));
     panel.style.setProperty('--tone', onScreen(STRIPE_COLORS[g.draft.stripeColor]));
     $('parts').hidden = !g.mine;
@@ -76,7 +78,11 @@ export function createGarageUi(input, controls) {
     leave.classList.toggle('done', done);
     leave.dataset.label = done ? 'driveOut' : 'close';
     leave.setAttribute('aria-label', t(leave.dataset.label));
-    icons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === g.part)));
+    icons.forEach((button, i) => {
+      // No rear wing fits the other cars.
+      button.hidden = PARTS[i] === 'wing' && !WING_TYPES.includes(car.type);
+      button.setAttribute('aria-pressed', String(i === g.part));
+    });
     boxes.forEach((box, i) => box.classList.toggle('on', i === g.part));
     choices[g.part].forEach((button, i) => {
       button.hidden = !g.mine && i >= OTHER;

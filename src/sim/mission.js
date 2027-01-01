@@ -109,6 +109,7 @@ export function stepMission(state, input, world, dt) {
   if (arrived(state, DELIVERIES[m.goal])) {
     earn(state, config.mission.coins);
     m.delivered++;
+    state.pizzaDone = true;
     finish(state, 'done');
   } else if (m.left <= 0) {
     m.late++;

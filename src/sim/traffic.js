@@ -102,7 +102,7 @@ function appear(state, input, world, x, z) {
   // Types that already drive around come less often.
   let type = any(state, ready);
   if (state.cars.some((car) => car.on && car.type === type)) type = any(state, ready);
-  let slot = state.cars.findIndex((car) => !car.on && !state.players.some((p) => state.cars[p.car] === car));
+  let slot = state.cars.findIndex((car) => !car.on && !car.own && !state.players.some((p) => state.cars[p.car] === car));
   if (slot < 0) slot = state.cars.push(null) - 1;
   const car = createCar({ x: px, z: pz, heading }, type, any(state, paintsOf(type)));
   car.y = car.prev.y = world.groundHeight(px, pz);

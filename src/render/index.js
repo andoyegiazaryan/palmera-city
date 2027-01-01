@@ -32,7 +32,9 @@ export async function createView({ canvas, city, world, state, quality, person: 
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false;
 
-  const assets = await loadAssets(renderer, personName, onProgress, downloads);
+  // The car that he starts in: after a night in a home it may not be the sports car.
+  const first = state.players[0].driving ? state.cars[state.players[0].car].type : 'sports';
+  const assets = await loadAssets(renderer, personName, onProgress, downloads, first);
   const materials = createMaterials(assets);
   // The soft stains of plaster with the grain of rough asphalt look like sand.
   materials.sand = photo({ ...assets.textures.plaster, normal: assets.textures.patch.normal }, { variation: 0.75, average: 0.57, roughness: 1, normalScale: 0.55 });

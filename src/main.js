@@ -46,7 +46,7 @@ const state = createState(city);
 const world = createWorld(city);
 const controls = createControls(input);
 const sound = createSound();
-const progress = createProgressStore(state);
+const progress = createProgressStore(state, undefined, world);
 progress.restore();                                  // before the first picture and the first sound
 const map = createMap(city);
 const hud = createHud();

@@ -114,7 +114,10 @@ describe('engine and tires', () => {
         }
       }
     }
-    assert.deepEqual(OWN_TYPES, ['sports']);
+    assert.deepEqual(OWN_TYPES, ['sports', 'suv', 'limo']);
+    // No car of his, fully tuned, is faster than the sports car fully tuned: the city loads no faster than for it.
+    const best = (type) => config.carTypes[type].topSpeed ?? config.car.topSpeed;
+    for (const type of OWN_TYPES) assert.ok(best(type) * config.tune.engine.topSpeed.at(-1) <= 36 + 1e-9, type);
   });
 
   test('the police and the drones count a part of a faster engine, so they are never as fast as he is', () => {

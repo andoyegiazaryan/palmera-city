@@ -78,7 +78,8 @@ function groupSmash(list) {
 
 export function createState(city) {
   const smashGroups = groupSmash(city.smash);
-  const tuning = createTuning();
+  const tunings = { sports: createTuning(), suv: createTuning('suv'), limo: createTuning('limo') };
+  const tuning = tunings.sports;
   const car = createCar(city.spawn);
   car.own = true;
   car.tune = tuning.on;
@@ -99,7 +100,10 @@ export function createState(city) {
     smashed: 0,
     coins: 0,                // see sim/coins.js. Kept from one start to the next, see progressStore.js
     paid: 0,                 // how many smashed things have given a coin already
-    tuning,                  // of his own car, which is the first one
+    tuning,                  // of his sports car, which is the first one
+    tunings,                 // of every car that can be his, by type, see sim/owncars.js
+    last: ['sports'],        // the types of his cars, the last driven first. Kept from one start to the next
+    pizzaDone: false,        // a pizza was delivered once, for the trophy. Kept as well
     freeColorUsed: false,
     secrets: [false, false, false],          // golden car, roof, tunnel: found. Kept like the coins
     found: 0,                // how many were found in this game, for the sound and the text

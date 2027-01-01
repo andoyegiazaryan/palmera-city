@@ -118,7 +118,8 @@ export function createFleet(assets, state, height) {
     for (const type of wanted) if (!models.has(type)) load(type);
     for (const [type, model] of models) if (model && !wanted.has(type)) drop(type);
   }
-  build('sports', assets.models.sports);
+  // The car that he starts in is loaded with the city, see assets.js.
+  for (const type of OWN_TYPES) if (assets.models[type]) build(type, assets.models[type]);
 
   // The wheels and wings that he chose for his own car, from their own file. Until it has come, the car has the
   // wheels that it came with and no wing.
@@ -140,7 +141,7 @@ export function createFleet(assets, state, height) {
         group.add(pool.group);
         return { pool, own: found.matrixWorld.clone(), geometry: found.geometry, count: 0 };
       };
-      for (let i = 1; i < WHEELS; i++) parts.wheels.push(piece(`wheel-${i}`, 4));
+      for (let i = 1; i < WHEELS; i++) parts.wheels.push(piece(`wheel-${i}`, 4 * OWN_TYPES.length));
       for (let i = 1; i < WINGS.length; i++) {
         const wing = piece(`wing-${i}`, 1);
         addCarSpace(wing.geometry, wing.own);                  // stripes run on over the wing
@@ -156,6 +157,8 @@ export function createFleet(assets, state, height) {
   const w = new THREE.Matrix4();
   const spin = new THREE.Matrix4();
   const half = new THREE.Matrix4().makeRotationY(Math.PI);
+  const fit = new THREE.Matrix4();
+  const sportsWheel = carType('sports').wheel;
   const tilt = new THREE.Euler();
   const white = new THREE.Color(1, 1, 1);
   const tinted = new THREE.Color();
@@ -208,7 +211,11 @@ export function createFleet(assets, state, height) {
       for (const model of models.values()) if (model) model.near = model.far = model.wheels = 0;
       // The garage needs the parts for his own car; on the road only when one of them is on it.
       const trying = state.garage.phase !== 'off' && state.garage.mine;
-      const worn = state.tuning.on.wheels || state.tuning.on.wing;
+      let worn = false;
+      for (let i = 0; i < OWN_TYPES.length; i++) {
+        const { on } = state.tunings[OWN_TYPES[i]];
+        if (on.wheels || on.wing) worn = true;
+      }
       if (!parts && (trying || worn)) loadParts();
       if (parts?.ready) {
         for (const piece of parts.wheels) piece.count = 0;
@@ -276,7 +283,8 @@ export function createFleet(assets, state, height) {
           w.makeRotationY(k < 2 ? -steer : 0).setPosition(s * type.track, type.wheel, type.axles[k < 2 ? 0 : 1]).multiply(spin.makeRotationX(turn));
           if (s < 0) w.multiply(half);       // the outside of the wheel looks outwards
           w.premultiply(own);
-          if (wheels) set(wheels, wheels.count++, w, null);
+          // The wheels that he can buy have the size of those of the sports car.
+          if (wheels) set(wheels, wheels.count++, car.type === 'sports' ? w : w.multiply(fit.makeScale(1, type.wheel / sportsWheel, type.wheel / sportsWheel)), null);
           else set(model.wheel, model.wheels++, w, null);
         }
       }

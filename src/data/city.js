@@ -1,6 +1,7 @@
 // The city as data. A design is one block with positions measured from its middle. The layout says
 // where designs stand. x points east, z points south, y points up. Meters and radians.
 import { config } from '../config.js';
+import { homeOf, roofOf } from './homes.js';
 import { BRIDGE, PIER, bridgeHeight } from './landmarks.js';
 import { place } from './place.js';
 import { createLane, createRing, cutRing } from './ring.js';
@@ -1050,6 +1051,23 @@ function buildTunnel(piece) {
   piece.tunnel = { x0: from, x1: to, z0: z - width / 2, z1: z + width / 2, ceil: curb + 2 * BOX.h, x: (from + to) / 2, z };
   secrets.tunnel = piece.tunnel;
 }
+// The car places of the villa and the tower flat, see data/homes.js: posts of their roofs, and the way to the
+// street. The villa's garden wall gets a gap there, and a lamp of the tower's square steps aside.
+function buildVillaDrive(piece) {
+  const { x0, x1, posts } = roofOf(homeOf('villa'));
+  const end = (w) => Math.max(w.from[1], w.to[1]) === Math.min(w.from[1], w.to[1]) && Math.min(w.from[0], w.to[0]) < x0 && Math.max(w.from[0], w.to[0]) > x1;
+  const street = piece.walls.filter((w) => end(w)).sort((a, b) => b.from[1] - a.from[1])[0];
+  piece.walls.splice(piece.walls.indexOf(street), 1, { ...street, to: [x0 - 0.1, street.from[1]] }, { ...street, from: [x1 + 0.1, street.from[1]] });
+  piece.posts = posts;
+}
+function buildTowerDrive(piece) {
+  const { x0, x1, z0, z1, posts } = roofOf(homeOf('tower'));
+  for (const lamp of piece.lamps) if (lamp[0] > x0 - 0.5 && lamp[0] < x1 + 0.5 && lamp[1] > z0 - 0.5 && lamp[1] < z1 + 0.5) lamp[0] = x0 - 1.4;
+  piece.posts = posts;
+}
+layout.find((spot) => spot.id === 'villas-1').extra = buildVillaDrive;
+layout.find((spot) => spot.id === 'tower-1').extra = buildTowerDrive;
+
 layout.find((spot) => spot.id === ROOF.piece).extra = buildRoof;
 layout.find((spot) => spot.id === TUNNEL.piece).extra = buildTunnel;
 

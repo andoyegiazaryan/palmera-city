@@ -144,7 +144,7 @@ export function createSound(make = null) {
       const under = action.engine(t);
       // The horn of his own car is the one he chose, and it plays once. The plain one sounds as long as he
       // holds the button, and a short touch is heard too.
-      const horn = car.own ? state.tuning.on.horn : 0;
+      const horn = car.own ? car.tune?.horn ?? 0 : 0;
       if (input.honks > honked && player.driving) {
         if (horn) action.speaker?.play(`horn${horn}`, t, 1, 0);
         else hornUntil = t + config.sfx.horn.least;

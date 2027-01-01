@@ -217,6 +217,7 @@ function solidsOf(piece) {
     ...piece.palms.map(([x, z]) => ({ x, z, r: 0.24 })),
     ...piece.trees.map(([x, z, size]) => ({ x, z, r: 0.35 * size })),
     ...piece.lamps.map(([x, z]) => ({ x, z, r: 0.14 })),
+    ...(piece.posts ?? []).map(([x, z]) => ({ x, z, r: 0.12 })),
     ...piece.props.map((p) => ({ x: p.x, z: p.z, angle: p.angle, ...size[p.model] })),
   ];
 }

@@ -28,7 +28,7 @@ const BASIS = 'vendor/addons/libs/basis/';
 
 // person: only the chosen one is loaded. loadPerson gets another one later.
 // downloads: fetches each file and watches that it comes (download.js). The loaders then read the fetched copy.
-export async function loadAssets(renderer, person, onProgress, downloads) {
+export async function loadAssets(renderer, person, onProgress, downloads, first = 'sports') {
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((url) => downloads.resolve(url));
   const ktx2 = new KTX2Loader(manager).setTranscoderPath(BASIS).detectSupport(renderer);
@@ -55,10 +55,10 @@ export async function loadAssets(renderer, person, onProgress, downloads) {
       assets.models[name] = scene;
     }));
   }
-  // Only the first car is needed to start. The others come while the player drives.
+  // Only the car that he sits in at the start is needed then. The others come while the player drives.
   assets.loadCar = async (type) => (await later(`assets/models/car-${type}-${CARS[type]}.glb`)).scene;
   assets.loadParts = async () => (await later(PARTS)).scene;
-  jobs.push(start(gltf, `assets/models/car-sports-${CARS.sports}.glb`).then(({ scene }) => { assets.models.sports = scene; }));
+  for (const type of new Set(['sports', first])) jobs.push(start(gltf, `assets/models/car-${type}-${CARS[type]}.glb`).then(({ scene }) => { assets.models[type] = scene; }));
   assets.cars = {};
   for (const kind of ['color', 'data']) {
     jobs.push(startKtx2(`assets/textures/cars-${kind}-1.ktx2`).then((t) => {

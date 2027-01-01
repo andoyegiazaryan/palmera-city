@@ -6,10 +6,9 @@ import { HOMES, homeOf } from '../data/homes.js';
 import { ROOMS } from '../data/rooms.js';
 import { createWalker } from '../state.js';
 import { createGrid, findDeepest } from './collision.js';
-import { freeSpot, park } from './garage.js';
+import { freeSpot, giveCar, inTheWay, ownCarOf, park } from './owncars.js';
 import { turnCamera } from './player.js';
 import { sendHome } from './secrets.js';
-import { typeOf } from './types.js';
 import { stepWalker } from './walker.js';
 
 // owned, bed: ids, kept like the coins. at: the home at whose door he stands, or in which he is. phase: off (in the
@@ -78,7 +77,13 @@ function watched(state) {
   return false;
 }
 
-function buy(state, home) {
+// A home can come with a car: it stands there at once.
+function present(state, world, home) {
+  const car = giveCar(state, home.car);
+  park(car, freeSpot(state, world, car, home.cars) ?? home.cars[0], world);
+}
+
+function buy(state, world, home) {
   const h = state.home;
   if (h.owned.includes(home.id)) return;
   if (state.coins < home.price) { h.refused++; return; }
@@ -86,6 +91,7 @@ function buy(state, home) {
   h.owned.push(home.id);
   h.paid.push({ id: home.id, price: home.price });
   h.bought++;
+  if (home.car) present(state, world, home);
 }
 
 function to(h, phase) {
@@ -124,20 +130,23 @@ function leave(state, world, home) {
   to(state.home, 'off');
 }
 
-// He sleeps: this is his home now, and his own car waits beside it.
+// He sleeps: this is his home now, and his own cars wait at it, the last driven first, as many as it has places
+// for. What stands in a place goes.
 function lie(state, world, home) {
   state.home.bed = home.id;
   state.home.slept++;
-  const car = state.cars[0];
-  if (!car.own || car.ghost) return;
-  const spot = freeSpot(state, world, car, home.cars) ?? home.cars[0];
-  for (let i = 1; i < state.cars.length; i++) {
-    const other = state.cars[i];
-    if (!other.on || other.role === 'police' || Math.hypot(other.x - spot.x, other.z - spot.z) > typeOf(car).length + 1) continue;
-    if (other.golden) sendHome(other, world.secrets.golden);
-    else other.on = false;
+  for (let i = 0, place = 0; i < state.last.length && place < home.garage; i++) {
+    const car = ownCarOf(state, state.last[i]);
+    if (!car || car.ghost) continue;
+    const spot = home.cars[place++];
+    for (let n = 0; n < state.cars.length; n++) {
+      const other = state.cars[n];
+      if (other === car || !other.on || other.role === 'police' || !inTheWay(car, other, spot)) continue;
+      if (other.golden) sendHome(other, world.secrets.golden);
+      else other.on = false;
+    }
+    park(car, spot, world);
   }
-  park(car, spot, world);
 }
 
 function walk(state, input, room, dt) {
@@ -163,7 +172,7 @@ export function stepHome(state, input, world, dt) {
   if (state.chaos.held && (h.phase === 'wait' || h.phase === 'in')) to(h, 'off');
 
   if (h.phase === 'off') {
-    if (pressed && h.button === 'buy') buy(state, home);
+    if (pressed && h.button === 'buy') buy(state, world, home);
     else if (pressed && h.button === 'enter') to(h, 'wait');
   }
   if (h.phase === 'wait') {

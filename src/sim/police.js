@@ -437,7 +437,7 @@ function crowded(state, unit, x, z) {
 function freeSlot(state) {
   for (let i = 0; i < state.cars.length; i++) {
     const car = state.cars[i];
-    if (!car.on && !state.players.some((p) => state.cars[p.car] === car)) return i;
+    if (!car.on && !car.own && !state.players.some((p) => state.cars[p.car] === car)) return i;
   }
   return state.cars.length;
 }

@@ -3,7 +3,8 @@ import { beachHeight } from '../data/place.js';
 import { stepCaught, stepChaos } from './chaos.js';
 import { offerHop, stepCheats } from './cheats.js';
 import { stepCoins } from './coins.js';
-import { stepGarage, stepOwnCar } from './garage.js';
+import { stepGarage } from './garage.js';
+import { stepOwnCars } from './owncars.js';
 import { offerHome, stepHome } from './home.js';
 import { offerPizza, stepMission } from './mission.js';
 import { createRoute } from './route.js';
@@ -238,7 +239,7 @@ export function stepWorld(state, input, world, dt) {
   stepThief(state, input, world, dt);
   stepCombat(state, input, world, dt);
   stepSecrets(state, world);
-  stepOwnCar(state, world);
+  stepOwnCars(state, world);
   stepCoins(state);
   stepChaos(state, dt);
   stepCaught(state, world, dt);

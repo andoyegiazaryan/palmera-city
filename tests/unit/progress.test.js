@@ -9,7 +9,9 @@ import { createTuning } from '../../src/sim/tuning.js';
 import { createState } from '../../src/state.js';
 
 const stock = () => { const { on, own } = createTuning(); return { on, own }; };
-const start = { newer: false, coins: 0, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: false, car: stock(), homes: [], bed: null };
+// His other cars as they come.
+const others = () => Object.fromEntries(['suv', 'limo'].map((type) => { const { on, own } = createTuning(type); return [type, { on, own }]; }));
+const start = { newer: false, coins: 0, color: null, freeColorUsed: false, secrets: [false, false, false], firstFight: false, car: stock(), more: others(), homes: [], bed: null, last: ['sports'], pizza: false };
 // His car with this color, red and that one his.
 function painted(color) {
   const car = stock();
@@ -51,11 +53,11 @@ function open(s) {
 
 describe('reading a save', () => {
   test('a good save comes back as it was', () => {
-    assert.deepEqual(readProgress(full), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3), homes: [], bed: null });
+    assert.deepEqual(readProgress(full), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3), more: others(), homes: [], bed: null, last: ['sports'], pizza: false });
   });
 
   test('a save of version 1 keeps coins, color, free color, secrets and first fight', () => {
-    assert.deepEqual(readProgress(old), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3), homes: [], bed: null });
+    assert.deepEqual(readProgress(old), { newer: false, coins: 250, color: 3, freeColorUsed: true, secrets: [true, false, true], firstFight: true, car: painted(3), more: others(), homes: [], bed: null, last: ['sports'], pizza: false });
     const s = shelf(old);
     const game = open(s);
     assert.deepEqual([game.state.coins, game.state.cars[0].paint, game.state.freeColorUsed, game.state.fight.before], [250, GARAGE[3], true, true]);

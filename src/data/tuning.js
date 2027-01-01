@@ -22,5 +22,10 @@ export const STRIPE_COLORS = [
   [0.008, 0.075, 0.55], [0.025, 0.3, 0.035], [0.8, 0.19, 0.004], [0.22, 0.245, 0.28],
 ];
 
-// The car types that can be his own.
-export const OWN_TYPES = ['sports'];
+// The car types that can be his own: the sports car that he starts with, and one that comes with a home, see
+// data/homes.js. Each has its own tuning.
+export const OWN_TYPES = ['sports', 'suv', 'limo'];
+// The color of each as it comes, a place in GARAGE of data/cars.js: red, blue, black.
+export const OWN_COLORS = { sports: 0, suv: 4, limo: 7 };
+// A rear wing fits only here.
+export const WING_TYPES = ['sports'];

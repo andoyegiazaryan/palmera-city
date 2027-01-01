@@ -5,7 +5,7 @@ import { bodyOf } from '../state.js';
 import { earn, pay } from './coins.js';
 import { shutDown } from './police.js';
 import { sendHome } from './secrets.js';
-import { freeSpot, park } from './garage.js';
+import { freeSpot, park } from './owncars.js';
 import { typeOf } from './types.js';
 
 // since: when the first star came. armed: the escape can start. away: seconds without police nearby.
@@ -179,16 +179,18 @@ function bringHome(state, world) {
   for (const drone of state.police.drones) drone.on = false;
   for (const unit of state.police.units) unit.hits = 0;
   state.police.calm = state.police.droneCalm = 0;
-  let aside = null;
+  const aside = [];
   for (const other of state.cars) {
-    if (other === car || !(other.role === 'wreck' || near(other))) continue;
+    if (other === car || !other.on || !(other.role === 'wreck' || near(other))) continue;
     if (other.golden) sendHome(other, world.secrets.golden);
-    else if (other.own) aside = other;
+    else if (other.own) aside.push(other);
     else other.on = false;
   }
-  // His own car is never taken away: it goes to its place beside the garage.
-  const spot = aside && freeSpot(state, world, aside);
-  if (spot) park(aside, spot, world);
+  // His own cars are never taken away: they go to their places beside the garage.
+  for (const own of aside) {
+    const spot = freeSpot(state, world, own);
+    if (spot) park(own, spot, world);
+  }
   for (const person of state.people) if (near(person)) person.on = false;
   Object.assign(car, { x, y, z, heading, on: true, role: 'player', vx: 0, vy: 0, vz: 0, climb: 0, steer: 0, hit: 0, landed: 0, air: false, slip: 0, braking: false, stuck: 0 });
   Object.assign(car.prev, { x, y, z, heading, steer: 0, wheelSpin: car.wheelSpin });
