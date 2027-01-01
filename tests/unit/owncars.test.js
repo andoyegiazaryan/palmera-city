@@ -9,7 +9,8 @@ import { HOMES, homeOf } from '../../src/data/homes.js';
 import { createProgressStore } from '../../src/progressStore.js';
 import { inTheWay, ownCarOf } from '../../src/sim/owncars.js';
 import { mergeProgress, readProgress, VERSION } from '../../src/sim/progress.js';
-import { typeOf } from '../../src/sim/types.js';
+import { createTuning } from '../../src/sim/tuning.js';
+import { chaseSpeed, typeOf } from '../../src/sim/types.js';
 import { createWorld, stepWorld } from '../../src/sim/world.js';
 import { createInput, createState } from '../../src/state.js';
 
@@ -217,6 +218,15 @@ describe('never lost', () => {
     play.state.chaos.grip = config.police.caught.time;
     play.step(5, { police: 1 });
     assert.equal(own(play).filter((car) => car.on).length, 3);
+  });
+});
+
+describe('a chase in his own cars', () => {
+  test('the police are a little slower after his own limousine, and after no other car', () => {
+    const chase = (type, own) => chaseSpeed({ type, own, tune: createTuning(type).on });
+    assert.equal(chase('limo', true), chase('limo', false) * config.police.own.limo);
+    assert.ok(config.police.own.limo < 1);
+    for (const type of ['sports', 'suv']) assert.equal(chase(type, true), chase(type, false), type);
   });
 });
 

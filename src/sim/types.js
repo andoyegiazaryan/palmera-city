@@ -57,7 +57,8 @@ export const typeOf = (car) => {
 // How fast the police and the drones think his car is: a better engine helps him only partly.
 export const chaseSpeed = (car) => {
   const stock = (car.giant ? giants : table)[car.type].topSpeed;
-  return stock + (typeOf(car).topSpeed - stock) * config.tune.police;
+  // His own limousine is slow to pull away from a corner: the police drive a little slower after it.
+  return (stock + (typeOf(car).topSpeed - stock) * config.tune.police) * (car.own ? config.police.own[car.type] ?? 1 : 1);
 };
 // How many times its own size a car is drawn right now: it grows and shrinks softly.
 export const scaleOf = (car) => (car.grow ? 1 + (giants[car.type].size - 1) * car.grow * car.grow * (3 - 2 * car.grow) : 1);

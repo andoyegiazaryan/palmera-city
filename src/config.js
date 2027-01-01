@@ -370,6 +370,8 @@ export const config = {
     // Of the top speed of the player's car. Set so that a driver who is as slow and clumsy as a child gets away less
     // often with every star: about 99, 94, 79, 56 and 33 times in 100.
     share: [0.65, 0.72, 0.74, 0.77, 0.79],
+    // own: of that, while he drives a car of his that came with a home and is harder to get away in.
+    own: { limo: 0.95 },
     look: [1.2, 0.9, 0.7, 0.5, 0.4],        // seconds between looks for the player
     delay: [2.5, 2, 1.5, 1, 1],             // seconds before the first car comes
     foot: 20,               // fastest while the player walks
