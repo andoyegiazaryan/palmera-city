@@ -170,10 +170,11 @@ function secretStar(g, size) {
 }
 
 // A home: a house on a dot. Yellow while it is for sale, like its sign; white with a green check when it is his.
+// Its yellow is not the one of the arrow: the tests find the arrow by its color.
 function houseIcon(g, size, owned) {
   g.beginPath();
   g.arc(0, 0, size, 0, 7);
-  g.fillStyle = owned ? '#fff' : '#ffc52e';
+  g.fillStyle = owned ? '#fff' : '#ffb81c';
   g.fill();
   g.lineWidth = size * 0.22;
   g.strokeStyle = '#2b2622';

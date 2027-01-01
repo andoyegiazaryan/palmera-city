@@ -64,6 +64,8 @@ export async function createView({ canvas, city, world, state, quality, person: 
   if (assets.pizzaSign) renderer.initTexture(assets.pizzaSign);
   const homeSigns = createHomeSigns(materials);
   scene.add(homeSigns.group);
+  // Now, not when he first comes near: the graphics memory then stays the same everywhere.
+  for (const map of homeSigns.maps) renderer.initTexture(map);
   const flats = createHomeView({ renderer, state, assets, materials, person, sky: scene });
   const seen = new THREE.Vector3();
   let wantedPerson = personName;

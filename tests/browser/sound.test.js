@@ -196,6 +196,7 @@ const NAMES = {
   warn: 'A thief is near', swish: 'Punch in the air', punch: 'Punch hits', hurt: 'You are hit', heart: 'A heart is lost', hearts: 'Hearts are back',
   win: 'Fight won, with coins', loss: 'Fight lost', yay: 'People dance',
   door: 'Garage door', spray: 'Paint spray', bought: 'Color bought', nope: 'Too few coins, or a wrong code',
+  latch: 'The door of a home', lullaby: 'Sleep in the bed',
   key: 'Phone key', magic: 'A right code', boing: 'Super jump', grow: 'The car grows', shrink: 'The car shrinks',
   pizzaGo: 'Pizza: off you go', delivered: 'Pizza delivered', tooLate: 'The pizza got cold', tick: 'The last seconds', secret: 'Secret found',
   'horn-held': 'Plain horn, held', horn0: 'Plain horn in the garage', horn1: 'Goose horn', horn2: 'Whistle horn', horn3: 'Ship horn', horn4: 'Robot horn', horn5: 'Bubble horn',

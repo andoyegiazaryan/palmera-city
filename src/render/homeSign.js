@@ -136,11 +136,13 @@ export function createHomeSigns(materials) {
     entrance.updateMatrixWorld(true);
     entrance.traverse((o) => { o.matrixAutoUpdate = false; });
     group.add(entrance);
-    return { home, entrance, map, canvas, owned: null };
+    drawSign(canvas.getContext('2d'), false, home.price);
+    return { home, entrance, map, canvas, owned: false };
   });
 
   return {
     group,
+    maps: list.map((one) => one.map),
     update(state, camera) {
       for (let i = 0; i < list.length; i++) {
         const one = list[i];
