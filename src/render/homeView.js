@@ -374,6 +374,26 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
     };
   }
 
+  // The same thing at several places, drawn at once.
+  function together(scene, keep, node, at) {
+    const one = node.clone(true);
+    one.updateMatrixWorld(true);
+    const holder = new THREE.Object3D();
+    one.traverse((o) => {
+      if (!o.isMesh) return;
+      const copies = keep(new THREE.InstancedMesh(o.geometry, o.material, at.length));
+      copies.castShadow = copies.receiveShadow = true;
+      at.forEach(([x, y, z, turn, size], i) => {
+        holder.position.set(x, y, z);
+        holder.rotation.set(0, turn, 0);
+        holder.scale.setScalar(size);
+        holder.updateMatrix();
+        copies.setMatrixAt(i, holder.matrix.clone().multiply(o.matrixWorld));
+      });
+      scene.add(copies);
+    });
+  }
+
   function furnish(scene, room, files, keep) {
     const things = new Map(files.model.children.map((node) => [node.name, node]));
     files.model.traverse((o) => {
@@ -401,10 +421,16 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
       return holder;
     };
     const lamps = [];
+    const several = new Map();             // name: where else it stands, for things that are there more than once
     for (const [name, x, y, z, turn, size = 1] of PLACES[room.id]) {
       if (!things.has(name) || (ON[name] && !things.has(ON[name]))) continue;
-      const thing = place(things.get(name), x, y, z, turn, [size, size, size]);
-      if (name === 'lamp') lamps.push(thing);
+      // A lamp can be left out alone, see draw.
+      if (name === 'lamp') lamps.push(place(things.get(name), x, y, z, turn, [size, size, size]));
+      else several.set(name, [...(several.get(name) ?? []), [x, y, z, turn, size]]);
+    }
+    for (const [name, at] of several) {
+      if (at.length === 1) place(things.get(name), ...at[0].slice(0, 4), [at[0][4], at[0][4], at[0][4]]);
+      else together(scene, keep, things.get(name), at);
     }
     // Things of the city that are loaded already: tables, garden chairs and flowers.
     const { table, cafe, planter, shrub } = assets.models;

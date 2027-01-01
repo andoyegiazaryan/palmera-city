@@ -2,7 +2,8 @@
 // node tools/measure.js        all places
 // node tools/measure.js 0 2    first of two halves, to run both at the same time
 // tuned, at the end: his own car with a look, other wheels, the big wing, the best engine and the best tires
-// The last lines: inside the homes, where the city is not drawn. Their files load only near a home, so they are not
+// His cars stand under the roofs of the villa and the tower flat.
+// The last lines: inside each home, where the city is not drawn. Their files load only near a home, so they are not
 // part of the download for driving.
 import { serve } from './serve.js';
 import { launch } from './browser.js';
@@ -33,6 +34,17 @@ const result = await page.evaluate(async ([part, parts, tuned]) => {
   const others = ['limo', 'pickup', 'van', 'limo', 'pickup'].map((type, i) => Object.assign(structuredClone(c), { type, paint: i + 1, role: 'parked', own: false, tune: null }));
   state.cars.push(...others);
   if (tuned) Object.assign(state.tuning.on, { paint: 1, stripes: 2, tint: 2, wheels: 1, wing: 2, engine: 3, tires: 3 });
+  const { HOMES } = await import('/src/data/homes.js');
+  const { ROOMS } = await import('/src/data/rooms.js');
+  // His cars at home: the sports car at the villa beside the SUV, all three at the tower.
+  for (const [home, types] of [[HOMES[1], ['suv', 'sports']], [HOMES[2], ['limo', 'suv', 'sports']]]) {
+    types.forEach((type, i) => {
+      const spot = home.cars[i];
+      const car = Object.assign(structuredClone(c), { type, paint: i + 1, role: 'parked', own: true, on: true, tune: null, x: spot.x, z: spot.z, heading: spot.heading, vx: 0, vz: 0 });
+      Object.assign(car.prev, { x: spot.x, z: spot.z, heading: spot.heading });
+      state.cars.push(car);
+    });
+  }
   view.draw(state, 1, 10);
   while (Object.keys(view.fleet.ready).length < 4) { await new Promise((done) => { setTimeout(done, 30); }); view.draw(state, 1, 10); }
   // His wheels and wing load when they are first on a car: wait for them.
@@ -55,6 +67,8 @@ const result = await page.evaluate(async ([part, parts, tuned]) => {
   for (const l of city.landmarks) for (const [x, z] of [[0, 0], [-40, 6], [30, 32], [-30, -32], [-90, 0], [80, 0]]) if (l.kind !== 'tower' || z) places.push([l.x + x, l.z + z]);
   // The pizza shop: in front of it, from across the street, and along the street from both sides.
   if (city.pizza) for (const [x, z] of [[0, 0], [0, 8], [-25, 0], [25, 0]]) places.push([city.pizza.stop.x + x, city.pizza.stop.z + z]);
+  // In front of the villa and the tower flat and beside their cars.
+  places.push([35, -372], [46, -372], [-60, -36], [-45, -4], [-52, -2]);
   // Every 100 m of the ring road, in the lane next to the city.
   const { points } = city.ring;
   for (let i = 0; i < points.length; i += 50) places.push([points[i].x + points[i].rx * 5.4, points[i].z + points[i].rz * 5.4]);
@@ -101,37 +115,42 @@ const result = await page.evaluate(async ([part, parts, tuned]) => {
       }
     }
   });
-  // Every home: standing all over its rooms and balcony, looking all around.
-  const inside = { calls: 0, triangles: 0 };
+  // Every home: standing all over its rooms and balcony, looking all around. One home's rooms at a time.
+  const inside = [];
   const player = state.players[0];
-  const rooms = new Set();
-  for (const id of ['beach']) {
-    state.home.owned = [id];
-    Object.assign(state.home, { phase: 'off', at: id });
-    const door = { x: -450, y: 0.15, z: -14.6, driving: false };
+  state.home.owned = HOMES.map((home) => home.id);
+  for (const home of HOMES) {
+    const room = ROOMS[home.rooms];
+    Object.assign(state.home, { phase: 'off', at: home.id });
+    const door = { x: home.door.x, y: 0.15, z: home.door.z + 0.4, driving: false };
     Object.assign(player, door);
     Object.assign(player.prev, door);
-    while (!view.homes.ready.includes('flat')) { view.draw(state, 1, 0.1); await new Promise((done) => { setTimeout(done, 30); }); }
+    while (!view.homes.ready.includes(home.rooms)) { view.draw(state, 1, 0.1); await new Promise((done) => { setTimeout(done, 30); }); }
     state.home.walker = { ...structuredClone(player), y: 0 };
     state.home.phase = 'inside';
     const w = state.home.walker;
-    for (const [x, z] of [[5.1, 4.2], [3, 3], [1.5, 1.5], [3.3, -0.8], [1, -1], [6.6, 3], [8.5, 2.5], [9.4, 4.3], [1, 4.5]]) {
-      for (let a = 0; a < 16; a++) {
-        Object.assign(w, { x, z, view: (a * Math.PI) / 8, heading: (a * Math.PI) / 8 });
-        Object.assign(w.prev, { x, y: 0, z, view: w.view, heading: w.view });
-        view.draw(state, 1, 10);
-        const stats = view.stats();
-        inside.calls = Math.max(inside.calls, stats.drawCalls);
-        inside.triangles = Math.max(inside.triangles, stats.triangles);
+    const worst = { id: home.id, calls: 0, triangles: 0, loaded: view.homes.ready.length };
+    for (let x = 1.2; x < room.width; x += 1.6) {
+      for (let z = room.balcony ? -0.8 : 1; z < room.depth - 0.5; z += 1.4) {
+        for (let a = 0; a < 16; a++) {
+          Object.assign(w, { x, z, view: (a * Math.PI) / 8, heading: (a * Math.PI) / 8 });
+          Object.assign(w.prev, { x, y: 0, z, view: w.view, heading: w.view });
+          view.draw(state, 1, 10);
+          const stats = view.stats();
+          worst.calls = Math.max(worst.calls, stats.drawCalls);
+          worst.triangles = Math.max(worst.triangles, stats.triangles);
+        }
       }
     }
-    view.homes.sceneOf('flat').traverse((o) => {
+    const rooms = new Set();
+    view.homes.sceneOf(home.rooms).traverse((o) => {
       for (const m of [o.material].flat().filter(Boolean)) for (const t of Object.values(m)) if (t?.isTexture && !seen.has(t.source.uuid)) rooms.add(t);
     });
+    let roomMemory = 1024 * 1024 * 4;                    // the picture of the shadows in the rooms
+    for (const t of rooms) if (t.image?.width) roomMemory += t.image.width * t.image.height * (t.isCompressedTexture ? 1 : 4) * 1.333;
+    worst.textureMB = Math.round(roomMemory / 1e6);
+    inside.push(worst);
   }
-  let roomMemory = 1024 * 1024 * 4;                    // the picture of the shadows in the rooms
-  for (const t of rooms) if (t.image?.width) roomMemory += t.image.width * t.image.height * (t.isCompressedTexture ? 1 : 4) * 1.333;
-  inside.textureMB = Math.round(roomMemory / 1e6);
   return { ...worst, inside, textureMB: Math.round(memory / 1e6), modelMB: Math.round(view.blocks.megabytes()) };
 }, [part, parts, tuned]);
 console.log(`draw calls        ${result.calls} (limit 200) at ${result.at}`);
@@ -139,8 +158,10 @@ console.log(`visible triangles ${result.visible} (limit 500000), at ${result.spo
 console.log(`texture memory    ${result.textureMB} MB (limit 200)`);
 console.log(`model memory      ${result.modelMB} MB at the last place`);
 console.log(`download          ${(bytes / 1e6).toFixed(1)} MB (limit 25)`);
-console.log(`inside            draw calls ${result.inside.calls} (limit 60), triangles ${result.inside.triangles} (limit 100000)`);
-console.log(`                  textures ${result.inside.textureMB} MB more, ${result.textureMB + result.inside.textureMB} MB with the city (limit 200)`);
+for (const home of result.inside) {
+  console.log(`inside ${home.id.padEnd(10)} draw calls ${home.calls} (limit 60), triangles ${home.triangles} (limit 100000)`);
+  console.log(`                  textures ${home.textureMB} MB more, ${result.textureMB + home.textureMB} MB with the city (limit 200), homes in memory ${home.loaded}`);
+}
 console.log(`                  rooms download ${(homeBytes / 1e6).toFixed(1)} MB, only near a home`);
 await browser.close();
 server.close();

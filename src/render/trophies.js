@@ -53,19 +53,21 @@ export function createTrophies(shelf, { assets, materials, wood, pizza, gold, ke
   const disc = keep(new THREE.CylinderGeometry(radius, radius * 1.06, 0.022, 24));
   const rim = keep(new THREE.TorusGeometry(radius * 0.86, 0.005, 6, 32).rotateX(Math.PI / 2));
 
-  // Each thing in a group of its own, standing on its stand; long is along the wall.
+  // Each thing in a group of its own, standing on its stand; long is along the wall. The stands are drawn at once.
   const long = radius * 2.15;
   const things = [golden(), ramp(), box(), dish()];
+  const stands = keep(new THREE.InstancedMesh(disc, dark, things.length));
+  const rings = keep(new THREE.InstancedMesh(rim, brass, things.length));
+  stands.receiveShadow = true;
+  group.add(stands, rings);
+  const at = new THREE.Matrix4();
   const places = things.map((thing, i) => {
     const x = (i - 1.5) * (shelf.width / 4);
-    const stand = new THREE.Mesh(disc, dark);
-    stand.position.set(x, LOW + 0.011, DEEP / 2);
-    const ring = new THREE.Mesh(rim, brass);
-    ring.position.set(x, LOW + 0.024, DEEP / 2);
-    stand.receiveShadow = true;
+    stands.setMatrixAt(i, at.makeTranslation(x, LOW + 0.011, DEEP / 2));
+    rings.setMatrixAt(i, at.makeTranslation(x, LOW + 0.024, DEEP / 2));
     thing.position.set(x, LOW + 0.028, DEEP / 2);
     thing.visible = false;
-    group.add(stand, ring, thing);
+    group.add(thing);
     return thing;
   });
 
