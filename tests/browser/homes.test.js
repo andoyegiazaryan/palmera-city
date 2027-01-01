@@ -147,7 +147,7 @@ for (const home of HOMES.slice(1)) {
         now = await facts(page);
         assert.deepEqual([now.bed, now.driving, now.car.type, now.car.own], [home.id, true, home.car, true]);
         assert.ok(parked(now.car, home), `car at ${now.car.x} ${now.car.z}`);
-        assert.deepEqual(await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /home-\d|home-view/.test(n))), []);
+        assert.deepEqual(await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /home-(\d|villa|tower)|home-view|\/marble-/.test(n))), []);
         await play(page);
         await page.evaluate(finger, ['pointerdown', 3, '#gas']);
         await until(page, (z) => window.__game.state.cars[window.__game.state.players[0].car].z > z + 10, now.car.z);

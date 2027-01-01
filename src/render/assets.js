@@ -85,14 +85,21 @@ export async function loadAssets(renderer, person, onProgress, downloads, first 
       await new Promise((done) => { setTimeout(done, 5000); });
     }
   };
-  // views: the names of the pictures seen from that home's windows.
-  assets.loadHome = async (views) => {
-    const [model, ...maps] = await Promise.all([later(HOME), ...[...HOME_MAPS, ...views].map(texturePath).map((url) => read(ktx2, url).finally(() => downloads.release(url)))]);
-    const [color, normal, data, clothNormal, clothData, ...seen] = maps;
+  // views: the names of the pictures seen from that home's windows. own: its file of furniture, if it has one.
+  // stone: the name of its floor, where that is not the wood floor.
+  assets.loadHome = async ({ views, own, stone }) => {
+    const names = [...HOME_MAPS, ...(stone ? ['color', 'normal', 'data'].map((kind) => `${stone}-${kind}-1`) : []), ...views];
+    const [model, extra, ...maps] = await Promise.all([later(HOME), own ? later(`assets/models/${own}.glb`) : null, ...names.map(texturePath).map((url) => read(ktx2, url).finally(() => downloads.release(url)))]);
+    for (const thing of [...(extra?.scene.children ?? [])]) model.scene.add(thing);
+    const [color, normal, data, clothNormal, clothData] = maps;
+    const [stoneColor, stoneNormal, stoneData] = stone ? maps.slice(HOME_MAPS.length) : [];
+    const seen = maps.slice(maps.length - views.length);
+    const surfaces = [color, normal, data, clothNormal, clothData, ...(stone ? [stoneColor, stoneNormal, stoneData] : [])];
     for (const t of maps) t.anisotropy = anisotropy;
-    for (const t of [color, normal, data, clothNormal, clothData]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    for (const t of [color, ...seen]) t.colorSpace = THREE.SRGBColorSpace;
-    return { model: model.scene, floor: { color, normal, data }, cloth: { normal: clothNormal, data: clothData }, views: new Map(views.map((name, i) => [name, seen[i]])) };
+    for (const t of surfaces) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    for (const t of [color, ...(stone ? [stoneColor] : []), ...seen]) t.colorSpace = THREE.SRGBColorSpace;
+    const floor = { color, normal, data };
+    return { model: model.scene, floor, stone: stone ? { color: stoneColor, normal: stoneNormal, data: stoneData } : null, cloth: { normal: clothNormal, data: clothData }, views: new Map(views.map((name, i) => [name, seen[i]])) };
   };
   jobs.push(start(gltf, `assets/models/${person}-${PEOPLE[person]}.glb`).then(({ scene }) => { assets.person = scene; }));
   jobs.push(start(gltf, MOVES).then(({ animations }) => { assets.moves = animations; }));

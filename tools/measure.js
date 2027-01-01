@@ -22,7 +22,7 @@ page.on('response', (r) => {
   if (!r.url().startsWith('http') || counted.has(r.url())) return;
   counted.add(r.url());
   const size = Number(r.headers()['content-length'] ?? 0);
-  if (/assets\/(models\/home-|textures\/(home-|floor-|cloth-))/.test(r.url())) homeBytes += size;
+  if (/assets\/(models\/home-|textures\/(home-|floor-|cloth-|marble-))/.test(r.url())) homeBytes += size;
   else bytes += size;
 });
 await page.goto(`${url}?test=1&quality=standard&traffic=0&people=0`);

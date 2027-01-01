@@ -122,7 +122,7 @@ export const TOWER_FLAT = {
   furniture: [
     { name: 'lounge', box: [1.15, 1.15, 2.15, 2.35] },
     { name: 'armchair', box: [3.35, 0.95, 4.2, 1.95] },
-    { name: 'roundTable', box: [2.2, 2.4, 3.4, 3.6] },
+    { name: 'lowTable', box: [2.2, 2.4, 3.4, 3.6] },
     { name: 'sofa', box: [1.75, 3.85, 3.65, 4.95] },
     { name: 'diningTable', box: [6.05, 2.45, 7.15, 3.55] },
     { name: 'chair', box: [5.4, 2.75, 5.85, 3.2] }, { name: 'chair', box: [7.35, 2.75, 7.8, 3.2] },

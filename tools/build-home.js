@@ -2,6 +2,7 @@
 // standing on the floor at its middle; the lamp hangs from y = 0. Sources: Poly Haven (CC0), and from Sketchfab the
 // bed, sofa, kitchen, fridge, wardrobe and the pizza of the trophy shelf (CC BY 4.0), see assets/LICENSES.md.
 // Run tools/make-home-view.js first: the framed photo shows that view.
+// The villa and the tower flat each have a file of their own beside it, for their own furniture (Poly Haven, CC0).
 // node tools/build-home.js
 import { compactPrimitive, weldPrimitive } from '@gltf-transform/functions';
 import { copyPrimitive, finish, getBounds, io, mergePrimitives, newModel, phMaterials, reduce, reduceHard, setTexture, sharp, triangles } from './lib/model.js';
@@ -22,6 +23,58 @@ const THINGS = {
   plant: ['polyhaven', 'pachira_aquatica_01', 3200, 512, { parts: /_a$/, hard: true }],
   basket: ['polyhaven', 'wicker_basket_01', 600, 256, { hard: true }],
   apple: ['polyhaven', 'food_apple_01', 120, 256, { hard: true }],
+};
+
+// One thing of THINGS or SETS into a file.
+async function thing(doc, scene, name, [folder, source, target, size, options = {}]) {
+  const src = await io.read(`.cache/${folder}/${source}/${source}${options.end ?? ''}.gltf`);
+  if (name === 'frame') await ownPhoto(src);
+  if (name === 'vase') await noSticker(src);
+  // New colors for some materials, by their name.
+  for (const [pattern, change] of options.colors ?? []) {
+    for (const material of src.getRoot().listMaterials()) {
+      const texture = material.getBaseColorTexture();
+      if (pattern.test(material.getName()) && texture) texture.setImage(await change(sharp(texture.getImage()).removeAlpha()).png().toBuffer());
+    }
+  }
+  const materials = await phMaterials(doc, src, source, size, `${name}-`);
+  const nodes = src.getRoot().listNodes().filter((n) => n.getMesh() && (!options.parts || options.parts.test(n.getName())));
+  const all = nodes.flatMap((n) => n.getMesh().listPrimitives().filter((p) => !options.without?.test(p.getMaterial().getName())).map((p) => [n, p]));
+  const total = all.reduce((sum, [, p]) => sum + p.getIndices().getCount() / 3, 0);
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const n of nodes) {
+    const b = getBounds(n);
+    for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], b.min[i]); max[i] = Math.max(max[i], b.max[i]); }
+  }
+  const center = move(-(min[0] + max[0]) / 2, -(options.hang ? max[1] : min[1]), -(min[2] + max[2]) / 2);
+  const mesh = doc.createMesh(name);
+  for (const [n, p] of all) {
+    const copy = copyPrimitive(doc, copyPrimitive(doc, p, n.getWorldMatrix(), null), center, materials.get(p.getMaterial()));
+    const now = copy.getIndices().getCount() / 3;
+    mesh.addPrimitive((options.hard ? reduceHard : reduce)(copy, Math.max(12, (now * target) / total), 0.05));
+  }
+  scene.addChild(doc.createNode(name).setMesh(mesh));
+}
+
+// The furniture that only one home has, in the same form. The villa is warm and classic. The tower flat is modern
+// and light: its black leather is made cream, its black table white and its dark woods lighter.
+const lighter = (brightness, saturation = 1) => (image) => image.modulate({ brightness, saturation });
+const OWN = { end: '_1k' };
+const SETS = {
+  villa: {
+    bigSofa: ['home', 'sofa_03', 6500, 512, { ...OWN, colors: [[/sofa/, lighter(1.35)]] }],
+    armchair: ['home', 'ArmChair_01', 3500, 512, OWN],
+    diningTable: ['home', 'dining_table', 700, 512, { ...OWN, parts: /^dining_table$/ }],
+    diningChair: ['home', 'dining_chair_02', 1500, 256, { ...OWN, colors: [[/chair/, (image) => image.linear(1.7, 22)]] }],
+    gardenSet: ['home', 'outdoor_table_chair_set_01', 4200, 256, OWN],
+  },
+  tower: {
+    lounge: ['home', 'mid_century_lounge_chair', 4000, 512, { ...OWN, colors: [[/lounge/, lighter(1.4, 0.8)]] }],
+    clubChair: ['home', 'modern_arm_chair_01', 4200, 512, { ...OWN, colors: [[/pillow/, (image) => image.linear(1.3, 165)], [/legs/, lighter(1.25)]] }],
+    lowTable: ['home', 'modern_coffee_table_02', 4500, 256, { ...OWN, hard: true, colors: [[/base/, (image) => image.linear(0.8, 205)], [/wood/, lighter(1.9, 0.9)]] }],
+    cabinet: ['home', 'modern_wooden_cabinet', 2600, 512, { ...OWN, hard: true, colors: [[/cabinet/, (image) => image.linear(1.9, 55)]] }],
+  },
 };
 
 // The framed photo shows our own sea instead of the photo that came with it: there were people on its beach.
@@ -367,29 +420,13 @@ async function pizza() {
 const doc = newModel();
 const scene = doc.getRoot().listScenes()[0];
 for (const [name, make] of Object.entries({ bed, sofa, kitchen, fridge, wardrobe })) scene.addChild(doc.createNode(name).setMesh(await make()));
-for (const [name, [folder, source, target, size, options = {}]] of Object.entries(THINGS)) {
-  const src = await io.read(`.cache/${folder}/${source}/${source}.gltf`);
-  if (name === 'frame') await ownPhoto(src);
-  if (name === 'vase') await noSticker(src);
-  const materials = await phMaterials(doc, src, source, size, `${name}-`);
-  const nodes = src.getRoot().listNodes().filter((n) => n.getMesh() && (!options.parts || options.parts.test(n.getName())));
-  const all = nodes.flatMap((n) => n.getMesh().listPrimitives().filter((p) => !options.without?.test(p.getMaterial().getName())).map((p) => [n, p]));
-  const total = all.reduce((sum, [, p]) => sum + p.getIndices().getCount() / 3, 0);
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  for (const n of nodes) {
-    const b = getBounds(n);
-    for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], b.min[i]); max[i] = Math.max(max[i], b.max[i]); }
-  }
-  const center = move(-(min[0] + max[0]) / 2, -(options.hang ? max[1] : min[1]), -(min[2] + max[2]) / 2);
-  const mesh = doc.createMesh(name);
-  for (const [n, p] of all) {
-    const copy = copyPrimitive(doc, copyPrimitive(doc, p, n.getWorldMatrix(), null), center, materials.get(p.getMaterial()));
-    const now = copy.getIndices().getCount() / 3;
-    mesh.addPrimitive((options.hard ? reduceHard : reduce)(copy, Math.max(12, (now * target) / total), 0.05));
-  }
-  scene.addChild(doc.createNode(name).setMesh(mesh));
-}
+for (const [name, one] of Object.entries(THINGS)) await thing(doc, scene, name, one);
 scene.addChild(doc.createNode('pizza').setMesh(await pizza()));
 await doc.transform(mergePrimitives);
 await finish(doc, 'assets/models/home-2.glb');
+for (const [home, things] of Object.entries(SETS)) {
+  const own = newModel();
+  for (const [name, one] of Object.entries(things)) await thing(own, own.getRoot().listScenes()[0], name, one);
+  await own.transform(mergePrimitives);
+  await finish(own, `assets/models/home-${home}-1.glb`);
+}

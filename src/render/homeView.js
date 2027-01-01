@@ -45,13 +45,13 @@ const LOOKS = {
     eye: [4.6, 1.7, 0], views: round('home-view-1'),
   },
   villa: {
-    paint: WARM, bedroom: SAGE, split: 7.8, curtains: true,
+    paint: WARM, bedroom: SAGE, split: 7.8, curtains: true, own: 'home-villa-1',
     rugs: [[1.3, 1.1, 3.8, 4.4, RUG, RUG_EDGE], [8.9, 1.2, 10.8, 4.2, GREY_RUG, GREY_EDGE]],
     lights: [[2.6, 3], [5.6, 4.4], [9.9, 3.2]],
     eye: [4.6, 1.7, 0], views: round('home-view-villa-1'),
   },
   tower: {
-    paint: CHALK, bedroom: SLATE, split: 9.2, curtains: false,
+    paint: CHALK, bedroom: SLATE, split: 9.2, curtains: false, own: 'home-tower-1', stone: 'marble',
     rugs: [[1.4, 1.3, 4.3, 4.7, GREY_RUG, GREY_EDGE], [10.1, 1.3, 12.2, 4.4, GREY_RUG, GREY_EDGE]],
     lights: [[2.8, 3], [6.6, 4], [11, 3.4]],
     // Room -z looks west, -x south and +x north of the tower.
@@ -59,7 +59,7 @@ const LOOKS = {
   },
 };
 
-// What stands where: [name in assets/models/home-2.glb, x, y, z, turn, size]. A thing that the file does not have is
+// What stands where: [name in assets/models/home-2.glb or in the home's own file, x, y, z, turn, size]. A thing that the file does not have is
 // left out, and its place stays empty.
 const PLACES = {
   flat: [
@@ -85,18 +85,20 @@ const PLACES = {
   ],
   villa: [
     ['plant', 0.42, 0, 0.42, 0],
-    ['sofa', 0.66, 0, 2.66, Math.PI / 2],
-    ['pillows', 0.7, 0.42, 2.2, Math.PI / 2, 0.75],
+    ['bigSofa', 0.62, 0, 2.66, Math.PI / 2],
+    ['armchair', 2.85, 0, 4.1, -2.67],
     ['coffeeTable', 2.05, 0, 2.5, 0],
     ['shell', 2.02, 0.39, 2.75, 0.8],
-    ['chair', 5.02, 0, 1.68, 0],
-    ['chair', 6.02, 0, 1.68, 0],
-    ['chair', 5.02, 0, 3.72, Math.PI],
-    ['chair', 6.02, 0, 3.72, Math.PI],
-    ['vase', 5.52, 0.76, 2.7, 0],
-    ['basket', 5.0, 0.76, 2.7, 0.3],
-    ['apple', 4.96, 0.79, 2.68, 0],
-    ['apple', 5.06, 0.79, 2.74, 2],
+    ['diningTable', 5.52, 0, 2.7, 0],
+    ['diningChair', 5.02, 0, 1.85, 0],
+    ['diningChair', 6.02, 0, 1.85, 0],
+    ['diningChair', 5.02, 0, 3.55, Math.PI],
+    ['diningChair', 6.02, 0, 3.55, Math.PI],
+    ['vase', 5.52, 0.79, 2.7, 0],
+    ['basket', 5.0, 0.79, 2.7, 0.3],
+    ['apple', 4.96, 0.82, 2.68, 0],
+    ['apple', 5.06, 0.82, 2.74, 2],
+    ['gardenSet', 1.6, 0, -1.07, Math.PI / 2],
     ['lamp', 2.4, 3.14, 2.6, 0, 0.7],
     ['lamp', 5.55, 3.14, 2.7, 0, 0.7],
     ['lamp', 9.9, 3.14, 2.9, 0, 0.7],
@@ -109,12 +111,17 @@ const PLACES = {
   ],
   tower: [
     ['plant', 8.6, 0, 0.45, 0],
+    ['lounge', 1.68, 0, 1.75, 0.75],
+    ['clubChair', 3.78, 0, 1.45, -0.56],
+    ['lowTable', 2.8, 0, 3, 0],
+    ['shell', 2.62, 0.37, 2.8, 0.8],
     ['sofa', 2.7, 0, 4.4, Math.PI],
-    ['coffeeTable', 2.8, 0, 3, Math.PI / 2],
-    ['shell', 3.05, 0.39, 3, 0.8],
+    ['pillows', 3.15, 0.42, 4.36, Math.PI, 0.75],
     ['chair', 5.62, 0, 2.97, Math.PI / 2],
     ['chair', 7.58, 0, 2.97, -Math.PI / 2],
     ['vase', 6.6, 0.76, 3, 0],
+    ['cabinet', 6.75, 0, 7.17, Math.PI, 0.9],
+    ['vase', 6.1, 0.61, 7.17, 1],
     ['lamp', 2.8, 3.04, 3, 0, 0.8],
     ['lamp', 6.6, 3.04, 3, 0, 0.8],
     ['lamp', 11, 3.04, 3.2, 0, 0.7],
@@ -136,9 +143,7 @@ const CITY = {
     [planter, 5.97, 0, -1.3, 0, [1, 1, 1]],
     [shrub, 5.97, 0.34, -1.3, 0, [1.3, 1.6, 1.6]],
   ],
-  villa: ({ table, cafe, planter, shrub }) => [
-    [table, 5.52, 0, 2.7, 0, [0.9, 0.79, 0.9]],
-    [cafe, 1.6, 0, -1.05, Math.PI / 2, [1, 1, 1]],
+  villa: ({ planter, shrub }) => [
     [planter, 7.3, 0, -1.6, 0, [1, 1, 1]],
     [shrub, 7.3, 0.34, -1.6, 0, [1.3, 1.6, 1.6]],
     [planter, 0.4, 0, -1.6, Math.PI / 2, [1, 1, 1]],
@@ -306,8 +311,12 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
       box(frame, pane.from - 0.55, 2.51, 0.11, pane.to + 0.55, 2.54, 0.14, METAL);
     }
 
-    for (const texture of [...Object.values(files.floor), ...Object.values(files.cloth), ...files.views.values()]) keep(texture);
-    const floorMaterial = keep(new THREE.MeshStandardMaterial({ map: files.floor.color, normalMap: files.floor.normal, roughnessMap: files.floor.data, aoMap: files.floor.data, vertexColors: true, metalness: 0 }));
+    for (const texture of [...Object.values(files.floor), ...Object.values(files.cloth), ...Object.values(files.stone ?? {}), ...files.views.values()]) keep(texture);
+    const surface = (maps) => keep(new THREE.MeshStandardMaterial({ map: maps.color, normalMap: maps.normal, roughnessMap: maps.data, aoMap: maps.data, vertexColors: true, metalness: 0 }));
+    const wood = surface(files.floor);
+    // Polished stone shines more than wood.
+    const floorMaterial = files.stone ? surface(files.stone) : wood;
+    if (files.stone) floorMaterial.roughness = 0.75;
     const clothMaterial = keep(new THREE.MeshStandardMaterial({ normalMap: files.cloth.normal, roughnessMap: files.cloth.data, vertexColors: true, metalness: 0, side: THREE.DoubleSide }));
     const glassMaterial = keep(new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }));
     // Smooth paint: only the grain of the plaster of the city, without its stains.
@@ -357,7 +366,7 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
       lamp.position.set(x, 2.1, z);
       scene.add(lamp);
     }
-    const trophies = createTrophies(room.shelf, { assets, materials, wood: floorMaterial, pizza: files.model.getObjectByName('pizza'), gold: PAINTS[GOLDEN.paint], keep });
+    const trophies = createTrophies(room.shelf, { assets, materials, wood, pizza: files.model.getObjectByName('pizza'), gold: PAINTS[GOLDEN.paint], keep });
     scene.add(trophies.group);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => { o.matrixAutoUpdate = false; });
@@ -447,7 +456,8 @@ export function createHomeView({ renderer, state, assets, materials, person, sky
   async function load(room) {
     rooms[room.id] = { loading: true };
     try {
-      const files = await assets.loadHome([...new Set(LOOKS[room.id].views.map(([name]) => name))]);
+      const { views, own, stone } = LOOKS[room.id];
+      const files = await assets.loadHome({ views: [...new Set(views.map(([name]) => name))], own, stone });
       const built = build(room, files);
       // Now, not at the first picture inside: then he does not see it stop.
       await renderer.compileAsync(built.scene, camera);

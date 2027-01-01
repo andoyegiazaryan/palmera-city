@@ -26,6 +26,11 @@ const SETS = {
     files: { color: 'WoodFloor051_1K-JPG_Color', normal: 'WoodFloor051_1K-JPG_NormalGL', ao: 'WoodFloor051_1K-JPG_AmbientOcclusion', rough: 'WoodFloor051_1K-JPG_Roughness' },
   },
   cloth: { from: 'fabric_pattern_05', size: 512, only: ['normal', 'data'] },
+  // The floor of the tower flat: ambientCG's Marble012.
+  marble: {
+    dir: '.cache/home/Marble012', size: 1024, normalSize: 512, color: (i) => i.modulate({ brightness: 1.05 }),
+    files: { color: 'Marble012_1K-JPG_Color', normal: 'Marble012_1K-JPG_NormalGL', rough: 'Marble012_1K-JPG_Roughness' },
+  },
 };
 
 const KINDS = ['color', 'normal', 'data'];

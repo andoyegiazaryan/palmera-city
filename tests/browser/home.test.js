@@ -17,7 +17,7 @@ const FILES = 'performance.setResourceTimingBufferSize(2000);';
 
 const until = (page, check, arg = null) => page.waitForFunction(check, arg, { timeout: 90000 });
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
-const homeFiles = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /home-\d|\/floor-|\/cloth-|home-view/.test(n)));
+const homeFiles = (page) => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /home-(\d|villa|tower)|\/floor-|\/cloth-|\/marble-|home-view/.test(n)));
 const facts = (page) => page.evaluate(() => {
   const { state: s, view } = window.__game;
   const h = s.home;
