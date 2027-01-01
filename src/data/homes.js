@@ -21,6 +21,7 @@ export const HOMES = [
     cars: [{ x: 50.3, z: -380.6, heading: 0 }, { x: 53.7, z: -380.6, heading: 0 }],
     garage: 2,
     roofed: true,
+    drive: -370,                                     // the curb of the street that its drive leads to
     car: 'suv',
     rooms: 'villa',
   },
@@ -28,6 +29,7 @@ export const HOMES = [
     id: 'tower',
     price: config.home.price.tower,
     door: { x: -60, z: -51, angle: 0 },             // the tallest tower, from its square
+    free: true,                                      // no house wall beside the door: the signs stand on posts
     cars: [{ x: -48.3, z: -14.4, heading: 0 }, { x: -44.9, z: -14.4, heading: 0 }, { x: -41.5, z: -14.4, heading: 0 }],
     garage: 3,
     roofed: true,
