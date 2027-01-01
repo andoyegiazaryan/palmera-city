@@ -125,7 +125,7 @@ test('a saved game from before the tuning loads with all it had, and stays as it
     await choice(page, 'tint', 1);
     await buy(page);
     await leave(page);
-    await until(page, (key) => JSON.parse(localStorage.getItem(key))?.v === 4, KEY);
+    await until(page, (key) => JSON.parse(localStorage.getItem(key))?.v === 5, KEY);
     const now = await saved(page);
     assert.deepEqual([now.coins, now.color, now.freeColorUsed, now.secrets, now.firstFight, now.cars.sports.on.tint], [250, 4, true, [true, false, false], true, 1]);
     await page.reload();
