@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { HOMES } from '../../src/data/homes.js';
 import { ROOMS } from '../../src/data/rooms.js';
-import { finger, open, SHOTS } from './helpers.js';
+import { finger, open, settled, SHOTS } from './helpers.js';
 
 const query = (lang = 'en') => `?test=1&lang=${lang}&quality=standard&traffic=0&people=0&drones=0&thieves=0&police=0`;
 const KEY = 'palmera-city.progress';
@@ -186,8 +186,7 @@ describe('from home to home', () => {
       const empty = async () => {
         await put(page, 240, 240, 0);
         await until(page, () => window.__game.view.homes.ready.length === 0);
-        await page.waitForTimeout(3000);
-        return (await facts(page)).memory;
+        return settled(page);
       };
       const round = async () => { for (const home of HOMES) await visit(home); return empty(); };
       await round();                         // the city and his cars get their last things

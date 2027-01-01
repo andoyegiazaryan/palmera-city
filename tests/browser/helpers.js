@@ -47,6 +47,22 @@ export async function openReady(options, ready) {
   }
 }
 
+// The city and the rooms go to the graphics chip a few shapes at a time, frame after frame, so a count of what it holds
+// means something only when it has stopped changing: here, the same through this many drawn frames.
+export const settled = (page, frames = 60) => page.evaluate((frames) => new Promise((done) => {
+  const { info } = window.__game.view.renderer;
+  let last = '';
+  let since = 0;
+  const look = () => {
+    const { geometries, textures } = info.memory;
+    const now = `${geometries} ${textures}`;
+    if (now !== last) { last = now; since = info.render.frame; }
+    if (info.render.frame - since >= frames) done({ geometries, textures });
+    else requestAnimationFrame(look);
+  };
+  look();
+}), frames);
+
 // Runs in the page: one made-up finger. [type, id, selector, dx, dy]
 export const finger = ([type, id, selector, dx, dy]) => {
   const el = document.querySelector(selector);

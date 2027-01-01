@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { HOMES } from '../../src/data/homes.js';
 import { ROOMS } from '../../src/data/rooms.js';
-import { finger, NOTCH, open, SHOTS, UPRIGHT } from './helpers.js';
+import { finger, NOTCH, open, settled, SHOTS, UPRIGHT } from './helpers.js';
 
 const [home] = HOMES;
 const room = ROOMS[home.rooms];
@@ -180,10 +180,10 @@ describe('the beach flat', () => {
         await page.waitForTimeout(100);
       };
       // In the first visits the city around the door still gets its last things.
-      for (let i = 0; i < 5; i++) await visit();
-      const first = (await facts(page)).memory;
+      for (let i = 0; i < 5; i++) { await visit(); await settled(page); }
+      const first = await settled(page);
       for (let i = 5; i < 30; i++) await visit();
-      assert.deepEqual((await facts(page)).memory, first);
+      assert.deepEqual(await settled(page), first);
       // Far away the rooms are freed, and they load again when he comes back.
       const freed = [];
       const back = [];
@@ -194,9 +194,9 @@ describe('the beach flat', () => {
           Object.assign(p.prev, { x: -200, z: -5 });
         });
         await until(page, () => window.__game.view.homes.ready.length === 0);
-        freed.push((await facts(page)).memory);
+        freed.push(await settled(page));
         await visit();
-        back.push((await facts(page)).memory.textures);
+        back.push((await settled(page)).textures);
       }
       // Without the rooms the count comes down to the same every time. With them, how much of the city is built
       // around the door differs a little, so only its pictures are compared.
