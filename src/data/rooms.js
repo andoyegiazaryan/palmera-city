@@ -43,6 +43,8 @@ export const FLAT = {
   ],
   // Where the button does something.
   spots: { exit: [5.1, 5.15], bed: [8.1, 2.4], wardrobe: [9.45, 4.3] },
+  // The trophy shelf on a wall, above the sofa: its middle, the way it faces and how wide it is.
+  shelf: { x: 0.06, z: 2.2, turn: Math.PI / 2, width: 1.7 },
   // At the wardrobe he turns his back to it, so that the camera can see what he has on.
   wardrobeFace: (-3 * Math.PI) / 4,
   // Where he stands when he comes in, and where he looks.
@@ -81,13 +83,14 @@ export const VILLA = {
     { name: 'chair', box: [4.8, 3.5, 5.25, 3.95] }, { name: 'chair', box: [5.8, 3.5, 6.25, 3.95] },
     { name: 'kitchen', box: [0.2, 6.37, 3.2, 6.94], tall: true },
     { name: 'fridge', box: [3.26, 6.16, 3.94, 6.94], tall: true },
-    { name: 'shelf', box: [6.2, 6.6, 7.7, 6.94], tall: true },
+    { name: 'shelf', box: [6.2, 6.72, 7.7, 6.94] },
     { name: 'bed', box: [9.87, 1.75, 11.94, 3.45] },
     { name: 'bedside', box: [11.45, 1.1, 11.94, 1.65] },
     { name: 'wardrobe', box: [11.03, 6, 11.94, 6.94], tall: true },
     { name: 'gardenSet', box: [0.6, -1.6, 2.6, -0.55] },
   ],
   spots: { exit: [5, 6.45], bed: [9.3, 2.6], wardrobe: [10.65, 5.7] },
+  shelf: { x: 6.95, z: 6.94, turn: Math.PI, width: 1.5 },
   wardrobeFace: (-3 * Math.PI) / 4,
   entry: { x: 5, z: 5.6, heading: Math.PI },
 };
@@ -125,13 +128,14 @@ export const TOWER_FLAT = {
     { name: 'chair', box: [5.4, 2.75, 5.85, 3.2] }, { name: 'chair', box: [7.35, 2.75, 7.8, 3.2] },
     { name: 'kitchen', box: [1.2, 6.87, 4.2, 7.44], tall: true },
     { name: 'fridge', box: [4.3, 6.66, 4.98, 7.44], tall: true },
-    { name: 'cabinet', box: [5.75, 6.9, 7.95, 7.44] },
-    { name: 'shelf', box: [8.15, 7.1, 9.1, 7.44], tall: true },
+    { name: 'cabinet', box: [5.65, 6.9, 7.85, 7.44] },
+    { name: 'shelf', box: [8.02, 7.22, 9.12, 7.44] },
     { name: 'bed', box: [10.9, 1.95, 12.94, 3.65] },
     { name: 'bedside', box: [12.45, 1.3, 12.94, 1.85] },
     { name: 'wardrobe', box: [12.03, 6.5, 12.94, 7.44], tall: true },
   ],
   spots: { exit: [5.1, 6.4], bed: [10.35, 2.8], wardrobe: [11.65, 6.2] },
+  shelf: { x: 8.57, z: 7.44, turn: Math.PI, width: 1.1 },
   wardrobeFace: (-3 * Math.PI) / 4,
   entry: { x: 5.1, z: 5.4, heading: Math.PI },
 };

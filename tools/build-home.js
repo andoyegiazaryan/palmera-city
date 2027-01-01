@@ -1,6 +1,6 @@
-// The things in the rooms of a home, in one model file: assets/models/home-1.glb. Each is a node with its own name,
+// The things in the rooms of a home, in one model file: assets/models/home-2.glb. Each is a node with its own name,
 // standing on the floor at its middle; the lamp hangs from y = 0. Sources: Poly Haven (CC0), and from Sketchfab the
-// bed, sofa, kitchen, fridge and wardrobe (CC BY 4.0), see assets/LICENSES.md.
+// bed, sofa, kitchen, fridge, wardrobe and the pizza of the trophy shelf (CC BY 4.0), see assets/LICENSES.md.
 // Run tools/make-home-view.js first: the framed photo shows that view.
 // node tools/build-home.js
 import { compactPrimitive, weldPrimitive } from '@gltf-transform/functions';
@@ -243,6 +243,127 @@ async function wardrobe() {
   return mesh;
 }
 
+// The pizza for the trophy shelf, one meter wide. The scan that the pictures of the pizza were taken from is a heap
+// of small pieces that fall apart when reduced: so it is looked at from above, and its heights and colors go on a
+// smooth round disc.
+async function pizza() {
+  const SIZE = 256;
+  const src = await io.read('.cache/pizza_from_mozza.glb');
+  const { min, max } = getBounds(src.getRoot().listScenes()[0]);
+  const wide = Math.max(max[0] - min[0], max[2] - min[2]);
+  const [left, back] = [(min[0] + max[0] - wide) / 2, (min[2] + max[2] - wide) / 2];
+  const heights = new Float32Array(SIZE * SIZE).fill(-1);
+  const colors = Buffer.alloc(SIZE * SIZE * 3);
+  const pictures = new Map();
+  for (const node of src.getRoot().listNodes().filter((n) => n.getMesh())) {
+    const m = node.getWorldMatrix();
+    for (const prim of node.getMesh().listPrimitives()) {
+      const texture = prim.getMaterial().getBaseColorTexture();
+      if (!pictures.has(texture)) pictures.set(texture, await sharp(texture.getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true }));
+      const { data, info } = pictures.get(texture);
+      const position = prim.getAttribute('POSITION');
+      const uv = prim.getAttribute('TEXCOORD_0');
+      const index = prim.getIndices();
+      const corner = [[], [], []];
+      const map = [[], [], []];
+      for (let t = 0; t < index.getCount(); t += 3) {
+        for (let k = 0; k < 3; k++) {
+          const i = index.getScalar(t + k);
+          const [x, y, z] = position.getElement(i, []);
+          const w = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+          corner[k] = [((w[0] - left) / wide) * SIZE, (w[1] - min[1]) / wide, ((w[2] - back) / wide) * SIZE];
+          map[k] = uv.getElement(i, []);
+        }
+        const [p, q, r] = corner;
+        const area = (q[0] - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (q[2] - p[2]);
+        if (Math.abs(area) < 1e-9) continue;
+        const from = (k) => Math.max(0, Math.floor(Math.min(p[k], q[k], r[k])));
+        const to = (k) => Math.min(SIZE - 1, Math.ceil(Math.max(p[k], q[k], r[k])));
+        for (let row = from(2); row <= to(2); row++) {
+          for (let col = from(0); col <= to(0); col++) {
+            const [x, z] = [col + 0.5, row + 0.5];
+            const b = ((x - p[0]) * (r[2] - p[2]) - (r[0] - p[0]) * (z - p[2])) / area;
+            const c = ((q[0] - p[0]) * (z - p[2]) - (x - p[0]) * (q[2] - p[2])) / area;
+            const a = 1 - b - c;
+            if (a < -0.02 || b < -0.02 || c < -0.02) continue;
+            const height = a * p[1] + b * q[1] + c * r[1];
+            const at = row * SIZE + col;
+            if (height <= heights[at]) continue;
+            heights[at] = height;
+            const u = Math.min(info.width - 1, Math.max(0, Math.floor((a * map[0][0] + b * map[1][0] + c * map[2][0]) * info.width)));
+            const v = Math.min(info.height - 1, Math.max(0, Math.floor((a * map[0][1] + b * map[1][1] + c * map[2][1]) * info.height)));
+            data.copy(colors, at * 3, (v * info.width + u) * 3, (v * info.width + u) * 3 + 3);
+          }
+        }
+      }
+    }
+  }
+  // The disc: rings around the middle, as far out to each side as the scan reaches, and its edge down to the table.
+  const covered = (col, row) => col >= 0 && row >= 0 && col < SIZE && row < SIZE && heights[Math.floor(row) * SIZE + Math.floor(col)] >= 0;
+  const height = (col, row) => {
+    let sum = 0;
+    let count = 0;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (covered(col + i * 2, row + j * 2)) { sum += heights[Math.floor(row + j * 2) * SIZE + Math.floor(col + i * 2)]; count++; }
+    return count ? sum / count : 0;
+  };
+  const AROUND = 56;
+  const RINGS = [0.16, 0.32, 0.48, 0.62, 0.73, 0.81, 0.88, 0.94, 0.99];
+  const edge = Array.from({ length: AROUND }, (_, i) => {
+    const angle = (i / AROUND) * Math.PI * 2;
+    let r = SIZE / 2;
+    while (r > 0 && !covered(SIZE / 2 + Math.cos(angle) * r, SIZE / 2 + Math.sin(angle) * r)) r--;
+    return r - 0.5;
+  });
+  const position = [];
+  const uv = [];
+  const put = (col, row, y, seen = [col, row]) => {
+    position.push(col / SIZE - 0.5, y, row / SIZE - 0.5);
+    uv.push(seen[0] / SIZE, seen[1] / SIZE);
+  };
+  const middle = SIZE / 2;
+  put(middle, middle, height(middle, middle));
+  for (const ring of [...RINGS, 1]) {
+    for (let i = 0; i < AROUND; i++) {
+      const angle = (i / AROUND) * Math.PI * 2;
+      const r = edge[i] * Math.min(ring, 0.99);
+      const [col, row] = [middle + Math.cos(angle) * r, middle + Math.sin(angle) * r];
+      // The edge shows the crust that lies a little further in.
+      const inner = [middle + Math.cos(angle) * edge[i] * 0.87, middle + Math.sin(angle) * edge[i] * 0.87];
+      if (ring === 1) put(col, row, 0, inner);
+      else put(col, row, height(col, row));
+    }
+  }
+  const index = [];
+  const at = (ring, i) => 1 + ring * AROUND + (i % AROUND);
+  for (let i = 0; i < AROUND; i++) index.push(0, at(0, i + 1), at(0, i));
+  for (let ring = 0; ring < RINGS.length; ring++) {
+    for (let i = 0; i < AROUND; i++) index.push(at(ring, i), at(ring, i + 1), at(ring + 1, i + 1), at(ring, i), at(ring + 1, i + 1), at(ring + 1, i));
+  }
+  const normal = new Float32Array(position.length);
+  for (let t = 0; t < index.length; t += 3) {
+    const [p, q, r] = [0, 1, 2].map((k) => position.slice(index[t + k] * 3, index[t + k] * 3 + 3));
+    const [u, v] = [q.map((x, k) => x - p[k]), r.map((x, k) => x - p[k])];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    for (let k = 0; k < 3; k++) for (let axis = 0; axis < 3; axis++) normal[index[t + k] * 3 + axis] += n[axis];
+  }
+  for (let i = 0; i < normal.length; i += 3) {
+    const length = Math.hypot(normal[i], normal[i + 1], normal[i + 2]) || 1;
+    for (let k = 0; k < 3; k++) normal[i + k] /= length;
+  }
+  // Outside the pizza the picture is the color of its crust, so that no black shows at the edge.
+  for (let i = 0; i < SIZE * SIZE; i++) if (heights[i] < 0) colors.set([150, 100, 55], i * 3);
+  const map = await setTexture(doc, 'pizza-color', sharp(colors, { raw: { width: SIZE, height: SIZE, channels: 3 } }), 'color');
+  const buffer = doc.getRoot().listBuffers()[0];
+  const data = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  const prim = doc.createPrimitive()
+    .setMaterial(plain('pizza', 0.7).setBaseColorTexture(map))
+    .setIndices(data('SCALAR', new Uint16Array(index)))
+    .setAttribute('POSITION', data('VEC3', new Float32Array(position)))
+    .setAttribute('NORMAL', data('VEC3', normal))
+    .setAttribute('TEXCOORD_0', data('VEC2', new Float32Array(uv)));
+  return doc.createMesh('pizza').addPrimitive(prim);
+}
+
 const doc = newModel();
 const scene = doc.getRoot().listScenes()[0];
 for (const [name, make] of Object.entries({ bed, sofa, kitchen, fridge, wardrobe })) scene.addChild(doc.createNode(name).setMesh(await make()));
@@ -269,5 +390,6 @@ for (const [name, [folder, source, target, size, options = {}]] of Object.entrie
   }
   scene.addChild(doc.createNode(name).setMesh(mesh));
 }
+scene.addChild(doc.createNode('pizza').setMesh(await pizza()));
 await doc.transform(mergePrimitives);
-await finish(doc, 'assets/models/home-1.glb');
+await finish(doc, 'assets/models/home-2.glb');
