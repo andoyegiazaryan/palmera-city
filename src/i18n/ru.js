@@ -96,6 +96,7 @@ export default {
   missionDone: 'Пицца доставлена!',
   missionFailed: 'Пицца остыла',
   flatBought: 'Это твой дом!',
+  flatCar: 'Новая машина!',
   flatWait: 'Одну минутку',
   homeAdd: 'Добавь игру на главный экран',
   homeSafari: 'Открой игру в Safari',

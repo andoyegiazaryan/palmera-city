@@ -41,7 +41,7 @@ export function createHomeUi() {
       tag.classList.toggle('a', !tag.classList.contains('a'));
       tag.classList.toggle('b', !tag.classList.contains('a'));
     }
-    if (h.bought > bought) { bought = h.bought; cheered = state.time; }
+    if (h.bought > bought) { bought = h.bought; cheered = state.time; yay.classList.toggle('car', Boolean(h.at && homeOf(h.at).car)); }
     set('yay', state.time - cheered < CHEER, (value) => yay.classList.toggle('on', value));
 
     // Dark while he goes through the door, and for the night. It comes off again before the night is over.

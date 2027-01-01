@@ -322,6 +322,8 @@ body.delivering #secret-found { top: 50%; left: calc(var(--right) + 204px); righ
 #home-yay .ok { fill: #2fae4a; stroke: #fff; stroke-width: 1.4; }
 #home-yay .tick { fill: none; stroke: #fff; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 #home-yay p { margin: 6px 0 0; font-size: 34px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px #000c, 0 0 2px #000; }
+#home-yay .new-car { display: none; margin: 0; font-size: 28px; color: #ffd86b; }   /* a home that brings a car */
+#home-yay.car .new-car { display: block; }
 #home-yay i { position: absolute; top: -20px; width: 12px; height: 18px; animation: paper 2.4s linear both; }
 #home-yay i:nth-of-type(1) { left: 8%; background: #ffc52e; }
 #home-yay i:nth-of-type(2) { left: 16%; background: #2fae4a; animation-delay: .5s; }
